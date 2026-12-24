@@ -46,5 +46,5 @@ rea-video (reference breakdown):
   cd rea-video && python3 -m venv .venv && .venv/bin/pip install -e .
   # review code before running third-party tools; keep isolated
 
-Done. Read AGENTS.md, then WORKFLOW.md, before generating.
+Done. Read AGENTS.md, then docs/setup.md, before generating.
 EOF

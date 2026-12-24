@@ -1,0 +1,241 @@
+{
+ "version": 2,
+ "gates": {
+  "topic": "Owner picks the topic",
+  "storyline": "Owner approves the final script",
+  "final": "Owner approves the render and uploads"
+ },
+ "stale_claim_hours": 6,
+ "steps": [
+  {
+   "id": "01-research",
+   "role": "Researcher",
+   "agent": "Gemini",
+   "deps": [],
+   "gate": null,
+   "inputs": [],
+   "skills": [
+    "yt_viral",
+    "vyral_youtube_shorts"
+   ],
+   "report": "01-research.md",
+   "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick.",
+   "role_file": "roles/01-researcher.md"
+  },
+  {
+   "id": "02-hooks",
+   "role": "Hook Writer",
+   "agent": "ChatGPT",
+   "deps": [
+    "01-research"
+   ],
+   "gate": "topic",
+   "inputs": [
+    "01-research:full"
+   ],
+   "skills": [
+    "yt_script",
+    "vyral_hooks"
+   ],
+   "report": "02-hooks.md",
+   "done": "≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual.",
+   "role_file": "roles/02-hook.md"
+  },
+  {
+   "id": "03-script",
+   "role": "Scriptwriter",
+   "agent": "Claude",
+   "deps": [
+    "02-hooks"
+   ],
+   "gate": null,
+   "inputs": [
+    "02-hooks:full",
+    "01-research"
+   ],
+   "skills": [
+    "yt_script",
+    "vyral_short_form",
+    "mkt_social"
+   ],
+   "report": "03-script.md",
+   "done": "Spoken script + beat sheet, open curiosity gap, loop ending, comment trigger, on-screen text.",
+   "role_file": "roles/03-script.md"
+  },
+  {
+   "id": "04-critic",
+   "role": "Critic",
+   "agent": "Claude",
+   "deps": [
+    "03-script"
+   ],
+   "gate": null,
+   "inputs": [
+    "03-script:full"
+   ],
+   "skills": [
+    "yt_retention",
+    "yt_script"
+   ],
+   "report": "04-critic.md",
+   "done": "pass/fix verdict, ranked issues by beat, exact line changes, final approved script text.",
+   "role_file": "roles/04-critic.md"
+  },
+  {
+   "id": "05-reference",
+   "role": "Reference Analyst",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "04-critic"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "03-script:full",
+    "04-critic"
+   ],
+   "skills": [],
+   "report": "05-reference.md",
+   "done": "Shot table, pacing/caption/audio notes, match/gap statement. See references/rea-video.md.",
+   "role_file": "roles/05-reference.md"
+  },
+  {
+   "id": "06-art",
+   "role": "Art Director",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "05-reference"
+   ],
+   "gate": null,
+   "inputs": [
+    "04-critic:full",
+    "05-reference"
+   ],
+   "skills": [
+    "stickman_shorts"
+   ],
+   "report": "06-art.md",
+   "done": "Painted asset set in one style, contact sheet, thumbnail base; register in manifest.",
+   "role_file": "roles/06-art.md"
+  },
+  {
+   "id": "07-motion",
+   "role": "Motion Designer",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "06-art",
+    "08-voice"
+   ],
+   "gate": null,
+   "inputs": [
+    "06-art:full",
+    "08-voice"
+   ],
+   "skills": [
+    "hyperframes",
+    "hyperframes_cli",
+    "gsap_core",
+    "gsap_timeline",
+    "emil_animate",
+    "emil_choreograph"
+   ],
+   "report": "07-motion.md",
+   "done": "Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.",
+   "needs": [
+    "narration"
+   ],
+   "produces": [
+    "timestamps"
+   ],
+   "role_file": "roles/07-motion.md"
+  },
+  {
+   "id": "08-voice",
+   "role": "Voice Producer",
+   "agent": "Gemini",
+   "deps": [
+    "04-critic"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "04-critic:full"
+   ],
+   "skills": [],
+   "report": "08-voice.md",
+   "done": "Charon narration at natural pace (1–2 requests, stop on 429); register narration artifact + exact transcript.",
+   "produces": [
+    "narration"
+   ],
+   "role_file": "roles/08-voice.md"
+  },
+  {
+   "id": "09-package",
+   "role": "Packager",
+   "agent": "ChatGPT",
+   "deps": [
+    "04-critic"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "02-hooks",
+    "04-critic:full"
+   ],
+   "skills": [
+    "yt_package",
+    "vyral_captions_and_ctas"
+   ],
+   "report": "09-package.md",
+   "done": "≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. Preliminary until thumbnail verified at render.",
+   "role_file": "roles/09-package.md"
+  },
+  {
+   "id": "10-render-qa",
+   "role": "Render / QA",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "07-motion",
+    "09-package"
+   ],
+   "gate": null,
+   "inputs": [
+    "07-motion:full",
+    "08-voice",
+    "09-package:full"
+   ],
+   "skills": [
+    "ffmpeg_skill"
+   ],
+   "report": "10-render-qa.md",
+   "done": "Final MP4 + thumbnail + upload kit, ffprobe specs, loudness, QA list, honest gaps. Stop: owner uploads.",
+   "needs": [
+    "narration",
+    "timestamps",
+    "thumbnail"
+   ],
+   "produces": [
+    "final_video"
+   ],
+   "role_file": "roles/10-render-qa.md"
+  },
+  {
+   "id": "11-analyst",
+   "role": "Analyst",
+   "agent": "Gemini",
+   "deps": [
+    "10-render-qa"
+   ],
+   "gate": "final",
+   "inputs": [
+    "10-render-qa",
+    "09-package",
+    "02-hooks"
+   ],
+   "skills": [
+    "yt_retention",
+    "yt_audit"
+   ],
+   "report": "11-analyst.md",
+   "done": "Diagnosis from real analytics, 3 changes, memory updated (scripts/memory.py), then archive.",
+   "role_file": "roles/11-analyst.md"
+  }
+ ]
+}

@@ -1,10 +1,14 @@
-# AGENTS.md - pointer
+# Agent policy (authoritative)
 
-Read `README.md` first (agent lock, roles, flow), then `INSTRUCTIONS.md`, then only your `roles/<step>.md`. Wrong agent: `Please report to "Agent name" for that.`
-## Enforcement + install protocol (mandatory, no bypass)
-- On first install/prompt: ALWAYS fetch README.md fresh via MCP first, follow every instruction/link/path inside it, then INSTRUCTIONS.md, then only your role file. Never use cached copies.
-- Before every step: prefetch via MCP latest STATUS.md + previous report + your role file. Cached files are stale; other agents push updates.
-- Agent lock is enforced by STATUS claim: only designated agent may claim its step. If your name != designated agent in README lock, you MUST refuse with `Please report to "Agent name" for that.` No exceptions, no "helping anyway", no bypass for convenience. Only owner reassigns, by editing README lock + STATUS.
-- Verify identity: state agent name + designated roles before claiming. Mismatch = stop.
-- Install reply: minimal only, exactly: `Installation complete. pidailey-workflow, created by Subhajit Maji.` No long text, no extra explanation on install.
-- Every reply minimal: result, files/commit, next-agent phrase. No unnecessary stuff.
+Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, voice, analyst. ChatGPT: hooks, packaging. Claude: script, critic. Muse/Subhajit: reference, art, motion, render/QA. Owner: approvals and upload.
+
+- Wrong step for you: reply `Please report to "<agent>" for that.` and stop. Only the owner reassigns.
+- Start: fetch fresh `runs/<run>/state.json` and your context packet (`docs/mcp.md` without a checkout). Cache static files and skills by Git blob SHA. Never read the whole repo.
+- Claim before work. Write only your report, your artifacts and state via `scripts/workflow.py`.
+- Run scripts; do not read their source.
+- Never publish, schedule, upload or spend paid credits. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
+- Never fabricate results, assets or analytics. Label theories and leaks. State gaps before building.
+- Original work only: no copied footage, scripts or characters. A public link is not a reuse right.
+- Natural narration duration. Never time-stretch or pause-compress to fit a plan.
+- Hook in the first 1–3 s (action + curiosity, no intro). Single lower caption line, no box. Small transparent logo top-right only. Visuals change on the spoken beat. One art style per video.
+- Replies are short: result, files/commit, then `Done, go to (Agent) for (Task).` plus its prompt, or `Blocked / approval needed: <decision>`.

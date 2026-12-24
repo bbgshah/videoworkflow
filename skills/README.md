@@ -1,6 +1,6 @@
 # skills/ — 64 skills index
 
-Load only skills named in your role file (`../roles/`). Each skill: `skills/<name>/SKILL.md`.
+Load only skills listed for your step in `workflow.json`. Each skill: `skills/<name>/SKILL.md`.
 
 - `character_shorts`
 - `emil_animate`

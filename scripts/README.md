@@ -1,4 +1,3 @@
-# scripts/
+# Scripts
 
-- `install.sh` / `install.ps1` — setup checker, prints heavy-piece install commands
-- `restore-assets.sh` — decode Pidailey logo to skill paths, restore binary assets
+- `workflow.py` run controller · `setup.py` role setup (`install.sh`/`.ps1` wrap it) · `memory.py` production learning · `restore-assets.sh` logo and binary assets

@@ -13,7 +13,7 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 ```
 Review code before running (third-party). Keep in its own folder/venv.
 
-## Usage in flow (Step 4 Reference)
+## Usage in flow (step 05-reference)
 1. Download/obtain reference only where rights allow; public link != reuse rights.
 2. Run breakdown: shot list, pacing, captions, audio, editing, filmed/AI/coded verdicts.
 3. Output VIDEO.md/report/storyboard; delete downloaded reference media after analysis unless owner says keep.

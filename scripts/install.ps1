@@ -40,5 +40,5 @@ rea-video (reference breakdown):
   git clone https://github.com/JuneYaooo/rea-video
   cd rea-video; python -m venv .venv; .venv\Scripts\pip install -e .
 
-Done. Read AGENTS.md, then WORKFLOW.md, before generating.
+Done. Read AGENTS.md, then docs/setup.md, before generating.
 "@
