@@ -13,7 +13,7 @@
 | 05-reference | Reference Analyst | Muse/Subhajit | done | 2026-12-25 | |
 | 06-art | Art Director | Muse/Subhajit | done | 2026-12-25 | |
 | 07-motion | Motion Designer | Muse/Subhajit | done | 2026-12-25 | |
-| 08-voice | Voice Producer | | pending | | |
+| 08-voice | Voice Producer | Gemini | claimed | 2026-12-25T01:58:00+05:30 | |
 | 09-package | Packager | | pending | | |
 | 10-render-qa | Render / QA | | pending | | |
 | 11-analyst | Analyst | | pending | | |
