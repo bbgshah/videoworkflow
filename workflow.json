@@ -130,7 +130,7 @@
     "05-reference"
    ],
    "skills": [
-    "stickman_shorts"
+    "short"
    ],
    "report": "06-art.md",
    "done": "Painted asset set in one style, contact sheet, thumbnail base; register in manifest.",
@@ -271,10 +271,10 @@
       "09-package:full"
      ],
      "skills": [
-      "pidailey_autoclip",
+      "clip",
       "ffmpeg_skill"
      ],
-     "done": "Cut with pidailey_autoclip from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner uploads."
+     "done": "Cut with clip from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner uploads."
     }
    }
   },

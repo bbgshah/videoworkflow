@@ -1,6 +1,7 @@
 {
  "rule": "Load core only for the step listing it; specialist only when the task needs it; archived never by default.",
  "core": [
+  "clip",
   "emil_animate",
   "emil_choreograph",
   "ffmpeg_skill",
@@ -9,8 +10,7 @@
   "hyperframes",
   "hyperframes_cli",
   "mkt_social",
-  "pidailey_autoclip",
-  "stickman_shorts",
+  "short",
   "vyral_captions_and_ctas",
   "vyral_hooks",
   "vyral_short_form",

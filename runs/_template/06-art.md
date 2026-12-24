@@ -3,7 +3,7 @@
 - Agent: <name/model>
 - Date: <ISO>
 - Input read: 03-script.md, 05-reference.md
-- Skills used: stickman_shorts (default); assets/Pidailey-logo.png.b64 restore
+- Skills used: short (default); assets/Pidailey-logo.png.b64 restore
 
 ## Result
 <fill: Asset list + paths, style notes, contact sheet path, gaps>

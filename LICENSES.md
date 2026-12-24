@@ -2,7 +2,7 @@
 
 Bundled skills retain their upstream licenses. Keep this file and any LICENSE files
 inside skill folders intact when redistributing. Workflow docs (README/AGENTS/WORKFLOW/
-references) and the original skills `stickman_shorts` and `pidailey_autoclip` are the owner's.
+references) and the original skills `short` and `clip` are the owner's.
 
 | Skills in this repo | Upstream | License |
 |---|---|---|
@@ -13,7 +13,7 @@ references) and the original skills `stickman_shorts` and `pidailey_autoclip` ar
 | `ffmpeg_skill` | kajisho5/ffmpeg-skill | MIT |
 | `gsap_*` (2) | greensock/gsap-skills | MIT |
 | `emil_*` (2) | emilkowalski/skills | MIT |
-| `stickman_shorts` | Owner original (B2 watercolor model) | Owner — audio credits in skill's `audio-credits-*.md` (CC0 tracks) |
+| `short` | Owner original (B2 watercolor model) | Owner — audio credits in skill's `audio-credits-*.md` (CC0 tracks) |
 
 External tools referenced but **not** bundled (install locally, own licenses apply):
 rea-video (JuneYaooo/rea-video), HyperFrames framework (heygen-com/hyperframes, Apache-2.0),

@@ -1,7 +1,7 @@
 # 06-art Art Director — 2026-12-25-outlier-topics
 - Agent: Muse/Subhajit
 - Input: 03-script.md, 04-critic.md (134-word lines, ~54s), 05-reference.md
-- Skill: stickman_shorts B2 watercolor, style board reference every plate
+- Skill: short B2 watercolor, style board reference every plate
 
 ## Plates (1080x1920, one consistent pass)
 1. `plates/plate1.png` 0–6s printout, 6EQUJ5 highlighted red circle, Wow!

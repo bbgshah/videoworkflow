@@ -1,9 +1,9 @@
 # Production reference
 
 ## Lanes
-- Short (default, vertical): workflow.json; art via stickman_shorts.
+- Short (default, vertical): workflow.json; art via short.
 - Video (landscape): `--format video [--minutes N]`, same steps as Short, max 20 min.
-- Clip (any topic): `--format clip`, skill `pidailey_autoclip`; original commentary as text over rights-cleared clips, 15–50 s, no voiceover. Never bypass sign-in, paywalls or DRM.
+- Clip (any topic): `--format clip`, skill `clip`; original commentary as text over rights-cleared clips, 15–50 s, no voiceover. Never bypass sign-in, paywalls or DRM.
 
 ## Pipeline
 HyperFrames (scenes, timeline) · GSAP (animation) · Canvas (procedural graphics) · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). Template: `templates/stickman/`.

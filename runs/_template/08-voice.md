@@ -3,7 +3,7 @@
 - Agent: <name/model>
 - Date: <ISO>
 - Input read: 03-script.md (final approved text only)
-- Skills used: stickman_shorts audio notes; config.example.env key names
+- Skills used: short audio notes; config.example.env key names
 
 ## Result
 <fill: Narration path, duration, word timings path, requests used, artifacts cleaned>

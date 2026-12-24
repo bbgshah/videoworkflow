@@ -10,8 +10,8 @@ Load only skills listed for your step in `workflow.json`. Each skill: `skills/<n
 - `hyperframes`
 - `hyperframes_cli`
 - `mkt_social`
-- `pidailey_autoclip`
-- `stickman_shorts`
+- `clip`
+- `short`
 - `vyral_captions_and_ctas`
 - `vyral_hooks`
 - `vyral_short_form`

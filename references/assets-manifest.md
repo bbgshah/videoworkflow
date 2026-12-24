@@ -6,9 +6,9 @@ Excluded, and how to restore per machine:
 
 | Excluded | Where it lived | Restore |
 |---|---|---|
-| `node_modules/` (stickman_shorts ~62 MB) | skills/stickman_shorts | `cd skills/stickman_shorts && npm install` |
-| Music/SFX audio (`*.mp3`, ~50 MB) | stickman_shorts/assets/audio | Re-download CC0 tracks per `audio-credits-*.md` in that skill |
-| Example/reference videos (`*.mp4`) | stickman_shorts/examples, assets/b2, b3 | Regenerate from skill examples/timelines, or copy from owner's archive |
+| `node_modules/` (short ~62 MB) | skills/short | `cd skills/short && npm install` |
+| Music/SFX audio (`*.mp3`, ~50 MB) | short/assets/audio | Re-download CC0 tracks per `audio-credits-*.md` in that skill |
+| Example/reference videos (`*.mp4`) | short/examples, assets/b2, b3 | Regenerate from skill examples/timelines, or copy from owner's archive |
 | HyperFrames framework (~2.4 GB installed) | separate local install | `scripts/install.sh` prints commands; skills/hyperframes* are instructions only |
 | rea-video tool + venv (~505 MB) | separate local install | `scripts/install.sh` prints commands |
 | API keys / .env | local only | Copy `config.example.env` to `.env`, fill locally, never commit |
@@ -22,19 +22,19 @@ Removed all binary/non-UTF-8 assets so the repo fits GitHub snapshot push
 limits (max 2000 files, 16 MiB UTF-8 text, no binary): **148 files,
 27,059,450 bytes** — 106 PNG (14,816,550 B), 16 TTF fonts (4,330,368 B),
 8 WebP (4,079,728 B), 12 JPG (3,696,928 B), 6 WOFF2 (135,876 B).
-By skill (at the time of the trim): stickman_shorts 40 files (style boards, example plates/
+By skill (at the time of the trim): short 40 files (style boards, example plates/
 sprites, fonts, Pidailey logo), hyperframes 6 WOFF2 preset fonts.
 All SKILL.md, scripts, references and workflow docs were kept.
 
 Restore locally (not in git):
-- stickman_shorts sprites, plates, sheets, style boards:
+- short sprites, plates, sheets, style boards:
   regenerate with each skill's asset scripts/prompts, or copy from the
   owner's local skill folders (`~/workspace/custom-skills/<skill>/assets/`)
   / archive. Fonts: download the named families (Caveat, Poppins, Anton,
   Archivo Black, Amatic SC, Comic Neue, Nunito, Noto Sans, Instrument Sans)
   from Google Fonts into the same `assets/fonts/` paths.
 - Pidailey logo: copy owner's transparent logo to
-  `skills/stickman_shorts/assets/Pidailey-logo.png`.
+  `skills/short/assets/Pidailey-logo.png`.
 - HyperFrames preset fonts (EB Garamond, Inter, JetBrains Mono WOFF2):
   restored by the HyperFrames framework install / Google Fonts download
   into `skills/hyperframes/assets/frame-presets/code-editorial/fonts/`.

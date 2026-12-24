@@ -10,6 +10,6 @@
 | gsap_* (8) | https://github.com/greensock/gsap-skills | aed9cfd3277740755f6bfc1155c7aa645403b760 |
 | emil_* (23) | https://github.com/emilkowalski/skills | 82d613b20ae1ef6e8c1951232d8f8edabf784f95 |
 | rea-video (tool, not bundled) | https://github.com/JuneYaooo/rea-video | f5226aeb83968d03dc2f6a557e119accb34c44e9 |
-| stickman_shorts, pidailey_autoclip | owner's original skills | this repo |
+| short, clip | owner's original skills | this repo |
 
 Update rule: bump commit here + LICENSES.md in same PR; re-review diffs before adopting.
