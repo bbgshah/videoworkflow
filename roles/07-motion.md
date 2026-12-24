@@ -6,7 +6,7 @@ Continuous animation synced to spoken words: kinetic captions, titles/charts, tr
 ## Read only (token-saving)
 - `AGENTS.md` hard rules + Multi-agent mode section (link, do not re-read whole repo).
 - Previous handoff: 03-script.md, 06-art.md in `runs/<run>/`.
-- Named skills only: hyperframes*, gsap_*, emil_*. Load `SKILL.md` first; open deeper files only if needed.
+- Designated skills only — core: hyperframes, hyperframes_cli, gsap_core, gsap_timeline, emil_animate, emil_choreograph. Optional only if task needs: gsap_plugins/scrolltrigger (scroll), hyperframes_media_use (media), emil_gestures (touch). Do NOT load other hyperframes*/gsap_*/emil_* by default. Load `SKILL.md` first; open deeper files only if needed.
 - Do NOT read: whole repo, other runs, full chat/history, unrelated skills/reports.
 
 ## Write only
