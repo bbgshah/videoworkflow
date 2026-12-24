@@ -11,7 +11,9 @@ watercolor world, at the quality bar of the approved Two Moons Short
 pacing, sync, caption, watermark, and QA rules below apply whether the story
 is a paradox, a mystery, a science explainer, a tech story, or history.
 
-## Dependencies (bundled — this skill is self-contained)
+## Dependencies
+
+**Not all are in Git.** Fonts, music, style boards, reference clips and example plates/sprites/voice must come from the owner's local skill folders (`references/assets-manifest.md`). Check they exist before building; if missing, report it.
 
 Everything below ships inside this skill folder; all paths are relative
 to the skill root (the folder containing this SKILL.md). No other skill

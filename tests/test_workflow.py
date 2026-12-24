@@ -37,7 +37,11 @@ class WorkflowTests(unittest.TestCase):
         for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
         self.approve("storyline"); self.run_("next")
         for s in ("05-reference", "08-voice", "09-package"): self.assertIn(s, self.out)
-        self.finish("05-reference", "Muse"); self.finish("06-art", "Muse")
+        self.finish("05-reference", "Muse"); self.run_("claim", "--step", "06", "--agent", "Muse"); self.report("06-art")
+        png = self.t / "t.png"; png.write_bytes(b"x")
+        self.run_("artifact", "add", "--id", "t", "--type", "thumbnail", "--file", "t.png", "--location", "http://x")
+        self.assertEqual(self.run_("artifact", "verify", "--id", "t", "--path", str(png)), 0, self.err)
+        self.assertEqual(self.run_("complete", "--step", "06", "--agent", "Muse"), 0, self.err)
         self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 2)
         wav = self.t / "v.wav"
         with wave.open(str(wav), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b"\0\0" * 16000)

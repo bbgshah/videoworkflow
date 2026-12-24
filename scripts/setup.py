@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Role-profile setup check. Exits 1 if a requirement is missing, too old, or an install fails."""
-import argparse, json, re, shutil, subprocess, sys
+import argparse, importlib.util, json, re, shutil, subprocess, sys
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -33,8 +33,14 @@ def main(argv=None):
                 cmd = "ci" if (ROOT / d / "package-lock.json").exists() else "install"
                 rc = subprocess.run([shutil.which("npm"), cmd, "--ignore-scripts"], cwd=ROOT / d).returncode
                 print(f"{'OK  ' if rc == 0 else 'FAIL'} npm {cmd} in {d}"); bad += rc != 0
+        if a.install and not bad:
+            rc = subprocess.run([sys.executable, "-m", "pip", "install", "faster-whisper==1.2.1", "numpy"]).returncode
+            print(f"{'OK  ' if rc == 0 else 'FAIL'} pip install faster-whisper"); bad += rc != 0
+        importlib.invalidate_caches()
+        ok = importlib.util.find_spec("faster_whisper") is not None
+        print(f"{'OK  ' if ok else 'FAIL'} faster-whisper: {'found' if ok else 'missing (run with --install)'}"); bad += not ok
         for name, t in cfg["tools"].items():
-            print(f"manual (not verified): git clone {t['url']} && git -C {name} checkout {pin(name)}")
+            print(f"manual (not verified): git clone {t['url']} && git -C {name} checkout {pin(name)} && cd {name} && python3 -m venv .venv && .venv/bin/pip install -e .")
     print("Setup check failed." if bad else f"Requirements for '{a.profile}' verified.")
     return 1 if bad else 0
 
