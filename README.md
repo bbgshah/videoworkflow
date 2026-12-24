@@ -11,7 +11,6 @@ Flow: research → [topic] → hook → script → critic → [storyline] → re
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md."
-5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`) and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
 
 Policy: `AGENTS.md` · Workflow: `workflow.json` · Setup: `docs/setup.md` · No checkout: `docs/mcp.md` · Production: `docs/production.md` · Licenses: `LICENSES.md`, `VERSIONS.md`
 
@@ -27,6 +26,7 @@ Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
 2. rea-video at the commit in `VERSIONS.md`.
 3. `bash scripts/fetch-assets.sh` (required: downloads fonts, style references, music and SFX into `skills/short/assets/`, and restores the logo; can take several minutes).
 4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
+5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`) and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
 
 ### Clip only
 Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).
