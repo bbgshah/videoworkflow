@@ -239,8 +239,11 @@
   }
  ],
  "formats": {
-  "stickman": {},
-  "autoclip": {
+  "short": {
+   "note": "Short: vertical 9:16."
+  },
+  "clip": {
+   "note": "Clip: cut existing footage, no voiceover.",
    "skip": [
     "05-reference",
     "06-art",
@@ -272,6 +275,26 @@
       "ffmpeg_skill"
      ],
      "done": "Cut with pidailey_autoclip from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner uploads."
+    }
+   }
+  },
+  "video": {
+   "note": "Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding.",
+   "steps": {
+    "01-research": {
+     "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick, and suggested minutes (≤20) with reason for each."
+    },
+    "02-hooks": {
+     "done": "≥5 opening hooks (first 15 s), scores (heuristic), chosen hook, first-frame visual."
+    },
+    "03-script": {
+     "done": "Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text."
+    },
+    "08-voice": {
+     "done": "Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript."
+    },
+    "09-package": {
+     "done": "≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render."
     }
    }
   }

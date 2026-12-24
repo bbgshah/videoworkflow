@@ -39,7 +39,7 @@ class Run:
             self.steps[s["id"]] = s
     def load(self):
         self.state = jload(self.dir / "state.json")
-        self.use(self.state.get("format", "stickman"))
+        self.use(self.state.get("format", "short"))
         self.arts = jload(self.dir / "artifacts.json", {"artifacts": []})
         return self
     def step(self, sid):
@@ -64,7 +64,7 @@ class Run:
         a = self.state["approvals"]
         rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.steps.values()]
         return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
-            f"- Topic: {self.state.get('topic','')}", f"- Format: {self.state.get('format','stickman')}", f"- Brief: {self.state.get('brief','')}",
+            f"- Topic: {self.state.get('topic','')}", f"- Format: {self.state.get('format','short')}", f"- Target minutes: {self.state.get('minutes') or 'suggest'}", f"- Brief: {self.state.get('brief','')}",
             "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"]),
             f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
@@ -92,7 +92,7 @@ def context(r, sid):
     s = r.step(sid); R = r.root
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
-           (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Deliverable ({s['report']})\n{s['done']}"]
+           (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
         p = r.dir / r.step(dep)["report"]
@@ -158,7 +158,7 @@ def main(argv=None):
         if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
         if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
         if n in ("approve", "release"): c.add_argument("--owner-authorized", action="store_true")
-    cmds["init"].add_argument("--format", default="stickman", choices=["stickman", "autoclip"]); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
+    cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
     cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
@@ -179,7 +179,8 @@ def main(argv=None):
         r = Run(x.root, x.run)
         if x.cmd == "init":
             if r.dir.exists(): raise Err("run exists")
-            r.use(x.format); r.state = {"format": x.format, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
+            if x.minutes is not None and (x.format != "video" or not 0 < x.minutes <= 20): raise Err("--minutes is for video only, up to 20")
+            r.use(x.format); r.state = {"format": x.format, "minutes": x.minutes, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
                        "approvals": {g: "pending" for g in r.wf["gates"]}, "steps": {s: {"state": "pending"} for s in r.steps}}
             r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
         r.load()
