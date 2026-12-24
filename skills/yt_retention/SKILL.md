@@ -21,8 +21,8 @@ the download icon -> "Audience retention".
 
 ## Three different problems
 
-- **HOOK LEAK** - what is lost in the first 1, 3 and 5 seconds. Under 25% is healthy. This is always the
-  first thing to fix and it is always the first fifteen seconds of script, never the edit.
+- **EARLY RETENTION** - % still watching at 1, 3 and 5 seconds, compared with your own videos. This is the
+  first thing to check: opening line and first visual.
 - **CLIFFS** - single steep drops. A cliff is a moment: a topic change with no signposting, a
   sponsor read, a long setup. With `--transcript` the tool prints what was being said there, which
   is what makes the report actionable instead of interesting.
