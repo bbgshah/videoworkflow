@@ -17,6 +17,12 @@ This repo is the **single source of truth** — change it here, every agent pull
 
 ## Setup (humans / new machine)
 
+> **Full install guide: [`SETUP.md`](SETUP.md)** — per-skill install table for all 64 skills
+> (Claude Code / Codex / Cursor / Muse copy paths, dependencies, upstream links) plus every
+> missing/non-included piece (HyperFrames framework, rea-video, ffmpeg, Node, Python,
+> Gemini/Charon key, binary assets + logo restore, yt-dlp/Whisper) with exact setup commands
+> and how each integrates into the serial workflow.
+
 ```bash
 git clone <this-repo>
 cd pidailey-workflow
@@ -33,6 +39,7 @@ HyperFrames framework (~2.4 GB with dependencies), rea-video, ffmpeg, Node ≥ 2
 
 | Path | Contents |
 |---|---|
+| `SETUP.md` | Install guide: all 64 skills + missing pieces, links, exact commands |
 | `AGENTS.md` | Serial flow, hard rules, quality gates — read first, every run |
 | `WORKFLOW.md` | Detailed per-step reasoning, inputs/outputs, pass/fail gates |
 | `skills/` | 64 skills: yt_* (11), vyral_* (7), mkt_* (2), gsap_* (8), emil_* (23), hyperframes* (9), ffmpeg_skill, stickman_shorts, character_shorts, pidailey_autoclip |
