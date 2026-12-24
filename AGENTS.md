@@ -120,3 +120,6 @@ reduces work and token exhaustion per agent.
 - [ ] ffprobe verified: duration, 1080×1920, fps; loudness ≈ −14 LUFS; gentle end fade
 - [ ] Delivery message states specs + honest gaps + files; nothing published
 - **Run cleanup:** `runs/<run>/` is temporary flow state. After owner final approval + upload, analyst (11) archives summary to `runs/_archive/<run>.md` (topic, hook, title, specs, analytics lesson) then deletes the run folder in same commit. Never delete before final approval.
+## Agent lock (mandatory)
+Assignment: Gemini=01 Researcher,08 Voice,11 Analyst; ChatGPT=02 Hook,09 Package; Claude=03 Script,04 Critic; Muse/Subhajit=05 Reference,06 Art,07 Motion,10 Render/QA; Owner=approvals/upload.
+If asked to do a step not designated to you, do NOT do it. Reply exactly: `Please report to "Agent name" for that.` (fill designated agent), then give copy-paste prompt from OWNER.md. Only owner can reassign, by editing this assignment + STATUS.

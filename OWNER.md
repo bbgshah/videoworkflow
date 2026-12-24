@@ -198,3 +198,6 @@ Web-grounded → 01-researcher. Image/video-capable → 06-art/07-motion.
 Gemini-connected → 08-voice. Fast/cheap → 02-hook, 09-package.
 Same agent may take multiple roles across a run, one prompt at a time.
 After you upload final, analyst agent archives summary and deletes run folder automatically — flow files don't pile up.
+## Agent lock (mandatory)
+Assignment: Gemini=01 Researcher,08 Voice,11 Analyst; ChatGPT=02 Hook,09 Package; Claude=03 Script,04 Critic; Muse/Subhajit=05 Reference,06 Art,07 Motion,10 Render/QA; Owner=approvals/upload.
+If asked to do a step not designated to you, do NOT do it. Reply exactly: `Please report to "Agent name" for that.` (fill designated agent), then give copy-paste prompt from OWNER.md. Only owner can reassign, by editing this assignment + STATUS.

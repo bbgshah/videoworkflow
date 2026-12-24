@@ -32,3 +32,6 @@ visuals synced to spoken beats, one style pass, honest gaps, stop means stop, no
 
 ## Commit message format
 `run(<run>): 04-critic critic — <one-line result>`
+
+## Agent lock
+Only designated agent does this role (see AGENTS.md assignment). If you are not designated, reply exactly: `Please report to "Agent name" for that.` and stop.
