@@ -5,7 +5,7 @@ SRC="${1:-$HOME/workspace/custom-skills}"
 for skill in stickman_shorts character_shorts pidailey_autoclip; do
   if [ -d "$SRC/$skill/assets" ]; then
     mkdir -p "skills/$skill/assets"
-    cp -R "$SRC/$skill/assets/." "skills/$skill/assets/" 2>/dev/null || true
+    cp -R "$SRC/$skill/assets/." "skills/$skill/assets/"
     echo "restored $skill assets from $SRC"
   else echo "skip $skill: no $SRC/$skill/assets (regenerate per references/assets-manifest.md)"; fi
 done

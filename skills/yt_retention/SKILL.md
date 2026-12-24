@@ -12,7 +12,7 @@ description: >-
 The retention graph is the only honest feedback YouTube gives you. Almost nobody exports it.
 
 ```bash
-python3 retention.py retention.csv --duration 600
+python3 retention.py retention.csv --duration 45 [--axis percent|seconds] [--viewed-pct 70]
 python3 retention.py retention.csv --transcript transcript.srt
 ```
 
@@ -21,7 +21,7 @@ the download icon -> "Audience retention".
 
 ## Three different problems
 
-- **HOOK LEAK** - what is lost in the first 30 seconds. Under 25% is healthy. This is always the
+- **HOOK LEAK** - what is lost in the first 1, 3 and 5 seconds. Under 25% is healthy. This is always the
   first thing to fix and it is always the first fifteen seconds of script, never the edit.
 - **CLIFFS** - single steep drops. A cliff is a moment: a topic change with no signposting, a
   sponsor read, a long setup. With `--transcript` the tool prints what was being said there, which

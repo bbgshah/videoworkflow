@@ -22,10 +22,7 @@ Curiosity 25, specificity 20, thumbnail pairing 15, clarity 15, topic relevance 
 
 ## Validation (no numerical lint score)
 
-Green OK: technical checks passed.
-Yellow warnings: TOO LONG (over 40 characters, approximate mobile cutoff), TOO SHORT (under 12 characters, advisory only), EXCESSIVE CAPS, REPEATED TEXT, THUMBNAIL TOO LONG (over three words).
-Red errors: EMPTY TITLE, TOO LONG (over 100 characters), CLAIM REVIEW (potentially unsupported claim words; require review, not proof of falsehood).
-No mandatory-number rule. Terminal colors are enabled on interactive terminals unless NO_COLOR is set. JSON exposes status and checks with level, code and message. Resolve errors before finalizing; review warnings using editorial judgment. No automatic publishing.
+Green `OK`. Yellow: `TOO LONG` (over 40), `TOO SHORT`, `EXCESSIVE CAPS`, `REPEATED TEXT`, `THUMBNAIL TOO LONG`. Red: `EMPTY TITLE`, over 100 characters, `CLAIM REVIEW`. Red exits 1. The editorial score is a heuristic; claim checks are keyword matching, not fact checking.
 
 ## Output
 

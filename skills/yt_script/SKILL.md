@@ -56,3 +56,7 @@ click the title promised, open a question the viewer cannot close, and prove the
 
 Nothing here publishes. This skill writes and you publish. Every output ends in a block the user
 copies, and the last line of every run is the question: **ship it, or change it?**
+
+## Scoring notes (supersede any older scorer text above)
+
+`hookscore.py --hook "..." [--visual "opening frame"]`. Scores opening, curiosity, specificity, relevance, delivery and integrity for any archetype. Heuristic only: once a hook is WORKABLE or better, choose by judgment; do not rewrite to chase numbers. Non-Latin scripts get delivery and integrity checks only.

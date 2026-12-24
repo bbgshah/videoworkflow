@@ -1,90 +1,80 @@
 #!/usr/bin/env python3
-"""retention.py - read a YouTube Studio audience-retention export and find the leaks.
+"""retention.py - find leaks in an audience-retention export (CSV: position, % watching).
 
-    python3 retention.py retention.csv
-    python3 retention.py retention.csv --transcript transcript.srt   # names what was said at each drop
-    python3 retention.py retention.csv --json
-
-Get the file from Studio: Analytics -> a video -> Engagement -> the audience-retention chart ->
-the download icon -> "Audience retention". Two columns, a position (percent or seconds) and a
-percentage still watching.
-
-It reports three things, because they are three different problems with three different fixes:
-  HOOK LEAK    what you lost in the first 30 seconds
-  CLIFFS       single steep drops - a specific moment people left at
-  SLIDE        the steady bleed rate across the flat middle
-
-With --transcript it prints what you were saying at each cliff, which is the only version of this
-report you can act on without scrubbing the video yourself.
+    python3 retention.py r.csv --duration 45 [--axis percent|seconds] [--transcript t.srt] [--viewed-pct 70] [--json]
 """
-import csv, json, os, re, sys
+import argparse, csv, json, os, re, sys
+
+def number(c):
+    c = c.strip().replace("%", "")
+    if re.fullmatch(r"\d+(:\d{1,2}){1,2}", c):
+        v = 0
+        for x in c.split(":"): v = v * 60 + int(x)
+        return float(v)
+    if re.fullmatch(r"-?\d+,\d+", c): c = c.replace(",", ".")
+    try: return float(c)
+    except ValueError: return None
 
 def load_csv(path):
-    rows = []
+    rows, header, skipped = [], "", 0
     with open(path, newline="", encoding="utf-8-sig", errors="replace") as fh:
         for r in csv.reader(fh):
-            nums = []
-            for c in r:
-                c = c.strip().replace("%", "").replace(",", "")
-                try: nums.append(float(c))
-                except ValueError: nums.append(None)
-            vals = [n for n in nums if n is not None]
-            if len(vals) >= 2: rows.append((vals[0], vals[1]))
-    return rows
+            v = [number(c) for c in r[:2]]
+            if len(v) == 2 and None not in v: rows.append((v[0], v[1]))
+            elif not rows: header = (r[0] if r else "").lower()
+            elif any(c.strip() for c in r): skipped += 1
+    return sorted(dict(rows).items()), header, skipped
 
-def main():
-    a = sys.argv[1:]
-    as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    tr = a[a.index("--transcript") + 1] if "--transcript" in a else None
-    files = [x for x in a if not x.startswith("--") and x != tr]
-    if not files or not os.path.exists(files[0]): print(__doc__); sys.exit(1)
-    rows = load_csv(files[0])
-    if len(rows) < 8: print("could not read at least 8 data points from that csv"); sys.exit(1)
-    xs = [r[0] for r in rows]; ys = [r[1] for r in rows]
-    pct_axis = max(xs) <= 100.5
-    dur = None
-    if "--duration" in a: dur = float(a[a.index("--duration") + 1])
-    def at(x): return (x / 100.0 * dur) if (pct_axis and dur) else x
-    start = ys[0] or 100.0
-    # HOOK: the first 30 seconds, or the first 10% when the axis is a percentage and we have no duration
-    cutoff = 30.0 if not pct_axis else (30.0 / dur * 100 if dur else 10.0)
-    hook_end = min((y for x, y in rows if x <= cutoff), default=start)
-    hook_leak = start - hook_end
-    drops = []
-    for i in range(1, len(rows)):
-        d = ys[i - 1] - ys[i]
-        span = xs[i] - xs[i - 1] or 1
-        drops.append((d / span, xs[i - 1], xs[i], d))
-    drops.sort(reverse=True)
-    cliffs = [{"from": round(a1, 2), "to": round(b1, 2), "lost": round(d, 2),
-               "at_seconds": round(at(a1), 1) if (not pct_axis or dur) else None}
-              for _, a1, b1, d in drops[:5] if d > 0.8]
-    mid = [d for d, x0, _, _ in [(r[0], r[1], r[2], r[3]) for r in drops] if x0 > cutoff]
-    slide = sum(mid) / len(mid) if mid else 0
-    said = {}
-    if tr and os.path.exists(tr):
-        sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "yt-edit"))
-        from deadair import load as load_cues
-        cues = load_cues(tr)
-        for c in cliffs:
-            if c["at_seconds"] is None: continue
-            t = c["at_seconds"]
-            near = [q[2] for q in cues if q[0] <= t + 4 and q[1] >= t - 4]
-            said[str(c["from"])] = " ".join(near)[:140]
-    out = {"points": len(rows), "start": start, "hook_leak": round(hook_leak, 2),
-           "end": ys[-1], "cliffs": cliffs, "slide_per_unit": round(slide, 3), "said": said}
-    if as_json: print(json.dumps(out, indent=1)); return
-    print(f"\n  {files[0]}   {len(rows)} points   {ys[0]:.1f}% -> {ys[-1]:.1f}%\n")
-    verdict = "healthy" if hook_leak < 25 else "leaking" if hook_leak < 40 else "severe"
-    print(f"  HOOK LEAK   {hook_leak:.1f}% lost in the opening   [{verdict}]")
-    print(f"              under 25 is healthy for this length. Fix the first line before anything else.\n")
-    print("  CLIFFS      the moments people actually left")
-    for c in cliffs:
-        where = f"{c['at_seconds']:.0f}s" if c["at_seconds"] is not None else f"{c['from']}"
-        print(f"    -{c['lost']:5.1f}%  at {where:>8}" + (f"   \"{said.get(str(c['from']),'')}\"" if said else ""))
-    if not cliffs: print("    none steeper than 0.8% - the loss is all slide, not moments")
-    print(f"\n  SLIDE       {slide:.3f}% per unit across the middle")
-    print( "              a flat slide is pacing, not content. Cut the middle, do not rewrite it.\n")
+def detect_axis(header):
+    if re.search(r"percent|%|ratio", header): return "percent"
+    if re.search(r"second|time|\(s\)", header): return "seconds"
+    return None
 
-if __name__ == "__main__":
-    main()
+def interp(pts, t):
+    if t < pts[0][0] or t > pts[-1][0]: return None
+    for (a, ya), (b, yb) in zip(pts, pts[1:]):
+        if a <= t <= b: return ya + (yb - ya) * (t - a) / (b - a)
+    return pts[0][1]
+
+def analyse(pts, duration=None):
+    """pts are (seconds, percent watching)."""
+    start = pts[0][1]
+    early = {f"{s}s": (round(v, 1) if (v := interp(pts, s)) is not None else None) for s in (1, 3, 5)}
+    drops = [(round((ya - yb) / (b - a), 2), a, b, round(ya - yb, 2)) for (a, ya), (b, yb) in zip(pts, pts[1:])]
+    cliffs = [{"from_s": round(a, 1), "to_s": round(b, 1), "lost": d, "per_second": r} for r, a, b, d in sorted(drops, reverse=True)[:5] if d >= 2 and r > 0.8]
+    replays = [{"at_s": round(b, 1), "rise": round(-d, 2)} for _, a, b, d in drops if d <= -1]
+    mid = [r for r, a, b, _ in drops if a >= 5]
+    return {"points": len(pts), "start": start, "early": early, "end": pts[-1][1], "duration": duration or pts[-1][0],
+            "coverage": round(pts[-1][0] / duration, 2) if duration else None, "cliffs": cliffs, "replay_bumps": replays,
+            "above_100": any(y > 100 for _, y in pts), "slide_per_s": round(sum(mid) / len(mid), 3) if mid else None}
+
+def main(argv=None):
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("csv"); p.add_argument("--duration", type=float); p.add_argument("--axis", choices=["percent", "seconds"])
+    p.add_argument("--transcript"); p.add_argument("--viewed-pct", type=float, help="Studio 'viewed vs swiped away' viewed %%"); p.add_argument("--json", action="store_true")
+    a = p.parse_args(argv)
+    try:
+        rows, header, skipped = load_csv(a.csv)
+        if len(rows) < 4: raise ValueError("need at least 4 numeric data points")
+        axis = a.axis or detect_axis(header)
+        if not axis: raise ValueError("cannot tell the axis unit from the header; pass --axis percent|seconds")
+        if axis == "percent":
+            if not a.duration or a.duration <= 0: raise ValueError("a percent axis needs --duration (seconds)")
+            rows = [(x / 100 * a.duration, y) for x, y in rows]
+        out = analyse(rows, a.duration)
+        out.update(skipped_rows=skipped, swiped_away_pct=None if a.viewed_pct is None else round(100 - a.viewed_pct, 1))
+        if a.transcript:
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "yt_edit"))
+            from deadair import load
+            cues = load(a.transcript)
+            for c in out["cliffs"]:
+                c["said"] = " ".join(q[2] for q in cues if q[0] <= c["to_s"] + 1 and q[1] >= c["from_s"] - 1)[:140]
+    except (OSError, ValueError, KeyError) as e:
+        print(f"error: {e}", file=sys.stderr); return 2
+    if a.json: print(json.dumps(out, indent=1, ensure_ascii=False)); return 0
+    print(f"{out['points']} points, {out['start']:.1f}% -> {out['end']:.1f}%, early {out['early']}, swiped {out['swiped_away_pct']}")
+    for c in out["cliffs"]: print(f"  -{c['lost']}% at {c['from_s']}-{c['to_s']}s {c.get('said','')}")
+    print(f"  replay bumps: {out['replay_bumps']}  slide/s: {out['slide_per_s']}")
+    return 0
+
+if __name__ == "__main__": sys.exit(main())
