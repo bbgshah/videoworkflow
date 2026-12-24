@@ -1,0 +1,6 @@
+{"width":1080,"height":1920,"fps":30,"lufs":-14,"true_peak":-1.5,"end_pad_s":0.8,"fade_s":0.6,"music_gain":0.18,
+ "caption":{"font":"Arial","size":68,"margin_v":420,"margin_h":90,"max_words":4},
+ "watermark":{"width":150,"top":70,"right":50,"opacity":0.65},
+ "palette":{"paper":"#f4ecdc","ink":"#1f1b18","accent":"#b8432f","wash":"#6f8fa6"},
+ "character":"One stickman model per video: same head size, line weight and accent in every scene.",
+ "anim":{"enter":{"duration":0.45,"ease":"power3.out"},"exit":{"duration":0.25,"ease":"power2.in"},"push":{"duration":6,"ease":"none","scale":1.06}}}

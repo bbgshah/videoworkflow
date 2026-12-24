@@ -31,7 +31,7 @@ python3 hookscore.py --hook "one line"      # score a single one
 
 ## The shape
 
-**The first 15 seconds is the whole job.** It does three things or the video leaks: confirm the
+**For Shorts the first 1-3 seconds are the job (long-form: first 15).** The opening does three things or the video leaks: confirm the
 click the title promised, open a question the viewer cannot close, and prove the payoff exists.
 
 1. **Hook.** Write FIVE against [the 21 formulas](hooks.json), run them through `hookscore.py`,

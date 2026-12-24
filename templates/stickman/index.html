@@ -1,0 +1,22 @@
+<!doctype html>
+<!-- HyperFrames scene template. Edit SCENES from real word timestamps. Captions, logo and audio are added by render.py. -->
+<html><head><meta charset="utf-8"><style>
+html,body{margin:0;background:#f4ecdc}
+#root{position:relative;width:1080px;height:1920px;overflow:hidden}
+.clip{position:absolute;inset:0}
+.clip img,.clip canvas{width:100%;height:100%;object-fit:cover}
+</style><script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script></head>
+<body><div id="root" data-composition-id="main" data-width="1080" data-height="1920" data-start="0" data-duration="10"></div>
+<script>
+const SCENES=[{start:0,end:5,plate:"plates/plate1.png"},{start:5,end:10,plate:"plates/plate2.png"}];
+const root=document.getElementById("root"), tl=gsap.timeline({paused:true});
+root.dataset.duration=SCENES.at(-1).end;
+SCENES.forEach((s,i)=>{
+  const el=document.createElement("div"); el.className="clip";
+  Object.assign(el.dataset,{start:s.start,duration:s.end-s.start,trackIndex:0});
+  const img=new Image(); img.src=s.plate; el.append(img); root.append(el);
+  tl.fromTo(el,{autoAlpha:0},{autoAlpha:1,duration:i?0.25:0.01},s.start);
+  tl.fromTo(img,{scale:1},{scale:1.06,ease:"none",duration:s.end-s.start},s.start);
+});
+window.__timelines={main:tl};
+</script></body></html>

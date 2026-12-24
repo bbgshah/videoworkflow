@@ -66,3 +66,5 @@ Load only skills listed for your step in `workflow.json`. Each skill: `skills/<n
 - `yt_seo`
 - `yt_shorts`
 - `yt_viral`
+
+Skill tiers: `skills/classification.json`. Archived skills stay in place but are never loaded by default.
