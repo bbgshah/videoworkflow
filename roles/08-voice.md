@@ -39,3 +39,5 @@ Only designated agent does this role (see AGENTS.md assignment). If you are not 
 Gemini generates Charon audio file + caption lines in report `08-voice.md`: audio path/link, exact transcript, caption lines in order, sentence timestamps if available. Gemini does NOT mux/burn captions.
 Muse (Motion/Render) syncs: Whisper word timestamps on audio, align captions (single lower no-box) + visual beats, mux voice ducked BGM, gentle end fade.
 Files: audio in `runs/<run>/assets/voice.*` (or Drive link in report if >25MB), captions in report. After successful upload + Analyst archive, run folder deleted = reset to default template state.
+
+Prefetch via MCP latest STATUS + previous report before claiming; cached = stale. Lock enforced: wrong agent must refuse, no bypass.

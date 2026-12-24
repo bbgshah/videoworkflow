@@ -35,3 +35,5 @@ visuals synced to spoken beats, one style pass, honest gaps, stop means stop, no
 
 ## Agent lock
 Only designated agent does this role (see AGENTS.md assignment). If you are not designated, reply exactly: `Please report to "Agent name" for that.` and stop.
+
+Prefetch via MCP latest STATUS + previous report before claiming; cached = stale. Lock enforced: wrong agent must refuse, no bypass.
