@@ -41,7 +41,7 @@ or bundle is required.
   approved render code, paths relative), painted plates, chunk sprites,
   `words.json`, `tts.txt`. Use it as the starting template for new topics.
 - `scripts/gemini_tts.py` — Gemini Charon TTS helper (needs a
-  `GEMINI_API_KEY` environment variable; see README-INSTALL.md).
+  `GEMINI_API_KEY` environment variable set locally; never commit it).
 - `scripts/align_words.py` — faster-whisper word-timestamp helper.
 - Runtime: Node >= 20 + `@napi-rs/canvas` and `sharp` (see
   `package.json`; run `npm install` in the skill folder), FFmpeg/ffprobe
