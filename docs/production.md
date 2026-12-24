@@ -6,7 +6,7 @@
 - Clip (any topic): `--format clip`, skill `clip`; original commentary as text over rights-cleared clips, 15–50 s, no voiceover. Never bypass sign-in, paywalls or DRM.
 
 ## Pipeline
-FFmpeg (zoom/pan, crossfades) · Canvas (procedural graphics) · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). Template: `templates/stickman/`.
+Shorts follow the `short` skill: Node canvas animation · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). Its caption and logo style applies.
 
 ## Export
 1080×1920, 30 fps (24 only if the reference demands), duration = narration + gentle end, ≈ −14 LUFS, music ducked, end fade.
@@ -27,7 +27,7 @@ Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated �
 Completing the analyst step (after final approval and memory recording) deletes the run folder automatically. No archive.
 
 ## Commands
-Final pass: `python3 templates/stickman/render.py --video scenes.mp4 --narration voice.wav --words words.json --logo logo.png [--music bed.mp3] --out final.mp4`. Style and safe zones: `templates/stickman/style.json`. Other formats keep using their own skills.
+Not for Shorts. Optional FFmpeg final pass: `python3 templates/stickman/render.py --video scenes.mp4 --narration voice.wav --words words.json --logo logo.png [--music bed.mp3] --out final.mp4`. Style and safe zones: `templates/stickman/style.json`. Other formats keep using their own skills.
 
 ## Learning
 Analyst: `python3 scripts/memory.py record ...` with real Studio numbers only. Scores stay heuristic until calibrated.

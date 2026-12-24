@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore binary assets locally (not in git). Usage: bash scripts/restore-assets.sh [source-custom-skills-dir]
+# Restore binary assets locally (not in git). Usage: bash scripts/fetch-assets.sh [source-custom-skills-dir]
 set -euo pipefail
 SRC="${1:-$HOME/workspace/custom-skills}"
 for pair in short:stickman_shorts clip:pidailey_autoclip; do

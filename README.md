@@ -24,7 +24,7 @@ Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
 ### Muse (production)
 1. Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
 2. rea-video at the commit in `VERSIONS.md`.
-3. `bash scripts/restore-assets.sh [custom-skills-dir]` (logo and binary assets).
+3. `bash scripts/fetch-assets.sh [custom-skills-dir]` (logo and binary assets).
 4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
 
 ### Clip only

@@ -12,7 +12,7 @@ is a paradox, a mystery, a science explainer, a tech story, or history.
 
 ## Dependencies
 
-**Binaries are not in Git.** Run `bash scripts/restore-assets.sh` from the repo root first; if anything is still missing, report it.
+**Binaries are not in Git.** Run `bash scripts/fetch-assets.sh` from the repo root first; if anything is still missing, report it.
 
 Everything below ships inside this skill folder; all paths are relative
 to the skill root (the folder containing this SKILL.md). No other skill

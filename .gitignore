@@ -30,10 +30,5 @@ Thumbs.db
 .vscode/
 .idea/
 
-# Restored by scripts/restore-assets.sh
-skills/short/assets/**/*.ttf
-skills/short/assets/**/*.jpg
-skills/short/assets/**/*.png
-skills/short/assets/**/*.ogg
-skills/short/assets/**/*.flac
-skills/short/assets/b-audio-library/
+# Fetched by scripts/fetch-assets.sh
+skills/short/assets/
