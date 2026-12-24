@@ -35,8 +35,10 @@ HyperFrames framework (~2.4 GB with dependencies), rea-video, ffmpeg, Node ≥ 2
 |---|---|
 | `AGENTS.md` | Serial flow, hard rules, quality gates — read first, every run |
 | `WORKFLOW.md` | Detailed per-step reasoning, inputs/outputs, pass/fail gates |
-| `skills/` | 63 skills: yt_* (11), vyral_* (7), mkt_* (2), gsap_* (8), emil_* (23), hyperframes* (9), ffmpeg_skill, stickman_shorts, character_shorts |
-| `references/` | Benchmarks (retention/swipe/engagement), asset manifest |
+| `skills/` | 64 skills: yt_* (11), vyral_* (7), mkt_* (2), gsap_* (8), emil_* (23), hyperframes* (9), ffmpeg_skill, stickman_shorts, character_shorts, pidailey_autoclip |
+| `references/` | Benchmarks, asset manifest, rea-video guide, character-library notes (209 moves) |
+| `examples/` | Worked Doomsday generation: hooks/script/package/QA |
+| `VERSIONS.md` | Pinned upstream commits |
 | `scripts/` | install.sh / install.ps1 |
 | `config.example.env` | Key names only, no secrets |
 | `LICENSES.md` | Upstream sources and licenses |

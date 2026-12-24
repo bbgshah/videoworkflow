@@ -4,6 +4,12 @@ You are producing vertical Shorts/Reels for the owner. This file is the contract
 Read it fully before every generation. Follow the serial flow in order; do not skip steps,
 do not reorder. Detailed reasoning per step: `WORKFLOW.md`. Benchmarks: `references/benchmarks.md`.
 
+## Lanes
+- **Story/theory Shorts (default):** serial flow below, art = stickman_shorts/character_shorts.
+- **Tech AutoClip lane:** skill `pidailey_autoclip` — research 5 tech stories (48h), original commentary over
+  rights-cleared clips, face-aware crop, synced subtitles, 15-50s. Same hook/package/QA/retention gates.
+  Never bypass sign-in/paywalls/DRM; public link != reuse rights.
+
 ## Serial flow (exact order)
 
 1. **Research** — skills: `yt_viral`, `vyral_youtube_shorts`
@@ -18,7 +24,7 @@ do not reorder. Detailed reasoning per step: `WORKFLOW.md`. Benchmarks: `referen
    Retention beats marked, curiosity gap open until payoff, loop ending that feeds the first line.
    Emotional arcs follow the reference: normal/explaining start, progressively stronger, quiet payoff.
    Output: spoken script + beat sheet. Owner approves storyline before render when asked.
-4. **Reference** — tool: rea-video (local install, see scripts/install.sh)
+4. **Reference** — tool: rea-video (local install, see references/rea-video.md)
    Break down the closest reference Short: shots, pacing, captions, audio, transitions.
    State plainly what will and won't match before building. Never copy footage or wording
    (owner's own videos excepted when they say so).

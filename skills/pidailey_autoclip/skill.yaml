@@ -1,0 +1,5 @@
+name: "pidailey_autoclip"
+title: "Pidailey AutoClip"
+description: "Use for Pidailey tech trend research, source discovery, clip selection, repurposing long videos or streams into Shorts, and cutting or branding existing footage, with local transcription, face-aware vertical cropping, synced subtitles, optional watermark and publishing copy."
+category: "Media"
+include_in_prompt: true
