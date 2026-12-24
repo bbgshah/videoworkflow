@@ -1,5 +1,7 @@
 # Pidailey Workflow
 
+> First time on this machine? Follow **Fresh install** (below) for your role before any other work. Skip it if already set up.
+
 Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). You upload.
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → [final] → upload → analyst.
