@@ -14,7 +14,7 @@
 | 06-art | Art Director | Muse/Subhajit | done | 2026-12-25 | |
 | 07-motion | Motion Designer | Muse/Subhajit | done | 2026-12-25 | |
 | 08-voice | Voice Producer | Gemini | done | 2026-12-25T01:59:12+05:30 | fc7fe08c |
-| 09-package | Packager | ChatGPT | claimed | 2026-12-24T20:32:48.161Z | |
+| 09-package | Packager | ChatGPT | done | 2026-12-24T20:47:48.953Z | |
 | 10-render-qa | Render / QA | | pending | | |
 | 11-analyst | Analyst | | pending | | |
 
