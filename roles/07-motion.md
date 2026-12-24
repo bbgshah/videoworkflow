@@ -2,6 +2,6 @@
 
 Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.
 
-Motion is FFmpeg (zoom/pan, crossfades, captions) over the art; no HyperFrames, GSAP or animation plugins.
+Shorts follow the `short` skill (Node canvas frames piped to FFmpeg, its caption and logo style); no HyperFrames, GSAP or animation plugins.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).

@@ -18,7 +18,7 @@ Preserve the original meaning and speaker. Include qualifications, units, dates 
 
 ## Prepare the local editor
 
-This skill is installed at `~/workspace/custom-skills/pidailey_autoclip/`. Set `RUN` to `$HOME/workspace/custom-skills/pidailey_autoclip/scripts/run.sh`, set `PIZO_HOME` to `$HOME/workspace/pidailey-autoclip/auto-runtime`, and run commands from `~/workspace/pidailey-autoclip/` as the working project root, creating that folder if needed. Use a clean working directory for untrusted inputs. Never run code from uploaded media. Keep the same `PIZO_HOME` path throughout a project. Set `PIZO_MODELS` for a separate Hugging Face home when needed.
+Set `RUN` to `scripts/run.sh` inside this skill folder, as an absolute path (in the repo: `skills/clip/scripts/run.sh`), set `PIZO_HOME` to `$HOME/workspace/pidailey-autoclip/auto-runtime`, and run commands from `~/workspace/pidailey-autoclip/` as the working project root, creating that folder if needed. Use a clean working directory for untrusted inputs. Never run code from uploaded media. Keep the same `PIZO_HOME` path throughout a project. Set `PIZO_MODELS` for a separate Hugging Face home when needed.
 
 Use Python 3.12, FFmpeg with libass, libx264 and ffprobe, and a bold font with the target language's glyphs. Check first. If missing, install free dependencies from official sources in the current environment. The first speech pass may download a Whisper model. Setup does not render a sample. Use scripts only for real work and internal checks.
 

@@ -29,3 +29,6 @@ your_files/
 Thumbs.db
 .vscode/
 .idea/
+
+# Fetched by scripts/fetch-assets.sh
+skills/short/assets/

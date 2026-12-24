@@ -3,7 +3,7 @@
 `python3 scripts/setup.py --profile research|writing|packaging|production|analytics [--install]`
 Exits non-zero when a requirement is missing or too old. Versions and pins: `scripts/deps.json`. Connector-only agents need nothing installed. Only `production` needs Node, FFmpeg and rendering tools.
 
-`bash scripts/restore-assets.sh [custom-skills-dir]` restores the logo and, if a source is given, binary assets (see `references/assets-manifest.md`). Copy `config.example.env` to `.env` for local keys.
+`bash scripts/fetch-assets.sh [custom-skills-dir]` restores the logo and, if a source is given, binary assets (see `references/assets-manifest.md`). Copy `config.example.env` to `.env` for local keys.
 
 Install only the skills your step lists in `workflow.json` (copy the `skills/<name>` folder into your agent's skill directory).
 

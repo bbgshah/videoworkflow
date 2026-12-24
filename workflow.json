@@ -133,7 +133,10 @@
     "short"
    ],
    "report": "06-art.md",
-   "done": "Painted asset set in one style, contact sheet, thumbnail base; register in manifest.",
+   "done": "Painted asset set in one style, contact sheet, thumbnail base; register the thumbnail base as artifact type `thumbnail`.",
+   "produces": [
+    "thumbnail"
+   ],
    "role_file": "roles/06-art.md"
   },
   {
@@ -149,7 +152,9 @@
     "06-art:full",
     "08-voice"
    ],
-   "skills": [],
+   "skills": [
+    "short"
+   ],
    "report": "07-motion.md",
    "done": "Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.",
    "needs": [
@@ -195,7 +200,8 @@
     "09-package:full"
    ],
    "skills": [
-    "ffmpeg_skill"
+    "ffmpeg_skill",
+    "short"
    ],
    "report": "10-render-qa.md",
    "done": "Final MP4 + thumbnail + upload kit, ffprobe specs, loudness, QA list, honest gaps. Stop: owner uploads.",

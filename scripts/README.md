@@ -1,3 +1,3 @@
 # Scripts
 
-- `workflow.py` run controller · `setup.py` role setup (`install.sh` wraps it) · `memory.py` production learning · `restore-assets.sh` logo and binary assets
+- `workflow.py` run controller · `setup.py` role setup (`install.sh` wraps it) · `memory.py` production learning · `fetch-assets.sh` logo and binary assets

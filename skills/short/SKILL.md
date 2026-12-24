@@ -1,17 +1,18 @@
 ---
 name: stickman-shorts
-description: "Vertical story Shorts on ANY topic (mystery, science, history, tech, philosophy, explainer) in the B2 colorful hand-drawn watercolor style: generated painted plates + painted sprites in one consistent style pass, continuously animated stickman, Gemini Charon narration at natural pace with duration following the voice, word-synced visual beats, single lower no-background captions, small transparent Pidailey watermark top-right. Distilled from the approved Two Moons B2 Short production."
+description: "Vertical story Shorts on ANY topic (mystery, science, history, tech, philosophy, explainer) in the B2 colorful hand-drawn watercolor style: generated painted plates + painted sprites in one consistent style pass, continuously animated stickman, Gemini Charon narration at natural pace with duration following the voice, word-synced visual beats, single lower no-background captions, small transparent Pidailey watermark top-right."
 ---
 
 # Stickman Shorts
 
 Produce a finished vertical Short on any topic in the B2 colorful hand-drawn
-watercolor world, at the quality bar of the approved Two Moons Short
-(45.0s, 1080×1920, 30 fps). This skill is topic-universal: the styling,
+watercolor world, at 1080×1920, 30 fps. This skill is topic-universal: the styling,
 pacing, sync, caption, watermark, and QA rules below apply whether the story
 is a paradox, a mystery, a science explainer, a tech story, or history.
 
-## Dependencies (bundled — this skill is self-contained)
+## Dependencies
+
+**Binaries are not in Git.** Run `bash scripts/fetch-assets.sh` from the repo root first; if anything is still missing, report it.
 
 Everything below ships inside this skill folder; all paths are relative
 to the skill root (the folder containing this SKILL.md). No other skill
@@ -32,14 +33,11 @@ or bundle is required.
 - `assets/fonts/` — bundled OFL fonts (ComicNeue-Bold is registered as
   Chalk/ComicNeueBold for captions; Poppins, Caveat, AmaticSC, Anton,
   ArchivoBlack, Nunito, NotoSans also included with license texts).
-- `assets/audio/music/` — curated BGM set across moods (horror, suspense,
+- `assets/b-audio-library/audio/music/` — curated BGM set across moods (horror, suspense,
   wonder, warm, sad, playful), original files unchanged. Credits and
-  licenses in `assets/audio/CREDITS.md` + `assets/audio/licenses/`:
+  licenses in `assets/b-audio-library/CREDITS.md` + `assets/b-audio-library/licenses/`:
   copy the credit for any track used into the upload description.
 - `assets/Pidailey-logo.png` — watermark logo.
-- `examples/two-moons/` — complete worked example: `render.mjs` (the
-  approved render code, paths relative), painted plates, chunk sprites,
-  `words.json`, `tts.txt`. Use it as the starting template for new topics.
 - `scripts/gemini_tts.py` — Gemini Charon TTS helper (needs a
   `GEMINI_API_KEY` environment variable set locally; never commit it).
 - `scripts/align_words.py` — faster-whisper word-timestamp helper.
@@ -66,7 +64,6 @@ or bundle is required.
   story's central object/subject on screen. No calm setup, no
   fade-from-black, no "tonight, look up…" throat-clearing.
 - The first line is a claim or question that creates curiosity
-  ("Two moons hang over the hill tonight. But one of them… is fake."),
   not the start of the explanation.
 - Fast-paced *action*, not fast playback: at least two visual beats in
   the first 4 seconds.
@@ -129,7 +126,7 @@ or bundle is required.
   props, and particles (chunks, stones, embers, whatever the story
   needs) are painted sprites from the same pass, keyed to transparency.
 - **Never hand-drawn code shapes.** No Canvas polygon chunks, no
-  code-drawn moons/props pasted over painted plates — style mismatch is
+  code-drawn props pasted over painted plates — style mismatch is
   immediately visible and was rejected. Code animates and composites;
   it does not paint. (The B2 stickman himself is the skill's code
   character by design — round white head, dot eyes — driven by pose
@@ -139,7 +136,7 @@ or bundle is required.
   plates cover-fit with a minimum zoom that guarantees full-bleed
   1080×1920 at any camera pan/zoom extreme. Verify numerically:
   0% cream pixels on frame edges.
-- **Measure subject positions in plate coordinates** (e.g. a moon disc
+- **Measure subject positions in plate coordinates** (e.g. a subject disc
   center/radius in image pixels), transform them through the exact
   camera/crop mapping per frame, and **clip glows/highlights inside the
   subject's disc** so a highlight can never extend beyond the object.
@@ -200,7 +197,7 @@ or bundle is required.
   stamp/date/location text anywhere.
 
 ### Audio mix
-- BGM from `assets/audio/music/`, ducked under voice
+- BGM from `assets/b-audio-library/audio/music/`, ducked under voice
   (sidechain or manual gain), restrained; voice intelligible first.
 - Loudnorm ≈ **−14 LUFS**, true peak ≤ −0.5 dBTP, AAC 160k stereo.
 - Ending verification: speech decays naturally into clean near-silence;
@@ -250,18 +247,3 @@ or bundle is required.
   Never claim sample-equivalence that QA didn't establish.
 - Fixes are surgical: re-render from saved assets/code; don't regenerate
   voice or plates for a caption/logo/timing fix.
-
-## Worked example (reference only — not a template to copy)
-
-Two Moons (Ship of Theseus), approved final: 45.000 s, 95-word Charon
-script opening "Two moons hang over the hill tonight. But one of
-them… is fake. Which one?", 3 painted plates (two-moons hill, giant
-Moon + ladder, village) + painted gold/pale chunk sprites, 5 scenes
-with 0.9 s morphs, counter 90/50/10/0 on spoken numbers, labels
-NEVER LEFT / ORIGINAL STONES on their phrases, atoms on "cells",
-shrug on "are you still you?". Rejected iterations that taught the
-rules above: pause-compressed robotic voice, slideshow plates with
-hard cuts, code-polygon chunks, duplicate pill captions, ivory disc
-behind the logo, cream plate borders showing as white bars, highlight
-circle offset ~100 px from the Moon, square-wave blink, static burst
-after the final word. Working example bundled at `examples/two-moons/` (render code, plates, sprites, word timings).
