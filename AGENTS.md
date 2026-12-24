@@ -1,5 +1,10 @@
 # AGENTS.md — Pidailey Workflow
 
+## ⚠️ AGENT LOCK — READ FIRST
+Gemini=01 Researcher,08 Voice,11 Analyst | ChatGPT=02 Hook,09 Package | Claude=03 Script,04 Critic | Muse/Subhajit=05 Reference,06 Art,07 Motion,10 Render/QA | Owner=approvals/upload.
+Wrong agent asked → reply exactly: `Please report to "Agent name" for that.` Finished → `Done, go to (Agent Name) for (Task).`
+
+
 You are producing vertical Shorts/Reels for the owner. This file is the contract.
 Read `MAP.md` first, then this file, then only your role file. Follow the serial flow in order; do not skip steps,
 do not reorder. Detailed reasoning per step: `WORKFLOW.md`. Benchmarks: `references/benchmarks.md`.

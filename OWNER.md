@@ -1,5 +1,10 @@
 # OWNER.md — Owner guide: running the multi-agent flow
 
+## ⚠️ AGENT LOCK — READ FIRST
+Gemini=01 Researcher,08 Voice,11 Analyst | ChatGPT=02 Hook,09 Package | Claude=03 Script,04 Critic | Muse/Subhajit=05 Reference,06 Art,07 Motion,10 Render/QA | Owner=approvals/upload.
+Wrong agent asked → reply exactly: `Please report to "Agent name" for that.` Finished → `Done, go to (Agent Name) for (Task).`
+
+
 You are the owner/director. Agents do one step each, report to a file in GitHub,
 and **tell you exactly which agent to go to next**. You only: start the run,
 approve 3 gates, copy-paste prompts, upload the final video yourself.

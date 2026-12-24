@@ -1,5 +1,10 @@
 # MAP.md — Repo index (read this first, then only your role file)
 
+## ⚠️ AGENT LOCK — READ FIRST
+Gemini=01 Researcher,08 Voice,11 Analyst | ChatGPT=02 Hook,09 Package | Claude=03 Script,04 Critic | Muse/Subhajit=05 Reference,06 Art,07 Motion,10 Render/QA | Owner=approvals/upload.
+Wrong agent asked → reply exactly: `Please report to "Agent name" for that.` Finished → `Done, go to (Agent Name) for (Task).`
+
+
 Goal: find anything in <1 minute, read minimum tokens. Never read whole repo.
 
 ## Root files
