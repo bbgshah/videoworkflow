@@ -1,0 +1,21 @@
+# STATUS — 2026-12-25-outlier-topics
+
+- Topic: <pending owner selection>
+- Owner approvals: storyline=<pending/approved/not-required> final=<pending/approved>
+- Brief: Outlier video topics across science, history, tech, and mysteries; vertical/long-form explainer.
+
+| Step | Role | Owner agent | State | Updated | Commit |
+|------|------|-------------|-------|---------|--------|
+| 01-researcher | Researcher | Gemini | claimed | 2026-12-25T01:33:00+05:30 | |
+| 02-hook | Hook Writer | | pending | | |
+| 03-script | Scriptwriter | | pending | | |
+| 04-critic | Critic | | pending | | |
+| 05-reference | Reference Analyst | | pending | | |
+| 06-art | Art Director | | pending | | |
+| 07-motion | Motion Designer | | pending | | |
+| 08-voice | Voice Producer | | pending | | |
+| 09-package | Packager | | pending | | |
+| 10-render-qa | Render / QA | | pending | | |
+| 11-analyst | Analyst | | pending | | |
+
+States: pending → claimed → done | blocked. Claim before work (see roles/). One writer per file.
