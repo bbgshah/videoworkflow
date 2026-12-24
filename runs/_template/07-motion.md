@@ -3,7 +3,7 @@
 - Agent: <name/model>
 - Date: <ISO>
 - Input read: 03-script.md, 06-art.md
-- Skills used: hyperframes*, gsap_*, emil_*
+- Plugins used:
 
 ## Result
 <fill: Scene/timeline files paths, per-beat motion map, preview path if rendered>

@@ -9,10 +9,7 @@ references) and the original skills `short` and `clip` are the owner's.
 | `yt_*` (6) | Jakeschincariol/youtube-agent-skill | MIT |
 | `mkt_social` | coreyhaines31/marketingskills | MIT |
 | `vyral_*` (4) | vyralcontent/content-skills | MIT (promo banner for vyralcontent.com inside skill files) |
-| `hyperframes*` (2, instructions only) | heygen-com/hyperframes | Apache-2.0 |
 | `ffmpeg_skill` | kajisho5/ffmpeg-skill | MIT |
-| `gsap_*` (2) | greensock/gsap-skills | MIT |
-| `emil_*` (2) | emilkowalski/skills | MIT |
 | `short` | Owner original (B2 watercolor model) | Owner — audio credits in skill's `audio-credits-*.md` (CC0 tracks) |
 
 External tools referenced but **not** bundled (install locally, own licenses apply):

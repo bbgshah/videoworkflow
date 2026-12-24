@@ -149,14 +149,7 @@
     "06-art:full",
     "08-voice"
    ],
-   "skills": [
-    "hyperframes",
-    "hyperframes_cli",
-    "gsap_core",
-    "gsap_timeline",
-    "emil_animate",
-    "emil_choreograph"
-   ],
+   "skills": [],
    "report": "07-motion.md",
    "done": "Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.",
    "needs": [

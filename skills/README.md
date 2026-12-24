@@ -1,14 +1,8 @@
-# skills/ — 20 skills index
+# skills/ — 14 skills index
 
 Load only skills listed for your step in `workflow.json`. Each skill: `skills/<name>/SKILL.md`.
 
-- `emil_animate`
-- `emil_choreograph`
 - `ffmpeg_skill`
-- `gsap_core`
-- `gsap_timeline`
-- `hyperframes`
-- `hyperframes_cli`
 - `mkt_social`
 - `clip`
 - `short`

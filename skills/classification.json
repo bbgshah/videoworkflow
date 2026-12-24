@@ -2,13 +2,7 @@
  "rule": "Load core only for the step listing it; specialist only when the task needs it; archived never by default.",
  "core": [
   "clip",
-  "emil_animate",
-  "emil_choreograph",
   "ffmpeg_skill",
-  "gsap_core",
-  "gsap_timeline",
-  "hyperframes",
-  "hyperframes_cli",
   "mkt_social",
   "short",
   "vyral_captions_and_ctas",
