@@ -22,7 +22,7 @@ STOP = {"the","a","an","of","for","to","in","on","and","or","is","are","with","y
 
 def words(t): return re.findall(r"[a-z0-9']+", t.lower())
 
-def check(title, thumb=None):
+def lint(title, thumb=None):
     t = title.strip()
     n = len(t)
     issues, good = [], []
@@ -51,31 +51,50 @@ def check(title, thumb=None):
                                         "the thumbnail should say what the title does not"))
         else:
             good.append("thumbnail and title carry different words")
-        if len(words(thumb)) > 4:
+        if len(words(thumb)) > 3:
             issues.append(("thumb-length", f"{len(words(thumb))} words on the thumbnail - three is the ceiling at feed size"))
-    score = max(0, min(100, 100 - 14 * len(issues) + 4 * len(good)))
+    score = max(0, 100 - 14 * len(issues))
     return {"title": t, "chars": n, "score": score, "issues": issues, "good": good}
 
-def show(r):
-    print(f'\n  "{r["title"]}"')
-    print(f"  {r['chars']} chars   score {r['score']}/100")
-    for k, m in r["issues"]: print(f"    x  {k:<12} {m}")
-    for m in r["good"]:      print(f"    ok              {m}")
+def tokens(s): return set(words(s))-STOP
+def check(title, thumb=None, topic="", evidence=""):
+ title=title.strip(); thumb=thumb or ""
+ t=tokens(title); h=tokens(thumb); k=tokens(topic); e=tokens(evidence)
+ coverage=len(t&k)/max(1,len(k))
+ concrete=len(t&e)
+ question=title.endswith('?')
+ gap=bool(t&{'why','mystery','unknown','unexplained','again','puzzled','answer','hidden','never','missing'})
+ hype=t&{'amazing','insane','crazy','shocking','incredible','secret','unbelievable'}
+ claims=t&{'confirmed','proves','proof','guaranteed','definitely','changed','cures'}
+ unsupported=claims-e
+ parts={
+ 'curiosity':min(25,7+6*question+6*gap+min(5,concrete*2)),
+ 'specificity':min(20,4+min(10,concrete*3)+4*bool(re.search(r'\d',title))),
+ 'pairing':max(0,15-5*len(t&h)) if h and h&e else (5 if h else 0),
+ 'clarity':max(0,15-4*(len(title)>40)-5*(len(title)>60)-3*len(hype)-3*(len(h)>3)),
+ 'relevance':round(15*coverage),
+ 'claim_caution':max(0,10-5*len(unsupported)-3*len(hype))}
+ result=lint(title,thumb)
+ result.update(score=sum(parts.values()) if topic and evidence else None, parts=parts if topic and evidence else None, lint_score=result['score'], review_flags=sorted(unsupported), context_required=not bool(topic and evidence))
+ return result
 
 def main():
-    a = sys.argv[1:]
-    as_json = "--json" in a; a = [x for x in a if x != "--json"]
-    thumb = a[a.index("--thumb") + 1] if "--thumb" in a else None
-    if "--title" in a:
-        rows = [check(a[a.index("--title") + 1], thumb)]
-    elif a and os.path.exists(a[0]):
-        rows = [check(l, thumb) for l in open(a[0]).read().splitlines() if l.strip()]
-    else:
-        print(__doc__); sys.exit(1)
-    rows.sort(key=lambda r: -r["score"])
-    if as_json: print(json.dumps(rows, indent=1)); return
-    for r in rows: show(r)
-    print()
-
-if __name__ == "__main__":
-    main()
+ import argparse
+ p=argparse.ArgumentParser(description="Shorts editorial scorer and technical lint")
+ p.add_argument("file",nargs="?")
+ p.add_argument("--title")
+ p.add_argument("--thumb",default="")
+ p.add_argument("--topic",default="")
+ p.add_argument("--evidence",default="")
+ p.add_argument("--json",action="store_true")
+ a=p.parse_args()
+ if bool(a.file)==bool(a.title): p.error("provide a file or --title")
+ titles=[a.title] if a.title else open(a.file,encoding="utf-8").read().splitlines()
+ rows=[check(t,a.thumb,a.topic,a.evidence) for t in titles if t.strip()]
+ rows.sort(key=lambda r: -(r["score"] if r["score"] is not None else r["lint_score"]))
+ if a.json: print(json.dumps(rows,indent=2))
+ else:
+  for r in rows:
+   print(r["title"], "editorial:",r["score"],"lint:",r["lint_score"],"flags:",r["review_flags"])
+   if r["context_required"]: print("Supply --topic and --evidence for editorial scoring.")
+if __name__=="__main__": main()
