@@ -1,11 +1,11 @@
 ---
 name: yt-package
-description: Score YouTube Shorts titles and thumbnail pairings with context-aware editorial scoring and separate technical lint.
+description: Score YouTube Shorts titles and validate title-thumbnail pairings.
 ---
 
 # yt-package
 
-Generate ten titles, rank them, and recommend the top three with reasons. Treat the title, thumbnail and first frame as one promise. Never invent facts or publish without owner approval.
+Generate ten titles, rank by editorial score, recommend the top three with reasons. Treat title, thumbnail and first frame as one promise. Never invent facts or publish without owner approval.
 
 ## Usage
 
@@ -14,16 +14,19 @@ python3 title.py titles.txt --thumb "6EQUJ5" --topic "Wow signal" --evidence "19
 python3 title.py --title "Your title" --thumb "Thumbnail text"
 ```
 
-Supply topic keywords and evidence from the approved script and research. Without both, only technical lint is available (editorial score is null). Use the creator voice profile if available; otherwise disclose the assumed tone.
+Supply topic and evidence from approved research and script. Without both, editorial score is null. Use the creator voice profile if available; otherwise disclose assumed tone.
 
-## Editorial scoring (100 points)
+## Editorial scoring
 
-Curiosity 25, specificity 20, thumbnail pairing 15, clarity 15, topic relevance 15, claim caution 10. Scores are deterministic keyword heuristics, not CTR predictions or factual verification. Review flags identify potentially unsupported claim words, not proof of falsehood. Inspect semantic relevance, thumbnail imagery and first-frame payoff manually. Do not treat a high score as permission to publish.
+Curiosity 25, specificity 20, thumbnail pairing 15, clarity 15, topic relevance 15, claim caution 10. This is a keyword heuristic, not a CTR predictor or factual verification. Manually inspect semantic relevance, thumbnail imagery and first-frame payoff.
 
-## Technical lint
+## Validation (no numerical lint score)
 
-Separate lint score and issues: 100-character hard limit, approximate 40-character mobile and 60-character desktop cutoffs, excessive capitals, vague words, concrete figures, front-loading, title/thumbnail duplication and maximum three thumbnail words. A perfect lint score is not perfect editorial quality.
+Green OK: technical checks passed.
+Yellow warnings: TOO LONG (over 40 characters, approximate mobile cutoff), TOO SHORT (under 12 characters, advisory only), EXCESSIVE CAPS, REPEATED TEXT, THUMBNAIL TOO LONG (over three words).
+Red errors: EMPTY TITLE, TOO LONG (over 100 characters), CLAIM REVIEW (potentially unsupported claim words; require review, not proof of falsehood).
+No mandatory-number rule. Terminal colors are enabled on interactive terminals unless NO_COLOR is set. JSON exposes status and checks with level, code and message. Resolve errors before finalizing; review warnings using editorial judgment. No automatic publishing.
 
 ## Output
 
-Provide ten scored titles, top three with reasons, selected title and thumbnail path/text, first-frame alignment, description, pinned comment, lint results and honest gaps. Follow the role's approval and handoff protocol. Ship it, or change it?
+Ten scored titles, top three with reasons, selected title and thumbnail path/text, first-frame alignment, description, pinned comment, validation statuses and honest gaps. Follow role approval and handoff protocol. Ship it, or change it?
