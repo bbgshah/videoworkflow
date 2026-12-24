@@ -9,7 +9,7 @@
 | 01-researcher | Researcher | Gemini | done | 2026-12-25T01:34:00+05:30 | 334c6318 |
 | 02-hook | Hook Writer | ChatGPT | done | 2026-12-24T20:15:04.410Z | |
 | 03-script | Scriptwriter | Claude | done | 2026-12-24T20:20:46Z | |
-| 04-critic | Critic | Claude | claimed | 2026-12-24T20:21:57Z | |
+| 04-critic | Critic | Claude | done | 2026-12-24T20:22:23Z | |
 | 05-reference | Reference Analyst | | pending | | |
 | 06-art | Art Director | | pending | | |
 | 07-motion | Motion Designer | | pending | | |
