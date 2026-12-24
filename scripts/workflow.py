@@ -227,6 +227,7 @@ def main(argv=None):
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
                 if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
                 prior = {"topic": "01-research", "storyline": "04-critic", "final": "10-render-qa"}[x.gate]
+                if prior not in r.steps: prior = "03-script"
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
                 r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append({"gate": x.gate, "quote": x.quote.strip(), "at": stamp}); r.save(); print(handoff(r))
             elif x.cmd == "release":

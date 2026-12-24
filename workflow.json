@@ -236,8 +236,10 @@
    "note": "Short: vertical 9:16."
   },
   "clip": {
-   "note": "Clip: cut existing footage, no voiceover.",
+   "note": "Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. Never guess time ranges; watch the footage.",
    "skip": [
+    "02-hooks",
+    "04-critic",
     "05-reference",
     "06-art",
     "07-motion",
@@ -245,29 +247,48 @@
    ],
    "steps": {
     "01-research": {
+     "agent": "Muse/Subhajit",
+     "skills": [
+      "clip"
+     ],
      "done": "Any topic the owner asks for: ranked real clips with source links, dates, rights/footage limits, recommended pick."
     },
     "03-script": {
-     "done": "Clip plan, no voiceover: source, time ranges (or what to locate), hook overlay, on-screen context text, credit."
+     "agent": "Muse/Subhajit",
+     "skills": [
+      "clip"
+     ],
+     "deps": [
+      "01-research"
+     ],
+     "gate": "topic",
+     "inputs": [
+      "01-research:full"
+     ],
+     "done": "Watch the footage. Clip plan: source, verified time ranges, hook overlay, context text, credit, self-check (context, accuracy, rights)."
     },
-    "04-critic": {
-     "done": "pass/fix verdict on the clip plan: context, accuracy, rights, hook; final approved plan."
+    "09-package": {
+     "deps": [
+      "03-script"
+     ],
+     "inputs": [
+      "03-script:full"
+     ]
     },
     "10-render-qa": {
      "deps": [
-      "04-critic",
       "09-package"
      ],
      "needs": [],
      "inputs": [
-      "04-critic:full",
+      "03-script:full",
       "09-package:full"
      ],
      "skills": [
       "clip",
       "ffmpeg_skill"
      ],
-     "done": "Cut with clip from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner uploads."
+     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner watches and uploads."
     }
    }
   },
