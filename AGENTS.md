@@ -14,4 +14,4 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 - Original work only: no copied footage, scripts or characters. A public link is not a reuse right.
 - Natural narration duration. Never time-stretch or pause-compress to fit a plan.
 - Hook in the first 1–3 s (action + curiosity, no intro). Single lower caption line, no box. Small transparent logo top-right only. Visuals change on the spoken beat. One art style per video.
-- Replies are short: result, files/commit, then `Done, go to (Agent) for (Task).` plus its prompt, or `Blocked / approval needed: <decision>`.
+- Replies are short: result, files/commit, then only `Done, go to (Agent) for (Task).` (no copy-paste prompt), or `Blocked / approval needed: <decision>`.

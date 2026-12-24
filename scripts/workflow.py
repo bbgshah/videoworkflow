@@ -111,7 +111,7 @@ def context(r, sid):
     return "\n\n".join(out) + "\n"
 
 def handoff(r):
-    lines = [f'Repo bbgshah/videoworkflow, run {r.name}. You are {s["agent"]}, step {s["id"]} ({s["role"]}). Follow AGENTS.md; get your packet: workflow.py context --run {r.name} --step {s["id"]}.' for s in r.available()]
+    lines = [f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}).' for s in r.available()]
     if lines: return "\n".join(lines)
     for s in r.steps.values():
         if r.st(s["id"])["state"] == "pending" and s["gate"] and r.state["approvals"].get(s["gate"]) != "approved" and all(r.st(d)["state"] == "done" for d in s["deps"]):
