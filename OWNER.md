@@ -37,7 +37,8 @@ Everything else, agents proceed without asking you.
 
 After finishing its step, the agent's reply to you **must end** with:
 
-> **Next: go to the <next role> agent** and paste this prompt: `<copy-paste prompt>`
+> **Done, go to (Agent Name) for (Task).**
+> Paste this prompt: `<copy-paste prompt>`
 
 If blocked or waiting on your approval, it must say so plainly instead:
 `⛔ Blocked / approval needed: <what + what you must decide>`.

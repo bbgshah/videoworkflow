@@ -100,7 +100,7 @@ reduces work and token exhaustion per agent.
 - **Commits:** `run(<run>): claim <step> <role>` and `run(<run>): <step> <role> — <result>`.
 - **Tell owner the next move (mandatory):** owner guide + copy-paste prompts live in
   `OWNER.md`. After finishing your step, your reply to the owner must END with exactly
-  which agent/role to go to next plus that role's copy-paste prompt from `OWNER.md`,
+  exactly: `Done, go to (Agent Name) for (Task).` (fill in agent + task) plus that role's copy-paste prompt from `OWNER.md`,
   filled with this run folder. If blocked or an owner approval gate is next (topic
   after 01, storyline after 04, final after 10), end instead with
   `⛔ Blocked / approval needed: <what owner must decide>` and do not route onward.
