@@ -35,3 +35,7 @@ visuals synced to spoken beats, one style pass, honest gaps, stop means stop, no
 
 ## Agent lock
 Only designated agent does this role (see AGENTS.md assignment). If you are not designated, reply exactly: `Please report to "Agent name" for that.` and stop.
+## Voice + captions handoff (Gemini, no API)
+Gemini generates Charon audio file + caption lines in report `08-voice.md`: audio path/link, exact transcript, caption lines in order, sentence timestamps if available. Gemini does NOT mux/burn captions.
+Muse (Motion/Render) syncs: Whisper word timestamps on audio, align captions (single lower no-box) + visual beats, mux voice ducked BGM, gentle end fade.
+Files: audio in `runs/<run>/assets/voice.*` (or Drive link in report if >25MB), captions in report. After successful upload + Analyst archive, run folder deleted = reset to default template state.

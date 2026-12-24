@@ -20,3 +20,7 @@ Starter: `Create run runs/<date-topic>/ from runs/_template/, fill STATUS topic/
 Per role: `Repo bbgshah/videoworkflow, run runs/<run>/. You are <Agent>, role <step> in roles/. Read README.md, INSTRUCTIONS.md, your role file, previous report only. Claim STATUS, do only your step, write only your report, mark done, commit+push. End: Done, go to (Agent Name) for (Task).`
 
 Skill usage, setup, designated skills, hard rules, quality gates, repo map: **INSTRUCTIONS.md**.
+## Voice + captions handoff (Gemini, no API)
+Gemini generates Charon audio file + caption lines in report `08-voice.md`: audio path/link, exact transcript, caption lines in order, sentence timestamps if available. Gemini does NOT mux/burn captions.
+Muse (Motion/Render) syncs: Whisper word timestamps on audio, align captions (single lower no-box) + visual beats, mux voice ducked BGM, gentle end fade.
+Files: audio in `runs/<run>/assets/voice.*` (or Drive link in report if >25MB), captions in report. After successful upload + Analyst archive, run folder deleted = reset to default template state.
