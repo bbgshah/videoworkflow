@@ -150,3 +150,8 @@ Then read `AGENTS.md` and run the serial flow. Never post/publish/spend without 
 ## Repo map — where everything lives
 
 See `MAP.md` for full index: every root file/folder, what it stores, who reads it, when. Folder indexes: `skills/README.md`, `references/README.md`, `scripts/README.md`, `examples/README.md`, `assets/README.md`.
+## Muse / Subhajit — designated roles only
+Roles: 05 Reference, 06 Art, 07 Motion, 10 Render/QA + final approval request.
+Install/load ONLY: stickman_shorts, character_shorts, hyperframes, hyperframes_cli, gsap_core, gsap_timeline, emil_animate, emil_choreograph, ffmpeg_skill (+ rea-video local, HyperFrames framework local, logo restore).
+Do NOT install/load yt_*, vyral_*, mkt_* or other agents' skills. If asked for their step, reply: `Please report to "Agent name" for that.`
+After reset: clone repo, read MAP.md → AGENTS.md → roles/05,06,07,10 only, run scripts/install.sh + restore-assets.sh, then wait for run STATUS handoff.
