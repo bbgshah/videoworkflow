@@ -140,7 +140,7 @@ def main(argv=None):
     p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     sub = p.add_subparsers(dest="cmd", required=True)
     cmds = {}
-    for n in "init status next claim complete block approve validate context handoff archive release artifact".split():
+    for n in "init status next claim complete block approve validate context handoff release artifact".split():
         c = cmds[n] = sub.add_parser(n)
         if n != "validate": c.add_argument("--run", required=True)
         if n in ("claim", "complete", "block", "context", "release"): c.add_argument("--step", required=True)
@@ -155,7 +155,6 @@ def main(argv=None):
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
     cmds["release"].add_argument("--force", action="store_true")
-    cmds["archive"].add_argument("--delete", action="store_true")
     a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--id", required=True)
     a.add_argument("--type"); a.add_argument("--file"); a.add_argument("--location"); a.add_argument("--source", default=""); a.add_argument("--license", default="")
     a.add_argument("--duration", type=float); a.add_argument("--path", help="local copy to verify"); a.add_argument("--by", default="")
@@ -201,7 +200,12 @@ def main(argv=None):
                 src = Path(x.report) if x.report else r.dir / s["report"]
                 if not src.exists() or "## Handoff" not in src.read_text(encoding="utf-8"): raise Err("report missing or lacks '## Handoff'")
                 if x.report: write(r.dir / s["report"], src.read_text(encoding="utf-8"))
-                v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
+                if s["id"] == "11-analyst":
+                    videos = jload(r.root / "memory" / "benchmarks.json", {"videos": []})["videos"]
+                    if not any(i["run"] == r.name for i in videos): raise Err("record this run with scripts/memory.py first")
+                    shutil.rmtree(r.dir); print(f"Run {r.name} complete and cleared. Commit the deletion and memory/.")
+                else:
+                    v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
             elif x.cmd == "block":
                 s = r.step(x.step); check_agent(s, x.agent)
                 if r.st(s["id"])["state"] == "done": raise Err("step already done")
@@ -246,15 +250,6 @@ def main(argv=None):
                         if not 0 <= nar["duration"] - end <= 3: raise Err(f"timestamps end {end}s, narration {nar['duration']}s")
                     hit.update(size=f.stat().st_size, sha256=digest, duration=dur or hit.get("duration"), accessible=True, verified=True, verified_by=x.by, verified_at=stamp)
                 jdump(r.dir / "artifacts.json", r.arts); r.save(); print("ok", x.id)
-            elif x.cmd == "archive":
-                if r.state["approvals"]["final"] != "approved" or r.st("11-analyst")["state"] != "done": raise Err("archive needs final approval and analyst done")
-                summary = [f"# {r.name}", f"Topic: {r.state.get('topic','')}"]
-                for k in ("02-hooks", "09-package", "11-analyst"):
-                    t = (r.dir / r.steps[k]["report"]).read_text(encoding="utf-8")
-                    summary.append(f"## {k}\n" + (section(t) or t[:800]))
-                write(r.root / "runs" / "_archive" / f"{r.name}.md", "\n\n".join(summary) + "\n")
-                if x.delete: shutil.rmtree(r.dir)
-                print("archived")
         finally:
             if mutating: lock.unlink(missing_ok=True)
         return 0

@@ -8,4 +8,4 @@ Exits non-zero when a requirement is missing or too old. Versions and pins: `scr
 Install only the skills your step lists in `workflow.json` (copy the `skills/<name>` folder into your agent's skill directory).
 
 ## Media storage
-Binaries (audio, video) stay out of Git (`.gitignore`). Keep them in `runs/<run>/assets/` locally or in external storage (Drive), and record them in `runs/<run>/artifacts.json`. A link is "stored", not "verified": whoever downloads the file runs `workflow.py artifact verify`.
+Binaries (audio, video) stay out of Git (`.gitignore`). Keep them in `runs/<run>/assets/` locally and share them as Google Drive links, and record them in `runs/<run>/artifacts.json`. A link is "stored", not "verified": whoever downloads the file runs `workflow.py artifact verify`.

@@ -48,8 +48,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("complete", "--step", "08", "--agent", "Gemini"), 0, self.err)
         self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 0, self.err)
         self.assertEqual(self.run_("context", "--step", "07"), 0); self.assertIn("From 06-art", self.out); self.assertNotIn("yt_viral", self.out)
-    def test_archive_guard_and_validate(self):
-        self.assertEqual(self.run_("archive"), 2); self.assertEqual(W.validate(self.t), ([], []))
+    def test_cleanup_after_analyst(self):
+        self.finish("01-research", "Gemini"); self.approve("topic")
+        for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
+        p = self.t / "runs/r1/state.json"; d = json.loads(p.read_text())
+        for k, v in d["steps"].items():
+            if k != "11-analyst": v["state"] = "done"
+        d["approvals"]["final"] = "approved"; p.write_text(json.dumps(d))
+        self.run_("claim", "--step", "11", "--agent", "Gemini"); self.report("11-analyst")
+        self.assertEqual(self.run_("complete", "--step", "11", "--agent", "Gemini"), 2)
+        (self.t / "memory").mkdir(); (self.t / "memory/benchmarks.json").write_text('{"videos":[{"run":"r1"}]}')
+        self.assertEqual(self.run_("complete", "--step", "11", "--agent", "Gemini"), 0, self.err)
+        self.assertFalse((self.t / "runs/r1").exists())
+    def test_validate(self):
+        self.assertEqual(W.validate(self.t), ([], []))
 
 class ExistingRunTests(unittest.TestCase):
     def test_repo_valid_and_active_run_preserved(self):

@@ -23,7 +23,7 @@ Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated �
 429/quota: stop, report reset time. Reference unmatchable: propose closest version, owner decides. Slow render: preview 10 s first. Any paid step: ask.
 
 ## Cleanup
-Only after final approval and upload: analyst writes memory, then `workflow.py archive --delete`.
+Completing the analyst step (after final approval and memory recording) deletes the run folder automatically. No archive.
 
 ## Commands
 Scenes: `templates/stickman/index.html` (HyperFrames). Final pass: `python3 templates/stickman/render.py --video scenes.mp4 --narration voice.wav --words words.json --logo logo.png [--music bed.mp3] --out final.mp4`. Style and safe zones: `templates/stickman/style.json`. Other formats keep using their own skills.

@@ -111,7 +111,7 @@
    ],
    "skills": [],
    "report": "08-voice.md",
-   "done": "Charon narration at natural pace (1–2 requests, stop on 429); register narration artifact + exact transcript.",
+   "done": "Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript.",
    "produces": [
     "narration"
    ],
@@ -234,7 +234,7 @@
     "yt_audit"
    ],
    "report": "11-analyst.md",
-   "done": "Diagnosis from real analytics, 3 changes, memory updated (scripts/memory.py), then archive.",
+   "done": "Diagnosis from real analytics, 3 changes, memory recorded (scripts/memory.py). Completing this step deletes the run folder.",
    "role_file": "roles/11-analyst.md"
   }
  ]
