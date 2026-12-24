@@ -1,0 +1,399 @@
+{
+ "width": 1080,
+ "height": 1920,
+ "fps": 24,
+ "duration": 10.0,
+ "audio": "assets/music-demo-150bpm.wav",
+ "logo": "assets/logo.png",
+ "beats": [
+  {
+   "start": 0.0,
+   "end": 1.2,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-00.png",
+     "cx": 360,
+     "base": 1660,
+     "h": 330,
+     "motion": "loaf"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-00.png",
+     "cx": 760,
+     "base": 1240,
+     "h": 430,
+     "motion": "breath"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "zzz",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     70,
+     80,
+     180
+    ],
+    "amt": 0.22
+   }
+  },
+  {
+   "start": 1.2,
+   "end": 2.0,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-01.png",
+     "cx": 360,
+     "base": 1670,
+     "h": 380,
+     "motion": "deadpan"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-01.png",
+     "cx": 760,
+     "base": 1250,
+     "h": 500,
+     "motion": "hop"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "note",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     255,
+     180,
+     220
+    ],
+    "amt": 0.06
+   }
+  },
+  {
+   "start": 2.0,
+   "end": 2.8,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-01.png",
+     "cx": 360,
+     "base": 1670,
+     "h": 380,
+     "motion": "deadpan"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-02.png",
+     "cx": 760,
+     "base": 1260,
+     "h": 540,
+     "motion": "rub"
+    }
+   ],
+   "icons": []
+  },
+  {
+   "start": 2.8,
+   "end": 3.6,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-02.png",
+     "cx": 360,
+     "base": 1670,
+     "h": 390,
+     "motion": "sideeye"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-03.png",
+     "cx": 750,
+     "base": 1280,
+     "h": 560,
+     "motion": "yawn"
+    }
+   ],
+   "icons": []
+  },
+  {
+   "start": 3.6,
+   "end": 4.4,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-02.png",
+     "cx": 360,
+     "base": 1670,
+     "h": 390,
+     "motion": "sideeye"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-04.png",
+     "cx": 740,
+     "base": 1320,
+     "h": 560,
+     "motion": "tilt"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "question",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ]
+  },
+  {
+   "start": 4.4,
+   "end": 5.2,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-02.png",
+     "cx": 350,
+     "base": 1670,
+     "h": 400,
+     "motion": "deadpan"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-05.png",
+     "cx": 730,
+     "base": 1340,
+     "h": 540,
+     "motion": "grumpy"
+    }
+   ],
+   "icons": [],
+   "wash": {
+    "color": [
+     255,
+     90,
+     90
+    ],
+    "amt": 0.13
+   }
+  },
+  {
+   "start": 5.2,
+   "end": 6.0,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-03.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 430,
+     "motion": "paw"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-06.png",
+     "cx": 680,
+     "base": 1500,
+     "h": 600,
+     "motion": "kick"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "note",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     255,
+     200,
+     120
+    ],
+    "amt": 0.08
+   }
+  },
+  {
+   "start": 6.0,
+   "end": 6.8,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-03.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 440,
+     "motion": "paw"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-07.png",
+     "cx": 660,
+     "base": 1540,
+     "h": 610,
+     "motion": "tap"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "note",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ]
+  },
+  {
+   "start": 6.8,
+   "end": 7.6,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-03.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 440,
+     "motion": "loaf"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-08.png",
+     "cx": 650,
+     "base": 1540,
+     "h": 610,
+     "motion": "sway"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "heart",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ]
+  },
+  {
+   "start": 7.6,
+   "end": 8.4,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-05.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 450,
+     "motion": "loaf"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-09.png",
+     "cx": 650,
+     "base": 1540,
+     "h": 620,
+     "motion": "delight"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "spark",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     255,
+     190,
+     90
+    ],
+    "amt": 0.12
+   }
+  },
+  {
+   "start": 8.4,
+   "end": 9.2,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-04.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 470,
+     "motion": "puff"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-10.png",
+     "cx": 650,
+     "base": 1520,
+     "h": 660,
+     "motion": "startle"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "spark",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     255,
+     240,
+     160
+    ],
+    "amt": 0.1
+   },
+   "zoom": {
+    "cx": 650,
+    "cy": 1050,
+    "amount": 0.55,
+    "until": 0.55
+   }
+  },
+  {
+   "start": 9.2,
+   "end": 10.0,
+   "plate": "assets/plates/bedroom.png",
+   "actors": [
+    {
+     "sprite": "assets/sprites/miso/pose-05.png",
+     "cx": 330,
+     "base": 1680,
+     "h": 450,
+     "motion": "loaf"
+    },
+    {
+     "sprite": "assets/sprites/lulu/pose-11.png",
+     "cx": 650,
+     "base": 1540,
+     "h": 620,
+     "motion": "wave"
+    }
+   ],
+   "icons": [
+    {
+     "kind": "heart",
+     "x": 760,
+     "y": 700,
+     "scale": 1.0
+    }
+   ],
+   "wash": {
+    "color": [
+     255,
+     205,
+     150
+    ],
+    "amt": 0.1
+   }
+  }
+ ]
+}
