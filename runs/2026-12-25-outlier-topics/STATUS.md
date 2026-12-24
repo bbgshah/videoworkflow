@@ -3,6 +3,7 @@
 <!-- generated from state.json; do not edit -->
 
 - Topic: The 1977 "Wow!" Signal & narrowband radio anomalies
+- Format: stickman
 - Brief: Outlier video topics across science, history, tech and mysteries.
 - Approvals: topic=approved storyline=approved final=pending
 - Revision: 1

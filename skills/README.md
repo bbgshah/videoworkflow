@@ -1,4 +1,4 @@
-# skills/ — 19 skills index
+# skills/ — 20 skills index
 
 Load only skills listed for your step in `workflow.json`. Each skill: `skills/<name>/SKILL.md`.
 
@@ -10,6 +10,7 @@ Load only skills listed for your step in `workflow.json`. Each skill: `skills/<n
 - `hyperframes`
 - `hyperframes_cli`
 - `mkt_social`
+- `pidailey_autoclip`
 - `stickman_shorts`
 - `vyral_captions_and_ctas`
 - `vyral_hooks`

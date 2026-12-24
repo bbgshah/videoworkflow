@@ -27,8 +27,19 @@ class Run:
         self.dir = self.root / "runs" / name
         self.wf = jload(self.root / "workflow.json")
         self.steps = {s["id"]: s for s in self.wf["steps"]}
+    def use(self, fmt):
+        if fmt not in self.wf["formats"]: raise Err(f"unknown format {fmt}")
+        f = self.wf["formats"][fmt]; skip = f.get("skip", [])
+        self.steps = {}
+        for s in self.wf["steps"]:
+            if s["id"] in skip: continue
+            s = {**s, **f.get("steps", {}).get(s["id"], {})}
+            s["deps"] = [d for d in s["deps"] if d not in skip]
+            s["inputs"] = [i for i in s["inputs"] if i.split(":")[0] not in skip]
+            self.steps[s["id"]] = s
     def load(self):
         self.state = jload(self.dir / "state.json")
+        self.use(self.state.get("format", "stickman"))
         self.arts = jload(self.dir / "artifacts.json", {"artifacts": []})
         return self
     def step(self, sid):
@@ -44,16 +55,16 @@ class Run:
         out += [f"verified artifact '{k}' missing" for k in s.get("needs", []) if not self.ready(k)]
         return out
     def available(self):
-        return [s for s in self.wf["steps"] if self.st(s["id"])["state"] == "pending" and not self.blockers(s)]
+        return [s for s in self.steps.values() if self.st(s["id"])["state"] == "pending" and not self.blockers(s)]
     def save(self):
         self.state["revision"] += 1
         jdump(self.dir / "state.json", self.state)
         write(self.dir / "STATUS.md", self.status())
     def status(self):
         a = self.state["approvals"]
-        rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.wf["steps"]]
+        rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.steps.values()]
         return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
-            f"- Topic: {self.state.get('topic','')}", f"- Brief: {self.state.get('brief','')}",
+            f"- Topic: {self.state.get('topic','')}", f"- Format: {self.state.get('format','stickman')}", f"- Brief: {self.state.get('brief','')}",
             "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"]),
             f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
@@ -102,10 +113,10 @@ def context(r, sid):
 def handoff(r):
     lines = [f'Repo bbgshah/videoworkflow, run {r.name}. You are {s["agent"]}, step {s["id"]} ({s["role"]}). Follow AGENTS.md; get your packet: workflow.py context --run {r.name} --step {s["id"]}.' for s in r.available()]
     if lines: return "\n".join(lines)
-    for s in r.wf["steps"]:
+    for s in r.steps.values():
         if r.st(s["id"])["state"] == "pending" and s["gate"] and r.state["approvals"].get(s["gate"]) != "approved" and all(r.st(d)["state"] == "done" for d in s["deps"]):
             return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
-    pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.wf["steps"] if r.st(s["id"])["state"] == "pending"]
+    pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.steps.values() if r.st(s["id"])["state"] == "pending"]
     active = [f"{k}: {v['state']}" for k, v in r.state["steps"].items() if v["state"] in ("claimed", "blocked")]
     return "\n".join(active + pending) or "Run complete."
 
@@ -122,7 +133,7 @@ def validate(root):
         if s["gate"] and s["gate"] not in wf["gates"]: errors.append(f"{s['id']}: unknown gate")
     for f in sorted((root / "runs").glob("*/state.json")):
         r = Run(root, f.parent.name).load()
-        if set(r.state["steps"]) != set(ids): errors.append(f"{r.name}: step set differs"); continue
+        if set(r.state["steps"]) != set(r.steps): errors.append(f"{r.name}: step set differs"); continue
         for sid, v in r.state["steps"].items():
             if v["state"] not in ("pending", "claimed", "done", "blocked"): errors.append(f"{r.name}: bad state {sid}")
             if v["state"] == "done":
@@ -147,7 +158,7 @@ def main(argv=None):
         if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
         if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
         if n in ("approve", "release"): c.add_argument("--owner-authorized", action="store_true")
-    cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
+    cmds["init"].add_argument("--format", default="stickman", choices=["stickman", "autoclip"]); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
     cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
@@ -168,7 +179,7 @@ def main(argv=None):
         r = Run(x.root, x.run)
         if x.cmd == "init":
             if r.dir.exists(): raise Err("run exists")
-            r.state = {"version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
+            r.use(x.format); r.state = {"format": x.format, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
                        "approvals": {g: "pending" for g in r.wf["gates"]}, "steps": {s: {"state": "pending"} for s in r.steps}}
             r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
         r.load()

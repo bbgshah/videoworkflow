@@ -2,7 +2,7 @@
 
 Bundled skills retain their upstream licenses. Keep this file and any LICENSE files
 inside skill folders intact when redistributing. Workflow docs (README/AGENTS/WORKFLOW/
-references) and the original skill `stickman_shorts` is the owner's.
+references) and the original skills `stickman_shorts` and `pidailey_autoclip` are the owner's.
 
 | Skills in this repo | Upstream | License |
 |---|---|---|
