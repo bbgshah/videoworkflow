@@ -98,6 +98,13 @@ reduces work and token exhaustion per agent.
 - **Blocked:** set STATUS state=`blocked`, explain in your report, stop. Do not skip steps
   or do another role's step unless owner reassigns it in STATUS.
 - **Commits:** `run(<run>): claim <step> <role>` and `run(<run>): <step> <role> — <result>`.
+- **Tell owner the next move (mandatory):** owner guide + copy-paste prompts live in
+  `OWNER.md`. After finishing your step, your reply to the owner must END with exactly
+  which agent/role to go to next plus that role's copy-paste prompt from `OWNER.md`,
+  filled with this run folder. If blocked or an owner approval gate is next (topic
+  after 01, storyline after 04, final after 10), end instead with
+  `⛔ Blocked / approval needed: <what owner must decide>` and do not route onward.
+  Never end a reply without telling the owner the next move.
 
 ## Quality gates (all must pass before delivery)
 

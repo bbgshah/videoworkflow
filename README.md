@@ -39,6 +39,7 @@ HyperFrames framework (~2.4 GB with dependencies), rea-video, ffmpeg, Node ≥ 2
 
 | Path | Contents |
 |---|---|
+| `OWNER.md` | **Owner guide: multi-agent flow, 3 approvals, copy-paste prompt per role** |
 | `SETUP.md` | Install guide: all 64 skills + missing pieces, links, exact commands |
 | `AGENTS.md` | Serial flow, hard rules, quality gates — read first, every run |
 | `WORKFLOW.md` | Detailed per-step reasoning, inputs/outputs, pass/fail gates |
@@ -65,8 +66,12 @@ handoff is via files, so no agent burns tokens on the whole history.
   (step/owner/state/updated/commit), numbered reports `01`–`11`.
 - Protocol: pull → claim your STATUS row → do only your step → write only your report →
   mark done → commit. One writer per file, never edit another agent's report.
-- Owner approves storyline and final; nobody publishes or spends paid credits.
+- Owner approves topic, storyline, and final; nobody publishes or spends paid credits.
+- After each step the agent must tell the owner exactly which agent to go to next,
+  with that role's copy-paste prompt — or state the blocker/approval needed.
 
+**Owner: start at [`OWNER.md`](OWNER.md)** — flow table, starter prompt to create a
+run, copy-paste prompt for each of the 11 roles, troubleshooting.
 Full rules: `AGENTS.md` → Multi-agent mode. Board guide: `runs/README.md`.
 
 ## House style (summary — full rules in AGENTS.md)
