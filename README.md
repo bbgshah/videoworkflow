@@ -44,11 +44,30 @@ HyperFrames framework (~2.4 GB with dependencies), rea-video, ffmpeg, Node ≥ 2
 | `WORKFLOW.md` | Detailed per-step reasoning, inputs/outputs, pass/fail gates |
 | `skills/` | 64 skills: yt_* (11), vyral_* (7), mkt_* (2), gsap_* (8), emil_* (23), hyperframes* (9), ffmpeg_skill, stickman_shorts, character_shorts, pidailey_autoclip |
 | `references/` | Benchmarks, asset manifest, rea-video guide, character-library notes (209 moves) |
+| `roles/` | 11 multi-agent role files: mission, read/write scope, claim protocol |
+| `runs/` | Per-video run folders, STATUS board, numbered report templates |
 | `examples/` | Worked Doomsday generation: hooks/script/package/QA |
 | `VERSIONS.md` | Pinned upstream commits |
 | `scripts/` | install.sh / install.ps1 |
 | `config.example.env` | Key names only, no secrets |
 | `LICENSES.md` | Upstream sources and licenses |
+
+## Multi-agent mode
+
+Split the workflow across agents (Muse / Claude / GPT / Gemini), each MCP-connected to this
+repo with write access, each owning one role — GitHub is the shared codebase and task board,
+handoff is via files, so no agent burns tokens on the whole history.
+
+- [`roles/`](roles/) — 11 role files (researcher → hook → script → critic → reference → art →
+  motion → voice → package → render/QA → analyst): mission, read-only inputs, write-only
+  report, claim protocol, done criteria.
+- [`runs/`](runs/) — one folder per video from `runs/_template/`; `STATUS.md` board
+  (step/owner/state/updated/commit), numbered reports `01`–`11`.
+- Protocol: pull → claim your STATUS row → do only your step → write only your report →
+  mark done → commit. One writer per file, never edit another agent's report.
+- Owner approves storyline and final; nobody publishes or spends paid credits.
+
+Full rules: `AGENTS.md` → Multi-agent mode. Board guide: `runs/README.md`.
 
 ## House style (summary — full rules in AGENTS.md)
 

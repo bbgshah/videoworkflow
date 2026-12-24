@@ -76,6 +76,29 @@ do not reorder. Detailed reasoning per step: `WORKFLOW.md`. Benchmarks: `referen
 - **No secrets in repo or chat:** keys live in local `.env` / secure vault only. See `config.example.env`.
 - **Original work:** inspired-by is fine; copied footage, scripts, or characters (incl. Sanrio etc.) are not.
 
+## Multi-agent mode (GitHub as shared codebase + task board)
+
+Multiple agents (Muse, Claude, GPT, Gemini, …), each MCP-connected to this repo with write
+access, split the serial flow by role so no single agent carries the whole history — this
+reduces work and token exhaustion per agent.
+
+- **Roles:** `roles/01-researcher.md` … `roles/11-analyst.md`. Each role file defines mission,
+  read-only inputs, write-only output, claim protocol, done criteria, commit format.
+- **Runs:** one folder per video, `runs/<YYYY-MM-DD-topic>/`, copied from `runs/_template/`
+  (see `runs/README.md`). Handoff is via numbered report files `01-*.md` … `11-*.md`.
+- **Claim before work:** pull latest, check `runs/<run>/STATUS.md`, set your row to
+  `claimed` + your agent name + time, commit+push immediately. Already claimed = stop.
+- **One writer per file:** write only your numbered report, your STATUS row, and your assets.
+  Never edit another agent's report; disagree inside your own report.
+- **Read narrowly (token saving):** your role file + previous report + named skills only.
+  Do not read whole repo, other runs, or full conversation history.
+- **Owner gates:** storyline approval after script/critic (03/04), final approval after
+  render/QA (10). No agent publishes, schedules, uploads, or spends paid credits — ever,
+  without explicit owner approval. Owner uploads.
+- **Blocked:** set STATUS state=`blocked`, explain in your report, stop. Do not skip steps
+  or do another role's step unless owner reassigns it in STATUS.
+- **Commits:** `run(<run>): claim <step> <role>` and `run(<run>): <step> <role> — <result>`.
+
 ## Quality gates (all must pass before delivery)
 
 - [ ] Hook scored; chosen hook is the best of ≥5
