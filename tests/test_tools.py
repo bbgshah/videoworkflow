@@ -52,7 +52,7 @@ class Retention(unittest.TestCase):
 class Repo(unittest.TestCase):
     def test_setup(self):
         self.assertEqual(setup.version("ffmpeg version 6.1.1"), (6, 1))
-        self.assertTrue(setup.pin("rea-video") and setup.pin("hyperframes"))
+        self.assertTrue(setup.pin("rea-video"))
         self.assertEqual(cli("scripts/setup.py", "--profile", "writing").returncode, 0)
     def test_no_broken_references(self):
         files = [ROOT / "README.md", ROOT / "AGENTS.md", *ROOT.glob("docs/*.md"), *ROOT.glob("roles/*.md")]

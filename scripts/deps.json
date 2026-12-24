@@ -1,4 +1,1 @@
-{"min":{"git":"2.30","python":"3.10","node":"22.19","npm":"10.0","ffmpeg":"6.1","ffprobe":"6.1"},
- "profiles":{"research":["python"],"writing":["python"],"packaging":["python"],"analytics":["python"],"production":["git","python","node","npm","ffmpeg","ffprobe"]},
- "npm_dirs":["skills/short"],
- "tools":{"hyperframes":{"url":"https://github.com/heygen-com/hyperframes","commit_from":"VERSIONS.md"},"rea-video":{"url":"https://github.com/JuneYaooo/rea-video","commit_from":"VERSIONS.md"}}}
+{"min":{"git":"2.30","python":"3.10","node":"22.19","npm":"10.0","ffmpeg":"6.1","ffprobe":"6.1"},"profiles":{"research":["python"],"writing":["python"],"packaging":["python"],"analytics":["python"],"production":["git","python","node","npm","ffmpeg","ffprobe"]},"npm_dirs":["skills/short"],"tools":{"rea-video":{"url":"https://github.com/JuneYaooo/rea-video","commit_from":"VERSIONS.md"}}}

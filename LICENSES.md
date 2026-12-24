@@ -13,7 +13,7 @@ references) and the original skills `short` and `clip` are the owner's.
 | `short` | Owner original (B2 watercolor model) | Owner — audio credits in skill's `audio-credits-*.md` (CC0 tracks) |
 
 External tools referenced but **not** bundled (install locally, own licenses apply):
-rea-video (JuneYaooo/rea-video), HyperFrames framework (heygen-com/hyperframes, Apache-2.0),
+rea-video (JuneYaooo/rea-video),
 ffmpeg (LGPL/GPL depending on build), Gemini TTS (Google terms; free-tier quota applies).
 
 Notes:
