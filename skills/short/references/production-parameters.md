@@ -1,6 +1,6 @@
 # Stickman Shorts — measured production parameters
 
-Extracted from the approved Two Moons render (`examples/two-moons/render.mjs`).
+Measured from an approved render.
 Reuse these numbers; change only with a reason.
 
 ## Frame
@@ -14,9 +14,7 @@ Reuse these numbers; change only with a reason.
 - Cover-fit: `zoom = max(zoom, 1 + 2|panX|/W, 1 + 2|panY|/H) × 1.004`,
   guaranteeing full-bleed at any pan. Camera zoom typically 1.03 → 1.10 eased
   (cubic ease-in-out) with gentle pan per scene.
-- Subject geometry measured in plate image coordinates (example plate
-  1088×1920: amber Moon center (792.5, 431.5) r 144.5; pale Moon (303, 428)
-  r 147), mapped to screen through the same crop/camera transform each frame.
+- Subject geometry measured in plate image coordinates, mapped to screen through the same crop/camera transform each frame.
 - Glow/highlight: radial gradient clipped to the subject disc; pulse =
   sine-squared envelope over ~1.4 s, max alpha ~0.20.
 
