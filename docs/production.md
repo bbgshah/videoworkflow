@@ -1,8 +1,7 @@
 # Production reference
 
 ## Lanes
-- Story/theory Shorts (default): workflow.json; art via stickman_shorts (or character_shorts).
-- Tech AutoClip: skill `pidailey_autoclip`; 5 tech stories from 48 h, original commentary over rights-cleared clips, 15–50 s. Never bypass sign-in, paywalls or DRM.
+- Story/theory Shorts (default): workflow.json; art via stickman_shorts.
 
 ## Pipeline
 HyperFrames (scenes, timeline) · GSAP (animation) · Canvas (procedural graphics) · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). Template: `templates/stickman/`.
