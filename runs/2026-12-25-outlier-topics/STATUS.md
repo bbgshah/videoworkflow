@@ -10,9 +10,9 @@
 | 02-hook | Hook Writer | ChatGPT | done | 2026-12-24T20:15:04.410Z | |
 | 03-script | Scriptwriter | Claude | done | 2026-12-24T20:20:46Z | |
 | 04-critic | Critic | Claude | done | 2026-12-24T20:22:23Z | |
-| 05-reference | Reference Analyst | Muse/Subhajit | claimed | 2026-12-25 | |
-| 06-art | Art Director | | pending | | |
-| 07-motion | Motion Designer | | pending | | |
+| 05-reference | Reference Analyst | Muse/Subhajit | done | 2026-12-25 | |
+| 06-art | Art Director | Muse/Subhajit | done | 2026-12-25 | |
+| 07-motion | Motion Designer | Muse/Subhajit | done | 2026-12-25 | |
 | 08-voice | Voice Producer | | pending | | |
 | 09-package | Packager | | pending | | |
 | 10-render-qa | Render / QA | | pending | | |
