@@ -197,3 +197,4 @@ Strongest writer → 03-script. Different model than scriptwriter → 04-critic.
 Web-grounded → 01-researcher. Image/video-capable → 06-art/07-motion.
 Gemini-connected → 08-voice. Fast/cheap → 02-hook, 09-package.
 Same agent may take multiple roles across a run, one prompt at a time.
+After you upload final, analyst agent archives summary and deletes run folder automatically — flow files don't pile up.

@@ -16,3 +16,5 @@ One folder per video: `runs/<YYYY-MM-DD-topic-slug>/`, copied from `runs/_templa
 - Blocked? Set state=blocked, explain in your report, stop.
 - Large binaries (MP4/audio): keep out of git unless owner says otherwise; link path/host in report.
 - Secrets never in repo; keys in local .env / vault only.
+## Cleanup
+Run folders are temporary. After final approval/upload + analyst report, archive one summary file to `runs/_archive/<run>.md`, delete `runs/<run>/`, commit `run(<run>): archive + cleanup`.

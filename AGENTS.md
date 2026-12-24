@@ -119,3 +119,4 @@ reduces work and token exhaustion per agent.
 - [ ] Title+thumbnail linted as a pair; first frame matches title
 - [ ] ffprobe verified: duration, 1080×1920, fps; loudness ≈ −14 LUFS; gentle end fade
 - [ ] Delivery message states specs + honest gaps + files; nothing published
+- **Run cleanup:** `runs/<run>/` is temporary flow state. After owner final approval + upload, analyst (11) archives summary to `runs/_archive/<run>.md` (topic, hook, title, specs, analytics lesson) then deletes the run folder in same commit. Never delete before final approval.
