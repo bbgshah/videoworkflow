@@ -7,7 +7,7 @@
 | Step | Role | Owner agent | State | Updated | Commit |
 |------|------|-------------|-------|---------|--------|
 | 01-researcher | Researcher | Gemini | done | 2026-12-25T01:34:00+05:30 | 334c6318 |
-| 02-hook | Hook Writer | | pending | | |
+| 02-hook | Hook Writer | ChatGPT | claimed | 2026-12-24T20:13:32.120Z | |
 | 03-script | Scriptwriter | | pending | | |
 | 04-critic | Critic | | pending | | |
 | 05-reference | Reference Analyst | | pending | | |
