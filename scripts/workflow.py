@@ -1,0 +1,262 @@
+#!/usr/bin/env python3
+"""Pidailey run controller (stdlib only). state.json is authoritative; STATUS.md is generated."""
+import argparse, datetime as dt, hashlib, json, os, shutil, subprocess, sys, tempfile, wave
+from pathlib import Path
+
+class Err(Exception): pass
+now = lambda: dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+
+def write(path, text):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent)
+    with os.fdopen(fd, "w", encoding="utf-8") as f: f.write(text)
+    os.replace(tmp, path)
+
+def jload(p, default=None):
+    if not p.exists():
+        if default is not None: return default
+        raise Err(f"missing {p}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+def jdump(p, d): write(p, json.dumps(d, indent=1, ensure_ascii=False) + "\n")
+
+class Run:
+    def __init__(self, root, name):
+        if not name or "/" in name or "\\" in name or name.startswith((".", "_")): raise Err("invalid run name")
+        self.root, self.name = Path(root), name
+        self.dir = self.root / "runs" / name
+        self.wf = jload(self.root / "workflow.json")
+        self.steps = {s["id"]: s for s in self.wf["steps"]}
+    def load(self):
+        self.state = jload(self.dir / "state.json")
+        self.arts = jload(self.dir / "artifacts.json", {"artifacts": []})
+        return self
+    def step(self, sid):
+        hit = [k for k in self.steps if k == sid or k.startswith(sid + "-")]
+        if len(hit) != 1: raise Err(f"unknown step {sid}")
+        return self.steps[hit[0]]
+    def st(self, sid): return self.state["steps"][sid]
+    def ready(self, kind):
+        return any(a["type"] == kind and a.get("verified") for a in self.arts["artifacts"])
+    def blockers(self, s):
+        out = [f"dependency {d} not done" for d in s["deps"] if self.st(d)["state"] != "done"]
+        if s["gate"] and self.state["approvals"].get(s["gate"]) != "approved": out.append(f"owner approval '{s['gate']}' pending")
+        out += [f"verified artifact '{k}' missing" for k in s.get("needs", []) if not self.ready(k)]
+        return out
+    def available(self):
+        return [s for s in self.wf["steps"] if self.st(s["id"])["state"] == "pending" and not self.blockers(s)]
+    def save(self):
+        self.state["revision"] += 1
+        jdump(self.dir / "state.json", self.state)
+        write(self.dir / "STATUS.md", self.status())
+    def status(self):
+        a = self.state["approvals"]
+        rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.wf["steps"]]
+        return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
+            f"- Topic: {self.state.get('topic','')}", f"- Brief: {self.state.get('brief','')}",
+            "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"]),
+            f"- Revision: {self.state['revision']}", "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
+
+def check_agent(s, agent):
+    if (agent or "").strip().lower() not in [x.lower() for x in [s["agent"], *s["agent"].split("/")]]:
+        raise Err(f'Please report to "{s["agent"]}" for that.')
+
+def git_blob(p):
+    b = p.read_bytes(); return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
+
+def duration_of(path):
+    if shutil.which("ffprobe"):
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+        try: return round(float(r.stdout), 2)
+        except ValueError: pass
+    if str(path).lower().endswith(".wav"):
+        with wave.open(str(path)) as w: return round(w.getnframes() / w.getframerate(), 2)
+    return None
+
+def section(text, title="Handoff"):
+    i = max(text.rfind(f"## {title}"), text.rfind(f"**{title}:**"))
+    return text[i:].strip() if i >= 0 else None
+
+def context(r, sid):
+    s = r.step(sid); R = r.root
+    out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
+           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}",
+           (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Deliverable ({s['report']})\n{s['done']}"]
+    for spec in s["inputs"]:
+        dep, _, mode = spec.partition(":")
+        p = r.dir / r.step(dep)["report"]
+        if not p.exists(): out.append(f"## From {dep}\n(missing report)"); continue
+        t = p.read_text(encoding="utf-8")
+        body = t if mode == "full" else section(t) or t
+        out.append(f"## From {dep}\n{body.strip()}")
+    arts = [a for a in r.arts["artifacts"]]
+    if arts: out.append("## Artifacts\n" + "\n".join(f"- {a['type']} {a['file']} verified={a.get('verified',False)} duration={a.get('duration')} at {a.get('location')}" for a in arts))
+    if s["skills"]:
+        out.append("## Skills (load on demand; cache by SHA)\n" + "\n".join(f"- skills/{k}/SKILL.md {git_blob(R/'skills'/k/'SKILL.md')[:12]}" for k in s["skills"]))
+    lessons = R / "memory" / "retention-lessons.md"
+    if lessons.exists():
+        hits = [l for l in lessons.read_text(encoding="utf-8").splitlines() if l.startswith("- ")][-5:]
+        if hits: out.append("## Recent lessons\n" + "\n".join(hits))
+    return "\n\n".join(out) + "\n"
+
+def handoff(r):
+    lines = [f'Repo bbgshah/videoworkflow, run {r.name}. You are {s["agent"]}, step {s["id"]} ({s["role"]}). Follow AGENTS.md; get your packet: workflow.py context --run {r.name} --step {s["id"]}.' for s in r.available()]
+    if lines: return "\n".join(lines)
+    for s in r.wf["steps"]:
+        if r.st(s["id"])["state"] == "pending" and s["gate"] and r.state["approvals"].get(s["gate"]) != "approved" and all(r.st(d)["state"] == "done" for d in s["deps"]):
+            return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
+    pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.wf["steps"] if r.st(s["id"])["state"] == "pending"]
+    active = [f"{k}: {v['state']}" for k, v in r.state["steps"].items() if v["state"] in ("claimed", "blocked")]
+    return "\n".join(active + pending) or "Run complete."
+
+def validate(root):
+    root = Path(root); errors, warns = [], []
+    wf = jload(root / "workflow.json"); ids = [s["id"] for s in wf["steps"]]; seen = set()
+    for s in wf["steps"]:
+        for d in s["deps"]:
+            if d not in seen: errors.append(f"{s['id']}: dependency {d} must precede it")
+        seen.add(s["id"])
+        if not (root / s["role_file"]).exists(): errors.append(f"missing {s['role_file']}")
+        for k in s["skills"]:
+            if not (root / "skills" / k / "SKILL.md").exists(): errors.append(f"missing skill {k}")
+        if s["gate"] and s["gate"] not in wf["gates"]: errors.append(f"{s['id']}: unknown gate")
+    for f in sorted((root / "runs").glob("*/state.json")):
+        r = Run(root, f.parent.name).load()
+        if set(r.state["steps"]) != set(ids): errors.append(f"{r.name}: step set differs"); continue
+        for sid, v in r.state["steps"].items():
+            if v["state"] not in ("pending", "claimed", "done", "blocked"): errors.append(f"{r.name}: bad state {sid}")
+            if v["state"] == "done":
+                if not (r.dir / r.steps[sid]["report"]).exists(): errors.append(f"{r.name}: {sid} done without report")
+                g = r.steps[sid]["gate"]
+                if g and r.state["approvals"].get(g) != "approved": errors.append(f"{r.name}: {sid} done without {g} approval")
+                missing = [k for k in r.steps[sid].get("produces", []) if not r.ready(k)]
+                if missing: warns.append(f"{r.name}: {sid} done but unverified: {', '.join(missing)}")
+        if not (r.dir / "STATUS.md").exists() or (r.dir / "STATUS.md").read_text(encoding="utf-8") != r.status():
+            warns.append(f"{r.name}: STATUS.md stale (run: workflow.py status --write)")
+    return errors, warns
+
+def main(argv=None):
+    p = argparse.ArgumentParser(prog="workflow.py", description=__doc__)
+    p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
+    sub = p.add_subparsers(dest="cmd", required=True)
+    cmds = {}
+    for n in "init status next claim complete block approve validate context handoff archive release artifact".split():
+        c = cmds[n] = sub.add_parser(n)
+        if n != "validate": c.add_argument("--run", required=True)
+        if n in ("claim", "complete", "block", "context", "release"): c.add_argument("--step", required=True)
+        if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
+        if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
+        if n in ("approve", "release"): c.add_argument("--owner-authorized", action="store_true")
+    cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
+    cmds["status"].add_argument("--write", action="store_true")
+    cmds["approve"].add_argument("--gate", required=True)
+    cmds["complete"].add_argument("--report", help="file to install as the step report")
+    cmds["complete"].add_argument("--note", default="")
+    cmds["block"].add_argument("--reason", required=True)
+    cmds["release"].add_argument("--force", action="store_true")
+    cmds["archive"].add_argument("--delete", action="store_true")
+    a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--id", required=True)
+    a.add_argument("--type"); a.add_argument("--file"); a.add_argument("--location"); a.add_argument("--source", default=""); a.add_argument("--license", default="")
+    a.add_argument("--duration", type=float); a.add_argument("--path", help="local copy to verify"); a.add_argument("--by", default="")
+    x = p.parse_args(argv)
+    try:
+        if x.cmd == "validate":
+            e, w = validate(x.root)
+            for m in w: print("WARN", m)
+            for m in e: print("ERROR", m)
+            print(f"{len(e)} errors, {len(w)} warnings"); return 1 if e else 0
+        r = Run(x.root, x.run)
+        if x.cmd == "init":
+            if r.dir.exists(): raise Err("run exists")
+            r.state = {"version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
+                       "approvals": {g: "pending" for g in r.wf["gates"]}, "steps": {s: {"state": "pending"} for s in r.steps}}
+            r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
+        r.load()
+        rev = getattr(x, "expect_revision", None)
+        lock = r.dir / ".lock"
+        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact")
+        if mutating:
+            try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
+            except FileExistsError: raise Err("run is locked by another process")
+        try:
+            if mutating: r.load()
+            if rev is not None and rev != r.state["revision"]: raise Err(f"stale state: revision is {r.state['revision']}")
+            stamp = now().isoformat()
+            if x.cmd == "status":
+                if x.write: write(r.dir / "STATUS.md", r.status())
+                print(r.status())
+            elif x.cmd in ("next", "handoff"): print(handoff(r))
+            elif x.cmd == "context": print(context(r, x.step))
+            elif x.cmd == "claim":
+                s = r.step(x.step); check_agent(s, x.agent); v = r.st(s["id"])
+                if v["state"] not in ("pending", "blocked"): raise Err(f"{s['id']} is {v['state']}")
+                if r.blockers(s): raise Err("; ".join(r.blockers(s)))
+                r.state["steps"][s["id"]] = {"state": "claimed", "agent": x.agent, "claimed_at": stamp, "updated": stamp}; r.save(); print("claimed", s["id"])
+            elif x.cmd == "complete":
+                s = r.step(x.step); check_agent(s, x.agent); v = r.st(s["id"])
+                if v["state"] != "claimed": raise Err("claim the step first")
+                miss = r.blockers(s) + [f"verified artifact '{k}' missing" for k in s.get("produces", []) if not r.ready(k)]
+                if miss: raise Err("; ".join(miss))
+                src = Path(x.report) if x.report else r.dir / s["report"]
+                if not src.exists() or "## Handoff" not in src.read_text(encoding="utf-8"): raise Err("report missing or lacks '## Handoff'")
+                if x.report: write(r.dir / s["report"], src.read_text(encoding="utf-8"))
+                v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
+            elif x.cmd == "block":
+                s = r.step(x.step); check_agent(s, x.agent)
+                if r.st(s["id"])["state"] == "done": raise Err("step already done")
+                r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
+            elif x.cmd == "approve":
+                if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
+                if x.gate not in r.wf["gates"]: raise Err("unknown gate")
+                prior = {"topic": "01-research", "storyline": "04-critic", "final": "10-render-qa"}[x.gate]
+                if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
+                r.state["approvals"][x.gate] = "approved"; r.save(); print(handoff(r))
+            elif x.cmd == "release":
+                s = r.step(x.step); v = r.st(s["id"])
+                if not x.owner_authorized: raise Err("release needs --owner-authorized")
+                if v["state"] not in ("claimed", "blocked"): raise Err("nothing to release")
+                if v["state"] == "claimed" and not x.force:
+                    age = now() - dt.datetime.fromisoformat(v["claimed_at"])
+                    if age < dt.timedelta(hours=r.wf["stale_claim_hours"]): raise Err("claim is not stale (use --force)")
+                r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp, "note": "released by owner"}; r.save()
+            elif x.cmd == "artifact":
+                hit = next((i for i in r.arts["artifacts"] if i["id"] == x.id), None)
+                if x.action == "add":
+                    if hit: raise Err("artifact id exists")
+                    if not (x.type and x.file and x.location): raise Err("--type --file --location required")
+                    r.arts["artifacts"].append(dict(id=x.id, type=x.type, file=x.file, location=x.location, size=None, sha256=None, duration=x.duration,
+                        source=x.source, license=x.license, generated=True, stored=True, accessible=False, verified=False))
+                else:
+                    if not hit: raise Err("unknown artifact")
+                    f = Path(x.path or "")
+                    if not f.is_file() or not f.stat().st_size: raise Err("--path must be a non-empty local copy of the asset")
+                    digest, dur = hashlib.sha256(f.read_bytes()).hexdigest(), duration_of(f)
+                    if hit.get("sha256") and hit["sha256"] != digest: raise Err("checksum mismatch")
+                    if hit.get("size") and hit["size"] != f.stat().st_size: raise Err("size mismatch")
+                    if hit.get("duration") and dur and abs(hit["duration"] - dur) > 0.1: raise Err(f"duration mismatch: file is {dur}s")
+                    if hit["type"] in ("narration", "final_video") and dur is None: raise Err("cannot measure duration; install ffprobe")
+                    if hit["type"] == "timestamps":
+                        data = json.loads(f.read_text(encoding="utf-8"))
+                        words = data if isinstance(data, list) else data.get("words") or [w for g in data.get("segments", []) for w in g.get("words", [])]
+                        nar = next((i for i in r.arts["artifacts"] if i["type"] == "narration" and i["verified"]), None)
+                        if not words or not nar: raise Err("need word entries and a verified narration")
+                        end = float(words[-1]["end"])
+                        if not 0 <= nar["duration"] - end <= 3: raise Err(f"timestamps end {end}s, narration {nar['duration']}s")
+                    hit.update(size=f.stat().st_size, sha256=digest, duration=dur or hit.get("duration"), accessible=True, verified=True, verified_by=x.by, verified_at=stamp)
+                jdump(r.dir / "artifacts.json", r.arts); r.save(); print("ok", x.id)
+            elif x.cmd == "archive":
+                if r.state["approvals"]["final"] != "approved" or r.st("11-analyst")["state"] != "done": raise Err("archive needs final approval and analyst done")
+                summary = [f"# {r.name}", f"Topic: {r.state.get('topic','')}"]
+                for k in ("02-hooks", "09-package", "11-analyst"):
+                    t = (r.dir / r.steps[k]["report"]).read_text(encoding="utf-8")
+                    summary.append(f"## {k}\n" + (section(t) or t[:800]))
+                write(r.root / "runs" / "_archive" / f"{r.name}.md", "\n\n".join(summary) + "\n")
+                if x.delete: shutil.rmtree(r.dir)
+                print("archived")
+        finally:
+            if mutating: lock.unlink(missing_ok=True)
+        return 0
+    except (Err, json.JSONDecodeError, KeyError, ValueError) as e:
+        print(e, file=sys.stderr); return 2
+
+if __name__ == "__main__": sys.exit(main())

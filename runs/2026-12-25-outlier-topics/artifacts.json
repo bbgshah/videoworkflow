@@ -1,0 +1,19 @@
+{
+ "artifacts": [
+  {
+   "id": "narration-1",
+   "type": "narration",
+   "file": "voice_wow_signal.wav",
+   "location": "https://drive.google.com/file/d/1NpW7QTbMdPBtyBtbh6zSsMx-OVd4hls6/view",
+   "size": 3268364,
+   "sha256": null,
+   "duration": 68.09,
+   "source": "Gemini TTS Charon (per 08-voice.md)",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": false,
+   "verified": false
+  }
+ ]
+}

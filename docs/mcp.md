@@ -1,0 +1,11 @@
+# Running without a persistent checkout (GitHub MCP)
+
+**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
+
+**Claim safely (compare-and-swap):** update `runs/<run>/state.json` with the single-file "create or update file" call, passing the blob `sha` you fetched. A stale sha is rejected: refetch and re-check. Do not claim with a multi-file commit tool that auto-rebases, as it can overwrite another claim.
+
+**Without code execution:** read `workflow.json`, `state.json` and your inputs. Claim only if every dependency is `done`, the gate is approved, needed artifacts are `verified` and your step is `pending`. Set `{"state":"claimed","agent":"...","claimed_at":"<ISO UTC+00:00>"}`, increment `revision`, write with sha. To finish: commit your report, then set `done` the same way. Never set `verified` by hand. `STATUS.md` may lag; `state.json` wins. CI validates.
+
+**Commit references:** `git log -- runs/<run>/` (a commit never stores its own SHA).
+
+**Artifacts:** `workflow.py artifact add --run R --id X --type narration --file voice.wav --location <url>`, then whoever holds the file runs `artifact verify --id X --path voice.wav`. Gating types: `narration`, `timestamps` (Whisper JSON), `thumbnail`, `final_video`.

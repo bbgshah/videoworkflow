@@ -99,6 +99,25 @@
    "role_file": "roles/05-reference.md"
   },
   {
+   "id": "08-voice",
+   "role": "Voice Producer",
+   "agent": "Gemini",
+   "deps": [
+    "04-critic"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "04-critic:full"
+   ],
+   "skills": [],
+   "report": "08-voice.md",
+   "done": "Charon narration at natural pace (1–2 requests, stop on 429); register narration artifact + exact transcript.",
+   "produces": [
+    "narration"
+   ],
+   "role_file": "roles/08-voice.md"
+  },
+  {
    "id": "06-art",
    "role": "Art Director",
    "agent": "Muse/Subhajit",
@@ -147,25 +166,6 @@
     "timestamps"
    ],
    "role_file": "roles/07-motion.md"
-  },
-  {
-   "id": "08-voice",
-   "role": "Voice Producer",
-   "agent": "Gemini",
-   "deps": [
-    "04-critic"
-   ],
-   "gate": "storyline",
-   "inputs": [
-    "04-critic:full"
-   ],
-   "skills": [],
-   "report": "08-voice.md",
-   "done": "Charon narration at natural pace (1–2 requests, stop on 429); register narration artifact + exact transcript.",
-   "produces": [
-    "narration"
-   ],
-   "role_file": "roles/08-voice.md"
   },
   {
    "id": "09-package",

@@ -1,0 +1,62 @@
+import json, shutil, sys, tempfile, unittest, wave, io, contextlib
+from pathlib import Path
+ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT / "scripts"))
+import workflow as W
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.t = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.t)
+        for f in ("workflow.json", "AGENTS.md"): shutil.copy(ROOT / f, self.t / f)
+        for d in ("roles", "skills"): shutil.copytree(ROOT / d, self.t / d, ignore=lambda p, n: [x for x in n if x == "assets"])
+        self.assertEqual(self.run_("init"), 0)
+    def run_(self, cmd, *a):
+        with contextlib.redirect_stdout(io.StringIO()) as o, contextlib.redirect_stderr(io.StringIO()) as e:
+            rc = W.main(["--root", str(self.t), cmd, "--run", "r1", *a])
+        self.out, self.err = o.getvalue(), e.getvalue(); return rc
+    def report(self, sid): (self.t / "runs/r1" / f"{sid}.md").write_text("x\n## Handoff\n- y\n")
+    def finish(self, sid, agent):
+        self.assertEqual(self.run_("claim", "--step", sid, "--agent", agent), 0, self.err); self.report(sid)
+        self.assertEqual(self.run_("complete", "--step", sid, "--agent", agent), 0, self.err)
+    def approve(self, g): self.assertEqual(self.run_("approve", "--gate", g, "--owner-authorized"), 0, self.err)
+    def test_ownership_dependencies_gates(self):
+        self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Claude"), 2); self.assertIn("Please report", self.err)
+        self.assertEqual(self.run_("claim", "--step", "02", "--agent", "ChatGPT"), 2)
+        self.finish("01-research", "Gemini")
+        self.assertEqual(self.run_("claim", "--step", "02", "--agent", "ChatGPT"), 2); self.assertIn("topic", self.err)
+        self.assertEqual(self.run_("approve", "--gate", "topic"), 2)
+        self.approve("topic"); self.finish("02-hooks", "ChatGPT")
+    def test_claims_stale_release(self):
+        self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini", "--expect-revision", "9"), 2)
+        self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini"), 0)
+        self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini"), 2)
+        self.assertEqual(self.run_("release", "--step", "01", "--owner-authorized"), 2)
+        self.assertEqual(self.run_("release", "--step", "01", "--owner-authorized", "--force"), 0)
+    def test_parallel_and_artifacts(self):
+        self.finish("01-research", "Gemini"); self.approve("topic")
+        for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
+        self.approve("storyline"); self.run_("next")
+        for s in ("05-reference", "08-voice", "09-package"): self.assertIn(s, self.out)
+        self.finish("05-reference", "Muse"); self.finish("06-art", "Muse")
+        self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 2)
+        wav = self.t / "v.wav"
+        with wave.open(str(wav), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b"\0\0" * 16000)
+        self.run_("claim", "--step", "08", "--agent", "Gemini"); self.report("08-voice")
+        self.run_("artifact", "add", "--id", "n", "--type", "narration", "--file", "v.wav", "--location", "http://x")
+        self.assertEqual(self.run_("complete", "--step", "08", "--agent", "Gemini"), 2)
+        self.assertEqual(self.run_("artifact", "verify", "--id", "n", "--path", str(wav)), 0, self.err)
+        self.assertEqual(self.run_("complete", "--step", "08", "--agent", "Gemini"), 0, self.err)
+        self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 0, self.err)
+        self.assertEqual(self.run_("context", "--step", "07"), 0); self.assertIn("From 06-art", self.out); self.assertNotIn("yt_viral", self.out)
+    def test_archive_guard_and_validate(self):
+        self.assertEqual(self.run_("archive"), 2); self.assertEqual(W.validate(self.t), ([], []))
+
+class ExistingRunTests(unittest.TestCase):
+    def test_repo_valid_and_active_run_preserved(self):
+        self.assertEqual(W.validate(ROOT)[0], [])
+        name = "2026-12-25-outlier-topics"
+        if (ROOT / "runs" / name).exists():
+            r = W.Run(ROOT, name).load()
+            self.assertEqual(r.st("09-package")["state"], "done")
+            self.assertIn("narration", " ".join(r.blockers(r.step("10"))))
+
+if __name__ == "__main__": unittest.main()
