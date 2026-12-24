@@ -1,6 +1,6 @@
 # STATUS — 2026-12-25-outlier-topics
 
-- Topic: <pending owner selection>
+- Topic: The 1977 "Wow!" Signal & Narrowband Radio Anomalies (owner approved)
 - Owner approvals: storyline=<pending/approved/not-required> final=<pending/approved>
 - Brief: Outlier video topics across science, history, tech, and mysteries; vertical/long-form explainer.
 
