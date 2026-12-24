@@ -1,7 +1,7 @@
 # STATUS — 2026-12-25-outlier-topics
 
 - Topic: The 1977 "Wow!" Signal & Narrowband Radio Anomalies (owner approved)
-- Owner approvals: storyline=<pending/approved/not-required> final=<pending/approved>
+- Owner approvals: storyline=approved final=<pending/approved>
 - Brief: Outlier video topics across science, history, tech, and mysteries; vertical/long-form explainer.
 
 | Step | Role | Owner agent | State | Updated | Commit |
@@ -10,7 +10,7 @@
 | 02-hook | Hook Writer | ChatGPT | done | 2026-12-24T20:15:04.410Z | |
 | 03-script | Scriptwriter | Claude | done | 2026-12-24T20:20:46Z | |
 | 04-critic | Critic | Claude | done | 2026-12-24T20:22:23Z | |
-| 05-reference | Reference Analyst | | pending | | |
+| 05-reference | Reference Analyst | Muse/Subhajit | claimed | 2026-12-25 | |
 | 06-art | Art Director | | pending | | |
 | 07-motion | Motion Designer | | pending | | |
 | 08-voice | Voice Producer | | pending | | |
