@@ -17,13 +17,14 @@ class WorkflowTests(unittest.TestCase):
     def finish(self, sid, agent):
         self.assertEqual(self.run_("claim", "--step", sid, "--agent", agent), 0, self.err); self.report(sid)
         self.assertEqual(self.run_("complete", "--step", sid, "--agent", agent), 0, self.err)
-    def approve(self, g): self.assertEqual(self.run_("approve", "--gate", g, "--owner-authorized"), 0, self.err)
+    def approve(self, g): self.assertEqual(self.run_("approve", "--gate", g, "--owner-authorized", "--quote", "yes"), 0, self.err)
     def test_ownership_dependencies_gates(self):
         self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Claude"), 2); self.assertIn("Please report", self.err)
         self.assertEqual(self.run_("claim", "--step", "02", "--agent", "ChatGPT"), 2)
         self.finish("01-research", "Gemini")
         self.assertEqual(self.run_("claim", "--step", "02", "--agent", "ChatGPT"), 2); self.assertIn("topic", self.err)
         self.assertEqual(self.run_("approve", "--gate", "topic"), 2)
+        self.assertEqual(self.run_("approve", "--gate", "topic", "--owner-authorized"), 2); self.assertIn("quote", self.err)
         self.approve("topic"); self.finish("02-hooks", "ChatGPT")
     def test_claims_stale_release(self):
         self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini", "--expect-revision", "9"), 2)

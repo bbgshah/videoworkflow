@@ -6,6 +6,8 @@
 
 **Without code execution:** read `workflow.json`, `state.json` and your inputs. Claim only if every dependency is `done`, the gate is approved, needed artifacts are `verified` and your step is `pending`. Set `{"state":"claimed","agent":"...","claimed_at":"<ISO UTC+00:00>"}`, increment `revision`, write with sha. To finish: commit your report, then set `done` the same way. Never set `verified` by hand. `STATUS.md` may lag; `state.json` wins. CI validates.
 
+**Approvals without code execution:** only after the owner says yes, set `approvals.<gate>` to `approved`, append `{"gate","quote","at"}` to `approval_log` with their exact words, and increment `revision`.
+
 **Commit references:** `git log -- runs/<run>/` (a commit never stores its own SHA).
 
 **Artifacts:** `workflow.py artifact add --run R --id X --type narration --file voice.wav --location <url>`, then whoever holds the file runs `artifact verify --id X --path voice.wav`. Gating types: `narration`, `timestamps` (Whisper JSON), `thumbnail`, `final_video`.

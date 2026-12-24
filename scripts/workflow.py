@@ -55,7 +55,7 @@ class Run:
         return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
             f"- Topic: {self.state.get('topic','')}", f"- Brief: {self.state.get('brief','')}",
             "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"]),
-            f"- Revision: {self.state['revision']}", "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
+            f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
 def check_agent(s, agent):
     if (agent or "").strip().lower() not in [x.lower() for x in [s["agent"], *s["agent"].split("/")]]:
@@ -80,7 +80,7 @@ def section(text, title="Handoff"):
 def context(r, sid):
     s = r.step(sid); R = r.root
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
-           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}",
+           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Deliverable ({s['report']})\n{s['done']}"]
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
@@ -150,6 +150,7 @@ def main(argv=None):
     cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
+    cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
     cmds["complete"].add_argument("--report", help="file to install as the step report")
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
@@ -208,9 +209,10 @@ def main(argv=None):
             elif x.cmd == "approve":
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
+                if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
                 prior = {"topic": "01-research", "storyline": "04-critic", "final": "10-render-qa"}[x.gate]
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
-                r.state["approvals"][x.gate] = "approved"; r.save(); print(handoff(r))
+                r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append({"gate": x.gate, "quote": x.quote.strip(), "at": stamp}); r.save(); print(handoff(r))
             elif x.cmd == "release":
                 s = r.step(x.step); v = r.st(s["id"])
                 if not x.owner_authorized: raise Err("release needs --owner-authorized")
