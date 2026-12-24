@@ -1,7 +1,7 @@
 # AGENTS.md — Pidailey Workflow
 
 You are producing vertical Shorts/Reels for the owner. This file is the contract.
-Read it fully before every generation. Follow the serial flow in order; do not skip steps,
+Read `MAP.md` first, then this file, then only your role file. Follow the serial flow in order; do not skip steps,
 do not reorder. Detailed reasoning per step: `WORKFLOW.md`. Benchmarks: `references/benchmarks.md`.
 
 ## Lanes

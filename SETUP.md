@@ -146,3 +146,7 @@ ls skills/*/SKILL.md | wc -l                  # expect 64
 ```
 
 Then read `AGENTS.md` and run the serial flow. Never post/publish/spend without owner approval.
+
+## Repo map — where everything lives
+
+See `MAP.md` for full index: every root file/folder, what it stores, who reads it, when. Folder indexes: `skills/README.md`, `references/README.md`, `scripts/README.md`, `examples/README.md`, `assets/README.md`.

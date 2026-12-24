@@ -86,3 +86,5 @@ Full rules: `AGENTS.md` → Multi-agent mode. Board guide: `runs/README.md`.
 
 Workflow docs and original skills (stickman_shorts, character_shorts): owner's.
 Bundled third-party skills retain their upstream licenses — see `LICENSES.md`.
+
+Start: `MAP.md` → `OWNER.md`/`AGENTS.md` → `roles/`.
