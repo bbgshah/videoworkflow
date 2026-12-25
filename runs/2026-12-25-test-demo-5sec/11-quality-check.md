@@ -2,6 +2,7 @@
 
 Agent: Gemini (`11-quality-check`)
 Reviewed file: `D42E9D7D-792C-4C83-BD62-7D3C89D310E0_final.mp4` (owner-uploaded copy of `render/final.mp4`)
+Muse file link (owner-provided, not re-fetched): https://muse.ai/files/1445392048660805/1619066063311384/3gewjbjl6xhqktjiw4fntnph/final.mp4
 Integrity: **MATCH** (`877063` bytes, SHA-256 `84ecdc520ae07bba6296c9c3ac164925dd6b646f49eb01afa7292502f7f49191`, H.264 `1080x1920`, 30/1 fps, 150 frames, AAC 96 kHz, `5.000000 s`)
 
 ## Verdict
