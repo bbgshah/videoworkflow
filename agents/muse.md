@@ -41,7 +41,7 @@ Short: vertical 9:16.
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 08-motion, 07-voice
-- Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.
+- Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive and put their links (Anyone with the link: Viewer) in the report. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Needs verified artifacts: narration, thumbnail
 - Register artifacts (`artifact add --agent`): timestamps, final_video
@@ -76,7 +76,7 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/clip/SKILL.md`, `skills/ffmpeg_skill/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
+- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive and put their links (Anyone with the link: Viewer) in the report.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Register artifacts (`artifact add --agent`): timestamps, final_video
 

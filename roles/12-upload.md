@@ -1,6 +1,6 @@
 # 12-upload Uploader (Claude)
 
-The video is the muse.ai link in the render report (09-render-qa); if it expired, get a fresh one from Muse. The quality check (11) passes it; it does not send a new file. Uploading needs a YouTube connector; downloading does not.
+The video is the Drive link in the render report (09-render-qa); if it will not open, ask Muse for a working one. The quality check (11) passes it; it does not send a new file. Uploading needs a YouTube connector; downloading does not.
 
 ## Before final approval, show
 - Summary of the video: topic, format, length.
@@ -13,12 +13,12 @@ The video is the muse.ai link in the render report (09-render-qa); if it expired
 2. Upload
 3. Both
 
-Download: give the muse.ai link. Download alone is not approval: record nothing, leave step 12 open, do not run `finish`.
+Download: give the Drive link. Download alone is not approval: record nothing, leave step 12 open, do not run `finish`.
 
 Upload or Both: ask publish now, schedule (date, time, time zone) or private; and made-for-kids if unknown. Repeat the choice back and ask "Confirm post?". Only after a yes, record the final gate with the owner's exact words (they must say "upload now" or give date, time and zone; for private, "upload now, private"), then claim step 12 and upload. Upload only while you hold a verified claim (`docs/mcp.md`); if step 12 is already claimed or done, stop.
 
 ## Upload
-- Use the exact video from the muse.ai link, the chosen title, description and thumbnail, plus the music credit.
+- Use the exact video from the Drive link, the chosen title, description and thumbnail, plus the music credit.
 - Upload once. On error or an unclear result, check the channel before any retry.
 - If the connector is missing, the upload fails or the video is locked private, block the step, say why and give the video link for manual upload.
 - Never edit, delete or re-upload other videos.
