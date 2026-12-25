@@ -9,7 +9,7 @@ References: `assets/b2/public-showcases/` and `assets/b2/portrait-approved-2026-
 - Warm paper, irregular fine ink contours, muted but varied colored props and recognizable hand-drawn environments. Keep spatial depth simple and graphic, with useful negative space. Avoid a sterile dashboard, glossy 3D or a black-and-white grid.
 - Ordinary round-headed stickmen, sparse dot eyes and a short line mouth. Let pose, gaze, expression and story context provide identity; do not impose one costume, mascot or exaggerated anatomical recipe. Other simplified illustrated figures and person-free prop/diagram shots are welcome where the meaning needs them. Maintain the approved cast within a film, not across every unrelated story.
 - Handwritten scene headings, kept out of the caption area.
-- Captions, watermark and voice: follow `SKILL.md` (single caption, no label or box).
+- Captions, watermark and voice: follow `SKILL.md` (single caption, no label or box). No karaoke, flashing all-caps or keyword coloring unless requested.
 - Restrained action SFX and background music below the narration by default; explicit user omissions and motivated silence are fine. No personal handles.
 
 ## Scene and motion decisions
