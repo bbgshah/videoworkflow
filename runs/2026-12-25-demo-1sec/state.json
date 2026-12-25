@@ -70,19 +70,19 @@
    "updated": "2026-12-25T04:29:59+00:00",
    "note": ""
   },
-  "07-motion": {
+  "08-motion": {
    "state": "done",
    "agent": "Muse",
    "claimed_at": "2026-12-25T04:33:57+00:00",
    "updated": "2026-12-25T04:34:35+00:00",
    "note": ""
   },
-  "08-voice": {
+  "07-voice": {
    "state": "done",
    "agent": "Gemini",
    "claimed_at": "2026-12-25T04:32:30+00:00",
    "completed_at": "2026-12-25T04:33:15+00:00",
-   "report": "runs/2026-12-25-demo-1sec/08-voice.md"
+   "report": "runs/2026-12-25-demo-1sec/07-voice.md"
   },
   "09-package": {
    "state": "done",

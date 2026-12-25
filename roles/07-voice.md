@@ -1,4 +1,4 @@
-# 08-voice Voice Producer (Gemini)
+# 07-voice Voice Producer (Gemini)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

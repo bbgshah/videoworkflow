@@ -29,7 +29,7 @@ Short: vertical 9:16.
 ### 10-render-qa: Render / QA
 - Read: `roles/10-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
-- Inputs: 07-motion, 08-voice, 09-package
+- Inputs: 08-motion, 07-voice, 09-package
 - Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.
 - Save as: `runs/<run>/10-render-qa.md`, ending with `## Handoff`
 - Needs verified artifacts: narration, thumbnail

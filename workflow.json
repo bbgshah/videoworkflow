@@ -81,31 +81,11 @@
    "role_file": "roles/04-critic.md"
   },
   {
-   "id": "08-voice",
-   "role": "Voice Producer",
-   "agent": "Gemini",
-   "deps": [
-    "04-critic"
-   ],
-   "gate": "storyline",
-   "inputs": [
-    "04-critic:full"
-   ],
-   "skills": [],
-   "report": "08-voice.md",
-   "done": "Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript.",
-   "produces": [
-    "narration"
-   ],
-   "role_file": "roles/08-voice.md"
-  },
-  {
    "id": "05-reference",
    "role": "Reference Analyst",
    "agent": "Muse/Subhajit",
    "deps": [
-    "04-critic",
-    "08-voice"
+    "04-critic"
    ],
    "gate": "storyline",
    "inputs": [
@@ -140,27 +120,45 @@
    "role_file": "roles/06-art.md"
   },
   {
-   "id": "07-motion",
+   "id": "07-voice",
+   "role": "Voice Producer",
+   "agent": "Gemini",
+   "deps": [
+    "06-art"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "04-critic:full"
+   ],
+   "skills": [],
+   "report": "07-voice.md",
+   "done": "Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript.",
+   "produces": [
+    "narration"
+   ],
+   "role_file": "roles/07-voice.md"
+  },
+  {
+   "id": "08-motion",
    "role": "Motion Designer",
    "agent": "Claude",
    "deps": [
-    "06-art",
-    "08-voice"
+    "07-voice"
    ],
    "gate": null,
    "inputs": [
     "06-art:full",
-    "08-voice"
+    "07-voice"
    ],
    "skills": [
     "short"
    ],
-   "report": "07-motion.md",
+   "report": "08-motion.md",
    "done": "Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview.",
    "needs": [
     "narration"
    ],
-   "role_file": "roles/07-motion.md"
+   "role_file": "roles/08-motion.md"
   },
   {
    "id": "09-package",
@@ -189,13 +187,13 @@
    "role": "Render / QA",
    "agent": "Muse/Subhajit",
    "deps": [
-    "07-motion",
+    "08-motion",
     "09-package"
    ],
    "gate": null,
    "inputs": [
-    "07-motion:full",
-    "08-voice",
+    "08-motion:full",
+    "07-voice",
     "09-package:full"
    ],
    "skills": [
@@ -267,8 +265,8 @@
     "04-critic",
     "05-reference",
     "06-art",
-    "07-motion",
-    "08-voice"
+    "08-motion",
+    "07-voice"
    ],
    "steps": {
     "01-research": {
@@ -329,7 +327,7 @@
     "03-script": {
      "done": "Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text."
     },
-    "08-voice": {
+    "07-voice": {
      "done": "Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript."
     },
     "09-package": {

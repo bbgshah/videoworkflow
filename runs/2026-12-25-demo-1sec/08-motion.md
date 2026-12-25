@@ -1,8 +1,8 @@
-# 07-motion — 2026-12-25-demo-1sec
+# 08-motion — 2026-12-25-demo-1sec
 Agent: Muse/Subhajit. Format: 9:16 Short, 1080×1920, 30 fps, 1.0 s loop (30 frames).
 
 ## Narration verified
-Downloaded Gemini's narration from the Drive link in 08-voice; SHA-256 matches the registered artifact (`19dedbef…d770`), 24 kHz mono WAV, duration 0.36 s. Artifact `narration` verified by Muse before claiming this step. The word fits inside 1 s at natural pace; no time-stretching.
+Downloaded Gemini's narration from the Drive link in 07-voice; SHA-256 matches the registered artifact (`19dedbef…d770`), 24 kHz mono WAV, duration 0.36 s. Artifact `narration` verified by Muse before claiming this step. The word fits inside 1 s at natural pace; no time-stretching.
 
 ## Word timestamps (faster-whisper, `motion/words.json`)
 | Word | Start | End |

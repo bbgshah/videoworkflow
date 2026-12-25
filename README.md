@@ -12,7 +12,7 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 
 Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Claude uploads.
 
-Flow: research → [topic] → hook → script → critic → [storyline] → voice → reference → art → packaging (needs thumbnail), motion → render/QA → quality check → [final] → upload.
+Flow: research → [topic] → hook → script → critic → [storyline] → reference → art → voice → motion, packaging (needs thumbnail) → render/QA → quality check → [final] → upload.
 
 At upload, Claude first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 
