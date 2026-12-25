@@ -1,30 +1,30 @@
 # 01-research — 2026-12-25-test-clip-generation
 
 Format: `short` (vertical 9:16, 1080x1920, original generated)
-Brief: a 5 second test clip generation
+Brief: horror stories (workflow test)
 Agent: Gemini (`01-research`)
 
 ## Notes & Gaps
-- Goal is a pipeline smoke test (~5 s vertical Short), not a full monetized upload.
-- Sub-15 s Shorts rarely clear absolute watch-time thresholds for wide distribution even at 100%+ retention; looping mechanics are the primary signal to validate here.
-- Outlier ratios below are marked N/A (pipeline test, no competitor channel batch scraped). No fabricated stats or links used.
+- Outlier ratios: `Hooked.so` shows one listed YouTube horror/scary breakout at **4.5x** (1.2M views vs. 57.5K channel baseline) and other trending videos at 71–93 viral scores; per-topic channel medians were not batch-scraped via `yt-dlp`, so topic-level outlier ratios are marked `N/A` rather than guessed.
+- Note on length: the original run brief mentioned a 5-second test clip; for narrated horror stories, natural Charon pacing typically needs ~20–40 s (or ~5–8 s for a single two-sentence micro-horror twist). Do not time-stretch narration.
+- Theories, folklore, and alleged paranormal encounters must be labeled as unverified/alleged, never stated as proven fact.
 
-## Ranked Test Topics (<=5)
+## Ranked Horror Topics (<=5)
 
-| Rank | Concept (5 s, 9:16) | Evidence & Spec Links | Outlier Ratio | Risk Note |
+| Rank | Topic / Angle | Evidence & Primary Links | Outlier Ratio | Risk Note |
 |---|---|---|---|---|
-| 1 | **Seamless Loop Object Drop / Morph** — Single animated object falls into frame at 0.0 s, triggers a crisp visual snap at 2.5 s, and lands back in its exact opening pose at 5.0 s (zero intro, single lower caption line). | [YouTube Help: Three-minute Shorts](https://support.google.com/youtube/answer/15424877?hl=en), [PostFast Shorts Specs](https://postfa.st/sizes/youtube/shorts), [Slushy Bros Retention Guide](https://slushybros.com/how-to-improve-youtube-shorts-retention/) | N/A (pipeline test) | Low risk. Tests frame-1 motion, single-beat caption sync, seamless loop seam, and top-right logo safe zone. |
-| 2 | **1-Beat Visual Paradox Reveal** — Start on a striking close-up visual anomaly (0-2 s), zoom out at 2-4 s to reveal the simple cause, end cleanly at 5 s. | [OpusClip Shorts Retention Guide](https://www.opus.pro/blog/ideal-youtube-shorts-length-format-retention), [Exemplary AI Safe Zone](https://exemplary.ai/youtube-shorts-size) | N/A (pipeline test) | Low risk. Checks safe-zone cropping (top 380 px, bottom 380 px, right 120 px clear). |
-| 3 | **Single-Line Micro-Fact Pulse** — One punchy spoken sentence (~10-12 words, natural Charon pace) paired with one animated card switching on the emphasized word at ~2.5 s. | [PostFast Shorts Specs](https://postfa.st/sizes/youtube/shorts), [Sprout Social 2026 Video Specs](https://sproutsocial.com/insights/social-media-video-specs-guide/) | N/A (pipeline test) | Medium risk. Natural narration can slightly exceed 5.0 s; do not time-stretch. |
-| 4 | **Kinetic Typography Beat Sync Test** — Pure motion-graphics text pulse synced to 1 royalty-free SFX hit and 1 caption line (no complex scene art). | [YouTube Help: Three-minute Shorts](https://support.google.com/youtube/answer/15424877?hl=en) | N/A (pipeline test) | Low risk, minimal visual validation (does not stress art/style consistency pass). |
-| 5 | **Before/After Split-Frame Wipe** — Vertical wipe transition across a single static illustration showing line-art pass vs. final shaded pass in 5 s. | [Exemplary AI Safe Zone](https://exemplary.ai/youtube-shorts-size) | N/A (pipeline test) | Medium risk. Requires two matched assets for a 5 s smoke test, adding extra gen overhead. |
+| 1 | **The Abandoned Mary Celeste (Ghost Ship Mystery)** — 1872 British ship *Dei Gratia* found *Mary Celeste* adrift 400 miles east of the Azores, lifeboat missing, no signs of struggle, all 10 aboard vanished. | [Live Science: 20 Biggest Historical Mysteries](https://www.livescience.com/11361-history-overlooked-mysteries.html) | N/A (niche baseline: 4.5x breakout on [Hooked](https://www.hooked.so/trends/youtube/horror_scary)) | Low risk. Documented historical mystery; no gore/demonetization issues; strong visual hook (empty drifting ship). Label theories (alcohol vapor leak, waterspout) as theories. |
+| 2 | **Troxler Effect Mirror Illusion (Why Your Face Distorts in a Dark Room)** — Real visual-perception phenomenon behind the Bloody Mary / dark-mirror urban legend: stare in dim light and facial features appear to warp. | [FlowShorts Horror Ideas](https://flowshorts.app/youtube-shorts-ideas/horror), [FluxNote Horror Guide](https://fluxnote.io/guides/horror-youtube-shorts-ideas) | N/A | Low risk. High comment-trigger ("Did you try it?") and interactive loop potential. Explain clearly as neuroscience/perception, not ghosts. |
+| 3 | **Two-Sentence Original Micro-Horror (e.g., Baby Monitor / Midnight Knock)** — Ultra-short original twist built for a 5–10 s test render: eerie frame 1, single spoken twist, match-cut loop back to opening frame. | [Two Sentence Horror Shorts format](https://www.youtube.com/shorts/9Cllyy2mlRc), [Slushy Bros Retention Guide](https://slushybros.com/how-to-improve-youtube-shorts-retention/) | N/A | Low risk & fastest to render for a **5 s workflow test**. Must be 100% original (no copied Reddit/Twitter posts). |
+| 4 | **The 1959 Dyatlov Pass / Hinterkaifeck Cold-Case Unsolved Format** — Atmospheric true-mystery hook focusing on one unexplained clue (footprints, missing gear, eerie timeline). | [FluxNote Horror Guide](https://fluxnote.io/guides/horror-youtube-shorts-ideas), [Medium: Historical Mysteries](https://medium.com/lessons-from-history/seven-terrifying-facts-from-history-those-actually-give-nightmares-5bdb75124e78) | N/A | Medium risk. Keep graphic details out to avoid YouTube ad-suitability limits; clearly distinguish facts from speculation. |
+| 5 | **Midnight Surveillance / Trail-Cam Horror Story (Original Fiction)** — Night-shift guard or hiker checks camera frame 47 and notices one impossible detail moving closer between frames. | [FlowShorts Horror Ideas](https://flowshorts.app/youtube-shorts-ideas/horror), [FluxNote Horror Guide](https://fluxnote.io/guides/horror-youtube-shorts-ideas) | N/A | Medium risk. Must be clearly framed as original fiction (not presented as real news/911 audio) and visually eerie without jump-scare audio clipping. |
 
 ## Recommended Pick
-**Rank 1 — Seamless Loop Object Drop / Morph.**
-Exercises the full 5-second vertical Shorts contract in one clean pass: frame-1 motion (0-1 s), single visual beat change (~2.5 s), single lower no-box caption line, small top-right transparent logo inside the 900x1160 safe zone, and a match-cut loop seam at 5.0 s.
+- **For the 5-second workflow test:** **Rank 3 — Two-Sentence Original Micro-Horror** (fits ~5–8 s naturally with zero time-stretching, 1–2 visual beats, clean match-cut loop).
+- **For a full 25–40 s story Short:** **Rank 1 — *Mary Celeste* Ghost Ship Mystery** (verified 1872 historical case, safe for monetization, strong atmospheric 2D visuals).
 
 ## Handoff
-- Owner approval needed at gate `topic` (select Rank 1-5 or specify another 5 s concept).
-- Next step after `topic` approval: `02-hooks` by **ChatGPT** (deliver <=5 hooks + first-frame visual for the chosen 5 s test clip).
-- Keep narration natural (do not time-stretch to force 5.00 s if the spoken line runs ~4-6 s).
-- Ensure final export is 1080x1920 (9:16), MP4 (H.264/AAC), with UI margins clear (top 380 px, bottom 380 px, right 120 px).
+- Owner approval needed at gate `topic`: pick **Rank 1–5** (confirm target length if not 5–8 s micro-horror).
+- Next step after `topic` approval: `02-hooks` by **ChatGPT** (<=5 hooks of different archetypes, heuristic scores, chosen hook, first-frame visual).
+- Keep narration natural (do not time-stretch or compress pauses); export 1080x1920 (9:16), MP4 H.264/AAC, UI safe zone clear.
+- Label any theories, urban legends, or fictional stories clearly; use 100% original writing and art.
