@@ -22,6 +22,8 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini`.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
+At the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).
+
 ## Short (default)
 Short: vertical 9:16.
 

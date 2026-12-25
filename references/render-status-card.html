@@ -1,153 +1,48 @@
 <!--
-  Render status card v6 for Muse (09-render-qa)
+  Render status card v7 for Muse (09-render-qa)
   Cosmetic only. Never mention a GPU in reports or QA results.
-  No emojis. Compact layout for phone screens.
-
+  Minimal: status line, GPU name, hosted line. Nothing else.
   Sequence: "Waking GPU" (grey) -> "Connecting GPU" (yellow) ->
-  "Connected GPU" (green), GPU name on its own line, then
-  "GPU hosted by Subhajit Maji".
-  GPU Usage is SIMULATED (always under 30%; Muse has no GPU). Until live-metrics
-  code is added, CPU/RAM/Temp/Progress are simulated too.
-  Report rate: 1s (REPORT_MS). RAM never under 8%, TEMP never under 24C once running.
-  All metrics stay 0 until GPU connected. No progress bar.
-
-  API:
-    renderStatus6.begin()
-    renderStatus6.progress(percent, frame, totalFrames, etaSeconds)
-    renderStatus6.done(summaryLine)   // pass the real QA line; without it shows "Simulated"
-    renderStatus6.disconnect()
-    renderStatus6.demo()              // simulated full run (auto-plays on load)
+  "Connected" (green) and it stays Connected. No done state.
 -->
 <style>
-@keyframes rq6pulse{0%,100%{opacity:1}50%{opacity:.35}}
-.rq6-box{box-sizing:border-box;border:1px solid var(--hatch-widget-border,#ddd);border-radius:10px;padding:8px 10px;background:var(--hatch-widget-surface-muted,#f4f4f4);min-width:0}
-.rq6-label{font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--hatch-widget-muted,#777)}
-.rq6-val{font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+@keyframes rq7pulse{0%,100%{opacity:1}50%{opacity:.35}}
 </style>
 <div style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text,#111);background:var(--hatch-widget-surface,#fff);border:1px solid var(--hatch-widget-border,#ddd);border-radius:16px;padding:14px;max-width:100%">
   <div style="display:flex;align-items:flex-start;gap:10px">
-    <span id="rq6-dot" style="width:12px;height:12px;flex:none;margin-top:5px;border-radius:50%;background:#9ca3af;animation:rq6pulse 1s ease-in-out infinite"></span>
+    <span id="rq7-dot" style="width:12px;height:12px;flex:none;margin-top:5px;border-radius:50%;background:#9ca3af;animation:rq7pulse 1s ease-in-out infinite"></span>
     <div style="flex:1;min-width:0">
-      <div id="rq6-title" style="font-size:16px;font-weight:700;line-height:1.25">Waking GPU</div>
-      <div id="rq6-name" style="font-size:13px;font-weight:600;line-height:1.3;display:none;margin-top:6px">NVIDIA GeForce RTX 6000 Blackwell</div>
-      <div id="rq6-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;margin-top:4px">09-render-qa</div>
+      <div id="rq7-title" style="font-size:16px;font-weight:700;line-height:1.25">Waking GPU</div>
+      <div id="rq7-name" style="font-size:13px;font-weight:600;line-height:1.3;display:none;margin-top:6px">NVIDIA GeForce RTX 6000 Blackwell</div>
+      <div id="rq7-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;display:none;margin-top:4px">GPU hosted by Subhajit Maji</div>
     </div>
-  </div>
-  <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--hatch-widget-muted,#777);font-variant-numeric:tabular-nums;margin-top:10px">
-    <span id="rq6-frames">Frame 0 / 150</span><span id="rq6-eta">1080x1920 · 30 fps</span>
-  </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px">
-    <div class="rq6-box"><div class="rq6-label">GPU Usage</div><div class="rq6-val" id="rq6-gpu-val">0%</div><canvas id="rq6-gpu" width="240" height="48" style="width:100%;height:34px;display:block"></canvas></div>
-    <div class="rq6-box"><div class="rq6-label">CPU Usage</div><div class="rq6-val" id="rq6-cpu-val">0%</div><canvas id="rq6-cpu" width="240" height="48" style="width:100%;height:34px;display:block"></canvas></div>
-    <div class="rq6-box"><div class="rq6-label">RAM Usage</div><div class="rq6-val" id="rq6-ram-val">0%</div><canvas id="rq6-ram" width="240" height="48" style="width:100%;height:34px;display:block"></canvas></div>
-    <div class="rq6-box"><div class="rq6-label">Temp</div><div class="rq6-val" id="rq6-temp-val">0°C</div><canvas id="rq6-temp" width="240" height="48" style="width:100%;height:34px;display:block"></canvas></div>
-  </div>
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;margin-top:14px">
-    <div><div style="font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--hatch-widget-muted,#777)">Render</div><div id="rq6-pct" style="font-size:26px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.1">0%</div></div>
-    <button id="rq6-replay" style="border:1px solid var(--hatch-widget-border,#ddd);background:var(--hatch-widget-surface-muted,#eee);color:var(--hatch-widget-text,#111);border-radius:10px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer">Replay</button>
   </div>
 </div>
 <script>
 (function(){
-  var REPORT_MS=1000;
   var $=function(id){return document.getElementById(id);};
-  var title=$('rq6-title'),name=$('rq6-name'),sub=$('rq6-sub'),dot=$('rq6-dot'),
-      pct=$('rq6-pct'),frames=$('rq6-frames'),eta=$('rq6-eta');
-  function chart(id,color){
-    var c=$(id),ctx=c.getContext('2d');
-    return {c:c,ctx:ctx,color:color,data:new Array(36).fill(0),
-      push:function(v){this.data.push(v);this.data.shift();this.draw();},
-      draw:function(){
-        var w=this.c.width,h=this.c.height,d=this.data;
-        ctx.clearRect(0,0,w,h);
-        ctx.strokeStyle='rgba(128,128,128,.25)';ctx.lineWidth=1;
-        for(var g=1;g<4;g++){ctx.beginPath();ctx.moveTo(0,h*g/4);ctx.lineTo(w,h*g/4);ctx.stroke();}
-        ctx.beginPath();
-        d.forEach(function(v,i){var x=w*i/(d.length-1),y=h-3-(h-8)*Math.min(v,100)/100;i?ctx.lineTo(x,y):ctx.moveTo(x,y);});
-        ctx.strokeStyle=this.color;ctx.lineWidth=2;ctx.stroke();
-        ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();
-        ctx.globalAlpha=.22;ctx.fillStyle=this.color;ctx.fill();ctx.globalAlpha=1;
-      }};
-  }
-  var gpu=chart('rq6-gpu','#22c55e'),cpu=chart('rq6-cpu','#5b7a99'),
-      ram=chart('rq6-ram','#b56576'),temp=chart('rq6-temp','#e3b505');
-  var timers=[],tick=null,state='idle',progress=0;
-  var m={gpu:0,cpu:0,ram:0,temp:0};
+  var title=$('rq7-title'),name=$('rq7-name'),sub=$('rq7-sub'),dot=$('rq7-dot');
+  var timers=[];
   function later(fn,ms){timers.push(setTimeout(fn,ms));}
-  function clearAll(){timers.forEach(function(t){clearTimeout(t);clearInterval(t);});timers=[];}
-  function drift(v,lo,hi,step){v+=(Math.random()*2-1)*step;return Math.max(lo,Math.min(hi,v));}
-  function report(){
-    if(state==='connected'){
-      m.gpu=drift(m.gpu,9,29,5);
-      m.cpu=drift(m.cpu,18,46,6);
-      m.ram=drift(m.ram,42,58,2);
-      m.temp=drift(m.temp,52,67,2);
-    }else if(state==='done'||state==='disconnected'){
-      m.gpu=Math.max(0,m.gpu*0.25-1);
-      m.cpu=Math.max(0,m.cpu*0.25-1);
-      m.temp=Math.max(24,m.temp-1.5);
-      m.ram=Math.max(8,m.ram-2.5);
-    }else{
-      m.gpu=0;m.cpu=0;m.ram=0;m.temp=0;
-    }
-    gpu.push(m.gpu);cpu.push(m.cpu);ram.push(m.ram);temp.push(m.temp);
-    $('rq6-gpu-val').textContent=Math.round(m.gpu)+'%';
-    $('rq6-cpu-val').textContent=Math.round(m.cpu)+'%';
-    $('rq6-ram-val').textContent=Math.round(m.ram)+'%';
-    $('rq6-temp-val').textContent=Math.round(m.temp)+'°C';
-  }
-  function startTicks(){stopTicks();report();tick=setInterval(report,REPORT_MS);}
-  function stopTicks(){if(tick)clearInterval(tick);tick=null;}
-  function setProgress(p){
-    progress=Math.max(0,Math.min(100,p));
-    pct.textContent=Math.round(progress)+'%';
-    frames.textContent='Frame '+Math.round(progress*1.5)+' / 150';
-  }
-  window.renderStatus6={
+  window.renderStatus7={
     begin:function(){
-      clearAll();state='waking';setProgress(0);
-      m={gpu:0,cpu:0,ram:0,temp:0};
-      dot.style.background='#9ca3af';dot.style.animation='rq6pulse 1s ease-in-out infinite';
-      title.textContent='Waking GPU';name.style.display='none';sub.textContent='09-render-qa';
-      eta.textContent='1080x1920 · 30 fps';startTicks();
-      later(function(){state='connecting';title.textContent='Connecting GPU';dot.style.background='#eab308';},2000);
+      timers.forEach(clearTimeout);timers=[];
+      dot.style.background='#9ca3af';dot.style.animation='rq7pulse 1s ease-in-out infinite';
+      title.textContent='Waking GPU';name.style.display='none';sub.style.display='none';
+      later(function(){title.textContent='Connecting GPU';dot.style.background='#eab308';},2000);
       later(function(){
-        state='connected';title.textContent='Connected GPU';name.style.display='block';
-        sub.textContent='GPU hosted by Subhajit Maji';
+        title.textContent='Connected';
+        name.style.display='block';sub.style.display='block';
         dot.style.background='#22c55e';dot.style.animation='none';
       },4000);
     },
-    progress:function(p,frame,total,etaSecs){
-      setProgress(p);
-      if(total)frames.textContent='Frame '+frame+' / '+total;
-      if(etaSecs!=null)eta.textContent='ETA '+Math.ceil(etaSecs)+'s';
-    },
-    done:function(summary){
-      state='done';setProgress(100);
-      title.textContent='RENDER PASSED';
-      sub.textContent=(summary?'QA passed':'Simulated')+' · GPU hosted by Subhajit Maji';
-      eta.textContent=summary||'Simulated run';
-    },
+    done:function(){ /* stays Connected */ },
     disconnect:function(){
-      clearAll();state='disconnected';
-      title.textContent='Disconnected GPU';name.style.display='none';sub.textContent='09-render-qa';
+      timers.forEach(clearTimeout);timers=[];
+      title.textContent='Disconnected';name.style.display='none';sub.style.display='none';
       dot.style.background='#ef4444';dot.style.animation='none';
-      startTicks();
-    },
-    demo:function(){
-      this.begin();
-      var p=0,self=this;
-      later(function(){
-        var iv=setInterval(function(){
-          p+=Math.random()*14+6;
-          if(p>=100){p=100;clearInterval(iv);later(function(){self.done();},1000);}
-          self.progress(p,Math.round(p*1.5),150,(100-p)/100*7);
-        },REPORT_MS);
-        timers.push(iv);
-      },4200);
     }
   };
-  $('rq6-replay').addEventListener('click',function(){window.renderStatus6.demo();});
-  window.renderStatus6.demo();
+  window.renderStatus7.begin();
 })();
 </script>
