@@ -3,7 +3,7 @@
   "format": "short",
   "brief": "First nuclear bomb test, 10 second shorts",
   "started_by": "Gemini",
-  "revision": 6,
+  "revision": 7,
   "approvals": {
     "topic": "approved",
     "storyline": "pending",
@@ -32,9 +32,11 @@
       "report": "02-hooks.md"
     },
     "03-script": {
-      "state": "claimed",
+      "state": "done",
       "agent": "Gemini",
-      "claimed_at": "2026-12-25T12:11:05+00:00"
+      "claimed_at": "2026-12-25T12:11:05+00:00",
+      "completed_at": "2026-12-25T12:11:30+00:00",
+      "report": "03-script.md"
     },
     "04-critic": {
       "state": "pending"
