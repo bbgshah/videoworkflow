@@ -1,0 +1,72 @@
+{
+ "artifacts": [
+  {
+   "id": "thumbnail-base",
+   "type": "thumbnail",
+   "file": "runs/2026-12-25-test-demo-5sec/art/thumbnail-base.png",
+   "location": "runs/2026-12-25-test-demo-5sec/art/thumbnail-base.png",
+   "size": 1258317,
+   "sha256": "402bc20743d00b2fa3534d4314345c22938bb0942bf2f88a45f532a25bb12783",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T02:51:07+00:00"
+  },
+  {
+   "id": "narration",
+   "type": "narration",
+   "file": "narration_2026_12_25_test_demo_5sec.wav",
+   "location": "https://drive.google.com/file/d/1iuGdCSB6FklLYf7kz0eVkxo5ZcsOBp1v/view?usp=drivesdk",
+   "size": 107084,
+   "sha256": "42674ae8f51ae8f4298bc302ba703b8e126d09b89cb7772740b3ca34c0e63ce4",
+   "duration": 2.23,
+   "source": "Gemini TTS (Charon, en-US)",
+   "license": "generated",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T02:57:43+00:00"
+  },
+  {
+   "id": "timestamps",
+   "type": "timestamps",
+   "file": "runs/2026-12-25-test-demo-5sec/motion/words.json",
+   "location": "runs/2026-12-25-test-demo-5sec/motion/words.json",
+   "size": 449,
+   "sha256": "d4059095025ffc2f27fa6e100466222e3438b258e4804a34f6c3eed9d0a8cbd8",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T02:59:09+00:00"
+  },
+  {
+   "id": "final-video",
+   "type": "final_video",
+   "file": "runs/2026-12-25-test-demo-5sec/render/final.mp4",
+   "location": "runs/2026-12-25-test-demo-5sec/render/final.mp4",
+   "size": 877063,
+   "sha256": "84ecdc520ae07bba6296c9c3ac164925dd6b646f49eb01afa7292502f7f49191",
+   "duration": 5.0,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T03:14:36+00:00"
+  }
+ ]
+}

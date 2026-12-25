@@ -36,12 +36,14 @@ class WorkflowTests(unittest.TestCase):
         self.finish("01-research", "Gemini"); self.approve("topic")
         for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
         self.approve("storyline"); self.run_("next")
-        for s in ("05-reference", "08-voice", "09-package"): self.assertIn(s, self.out)
+        for s in ("05-reference", "08-voice"): self.assertIn(s, self.out)
+        self.assertNotIn("09-package", self.out)
         self.finish("05-reference", "Muse"); self.run_("claim", "--step", "06", "--agent", "Muse"); self.report("06-art")
         png = self.t / "t.png"; png.write_bytes(b"x")
         self.run_("artifact", "add", "--id", "t", "--agent", "Muse", "--type", "thumbnail", "--file", "t.png", "--location", "http://x")
         self.assertEqual(self.run_("artifact", "verify", "--id", "t", "--agent", "Muse", "--path", str(png)), 0, self.err)
         self.assertEqual(self.run_("complete", "--step", "06", "--agent", "Muse"), 0, self.err)
+        self.assertIn("09-package", self.out)
         self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 2)
         self.assertEqual(self.run_("artifact", "add", "--id", "z", "--agent", "Claude", "--type", "narration", "--file", "z", "--location", "x"), 2)
         wav = self.t / "v.wav"
@@ -79,7 +81,7 @@ class WorkflowTests(unittest.TestCase):
         for k, v in d["steps"].items():
             if k != "12-upload": v["state"] = "done"
         p.write_text(json.dumps(d))
-        self.assertEqual(self.run_("next"), 0); self.assertIn("go to Grok", self.out)
+        self.assertEqual(self.run_("next"), 0); self.assertIn("go to Gemini", self.out)
         self.approve("final")
         self.assertEqual(self.run_("reject", "--reason", "x"), 2)
         self.assertEqual(self.run_("reject", "--reason", "x", "--owner-authorized"), 0, self.err)

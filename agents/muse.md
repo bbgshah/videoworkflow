@@ -28,7 +28,7 @@ Short: vertical 9:16.
 - Read: `roles/06-art.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 04-critic, 05-reference
-- Do and deliver: Painted asset set in one style, contact sheet, thumbnail base; register the thumbnail base as artifact type `thumbnail`.
+- Do and deliver: Painted asset set in one style, contact sheet, thumbnail base; register the thumbnail base as artifact type `thumbnail` with its muse.ai temporary link as `--location`, and put that link in the report for ChatGPT.
 - Save as: `runs/<run>/06-art.md`, ending with `## Handoff`
 - Register artifacts (`artifact add --agent`): thumbnail
 
@@ -45,7 +45,7 @@ Short: vertical 9:16.
 - Read: `roles/10-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 07-motion, 08-voice, 09-package
-- Do and deliver: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 to Google Drive and put the link in the report.
+- Do and deliver: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
 - Save as: `runs/<run>/10-render-qa.md`, ending with `## Handoff`
 - Needs verified artifacts: narration, timestamps, thumbnail
 - Register artifacts (`artifact add --agent`): final_video
@@ -72,6 +72,6 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/10-render-qa.md`
 - Skills: `skills/clip/SKILL.md`, `skills/ffmpeg_skill/SKILL.md`
 - Inputs: 03-script, 09-package
-- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 to Google Drive and put the link in the report.
+- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
 - Save as: `runs/<run>/10-render-qa.md`, ending with `## Handoff`
 - Register artifacts (`artifact add --agent`): final_video

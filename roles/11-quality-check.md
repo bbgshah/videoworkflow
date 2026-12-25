@@ -1,6 +1,6 @@
 # 11-quality-check Quality Check (Gemini)
 
-Watch the whole final video with sound, from the Drive link. Check:
+Watch the whole final video with sound, from the muse.ai link in the render report. Check:
 - hook in the first 1-3 s; no dead or frozen stretches
 - captions match the speech and are readable; nothing covered or cut off
 - visuals land on the spoken words; one art style

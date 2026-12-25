@@ -9,13 +9,12 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 | ChatGPT | [agents/chatgpt.md](agents/chatgpt.md) |
 | Claude | [agents/claude.md](agents/claude.md) |
 | Muse/Subhajit | [agents/muse.md](agents/muse.md) |
-| Grok | [agents/grok.md](agents/grok.md) |
 
-Shorts, Clips and Videos produced by five agents with three owner approvals (topic, storyline, final). Grok uploads.
+Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Gemini uploads.
 
-Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → quality check → [final] → upload.
+Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice (independent) → art → packaging (needs thumbnail), motion (needs real narration) → render/QA → quality check → [final] → upload.
 
-At upload, Grok first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
+At upload, Gemini first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 
 Final approval words must say "upload now" or give the date, time and time zone.
 
@@ -24,11 +23,10 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 
 | Agent | Short / Video | Clip |
 |---|---|---|
-| Gemini | research, voice, quality check | quality check |
+| Gemini | research, voice, quality check, upload | quality check, upload |
 | ChatGPT | hooks, packaging | packaging |
 | Claude | script, critic | none |
 | Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
-| Grok | upload | upload |
 
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
 
@@ -38,7 +36,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
 5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
-6. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+6. After Gemini uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
 Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Setup: [docs/setup.md](docs/setup.md) · No checkout: [docs/mcp.md](docs/mcp.md) · Production: [docs/production.md](docs/production.md) · Licenses: [LICENSES.md](LICENSES.md), [VERSIONS.md](VERSIONS.md)
 
@@ -75,8 +73,8 @@ The assets live inside the `short` skill folder, not beside it. Final layout in 
       b-audio-library/   (music and SFX in audio/)
 ```
 
-### Grok
-Connect a YouTube connector, and GitHub access to this repo.
+### Gemini upload step
+A YouTube tool that can upload video, and GitHub access to this repo. Without upload support, Gemini blocks the step and gives the link for manual upload.
 
 ### Clip only
 Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).

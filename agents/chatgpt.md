@@ -27,8 +27,8 @@ Short: vertical 9:16.
 ### 09-package: Packager
 - Read: `roles/09-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
-- Inputs: 02-hooks, 04-critic
-- Do and deliver: ≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. Preliminary until thumbnail verified at render.
+- Inputs: 02-hooks, 04-critic, 06-art
+- Do and deliver: ≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render.
 - Save as: `runs/<run>/09-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 
@@ -46,7 +46,7 @@ Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical word
 ### 09-package: Packager
 - Read: `roles/09-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
-- Inputs: 02-hooks, 04-critic
+- Inputs: 02-hooks, 04-critic, 06-art
 - Do and deliver: ≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render.
 - Save as: `runs/<run>/09-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
@@ -58,6 +58,6 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/09-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: ≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. Preliminary until thumbnail verified at render.
+- Do and deliver: ≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render.
 - Save as: `runs/<run>/09-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
