@@ -1,6 +1,6 @@
 # 12-upload Uploader (Claude)
 
-The video is the muse.ai link in the render report (10-render-qa); if it expired, get a fresh one from Muse. The quality check (11) passes it; it does not send a new file. Uploading needs a YouTube connector; downloading does not.
+The video is the muse.ai link in the render report (09-render-qa); if it expired, get a fresh one from Muse. The quality check (11) passes it; it does not send a new file. Uploading needs a YouTube connector; downloading does not.
 
 ## Before final approval, show
 - Summary of the video: topic, format, length.

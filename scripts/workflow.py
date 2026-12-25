@@ -237,7 +237,7 @@ def main(argv=None):
                     r.save(); print(handoff(r))
                 elif s["id"] == "11-quality-check":  # fail: send back to render
                     if r.blockers(s): raise Err("; ".join(r.blockers(s)))
-                    r.state["steps"]["10-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
+                    r.state["steps"]["09-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
                     r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
                     r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
                     jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
@@ -247,8 +247,8 @@ def main(argv=None):
                 if not x.owner_authorized: raise Err("reject needs --owner-authorized")
                 if r.st("11-quality-check")["state"] != "done": raise Err("11-quality-check not done")
                 if r.st("12-upload")["state"] not in ("pending", "blocked"): raise Err(f"12-upload is {r.st('12-upload')['state']}")
-                for k in ("10-render-qa", "11-quality-check", "12-upload"): r.state["steps"][k] = {"state": "pending", "updated": stamp}
-                r.state["steps"]["10-render-qa"]["note"] = "Owner rejected: " + x.reason
+                for k in ("09-render-qa", "11-quality-check", "12-upload"): r.state["steps"][k] = {"state": "pending", "updated": stamp}
+                r.state["steps"]["09-render-qa"]["note"] = "Owner rejected: " + x.reason
                 r.state["approvals"]["final"] = "pending"
                 r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
                 jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))

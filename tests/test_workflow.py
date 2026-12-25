@@ -48,7 +48,7 @@ class WorkflowTests(unittest.TestCase):
         self.run_("artifact", "add", "--id", "t", "--agent", "Claude", "--type", "thumbnail", "--file", "t.svg", "--location", "http://x")
         self.assertEqual(self.run_("artifact", "verify", "--id", "t", "--agent", "Claude", "--path", str(png)), 0, self.err)
         self.assertEqual(self.run_("complete", "--step", "06", "--agent", "Claude"), 0, self.err)
-        self.assertIn("09-package", self.out)
+        self.assertIn("07-voice", self.out)
         wav = self.t / "v.wav"
         with wave.open(str(wav), "wb") as w: w.setnchannels(1); w.setsampwidth(2); w.setframerate(8000); w.writeframes(b"\0\0" * 16000)
         self.run_("claim", "--step", "07", "--agent", "Gemini"); self.report("07-voice")
@@ -68,7 +68,7 @@ class WorkflowTests(unittest.TestCase):
         p.write_text(json.dumps(d))
         (self.t / "runs/r1/artifacts.json").write_text(json.dumps({"artifacts": [{"id": "f", "type": "final_video", "verified": True, "file": "f.mp4", "location": "x"}]}))
         self.assertEqual(self.run_("block", "--step", "11", "--agent", "Muse", "--reason", "bad audio"), 0, self.err)
-        self.assertEqual(json.loads(p.read_text())["steps"]["10-render-qa"]["state"], "pending")
+        self.assertEqual(json.loads(p.read_text())["steps"]["09-render-qa"]["state"], "pending")
         self.assertEqual(self.run_("finish", "--owner-authorized"), 2)
         d = json.loads(p.read_text())
         for v in d["steps"].values(): v["state"] = "done"
@@ -89,7 +89,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("reject", "--reason", "x"), 2)
         self.assertEqual(self.run_("reject", "--reason", "x", "--owner-authorized"), 0, self.err)
         d = json.loads(p.read_text())
-        self.assertEqual(d["steps"]["10-render-qa"]["state"], "pending"); self.assertEqual(d["approvals"]["final"], "pending")
+        self.assertEqual(d["steps"]["09-render-qa"]["state"], "pending"); self.assertEqual(d["approvals"]["final"], "pending")
     def test_agent_cards_current(self):
         import cards
         wf = json.loads((ROOT / "workflow.json").read_text())

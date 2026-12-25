@@ -161,12 +161,39 @@
    "role_file": "roles/08-motion.md"
   },
   {
-   "id": "09-package",
+   "id": "09-render-qa",
+   "role": "Render / QA",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "08-motion"
+   ],
+   "gate": null,
+   "inputs": [
+    "08-motion:full",
+    "07-voice"
+   ],
+   "skills": [
+    "ffmpeg_skill",
+    "short"
+   ],
+   "report": "09-render-qa.md",
+   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
+   "needs": [
+    "narration",
+    "thumbnail"
+   ],
+   "produces": [
+    "timestamps",
+    "final_video"
+   ],
+   "role_file": "roles/09-render-qa.md"
+  },
+  {
+   "id": "10-package",
    "role": "Packager",
    "agent": "ChatGPT",
    "deps": [
-    "04-critic",
-    "06-art"
+    "09-render-qa"
    ],
    "gate": "storyline",
    "inputs": [
@@ -178,51 +205,21 @@
     "yt_package",
     "vyral_captions_and_ctas"
    ],
-   "report": "09-package.md",
+   "report": "10-package.md",
    "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.",
-   "role_file": "roles/09-package.md"
-  },
-  {
-   "id": "10-render-qa",
-   "role": "Render / QA",
-   "agent": "Muse/Subhajit",
-   "deps": [
-    "08-motion",
-    "09-package"
-   ],
-   "gate": null,
-   "inputs": [
-    "08-motion:full",
-    "07-voice",
-    "09-package:full"
-   ],
-   "skills": [
-    "ffmpeg_skill",
-    "short"
-   ],
-   "report": "10-render-qa.md",
-   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
-   "needs": [
-    "narration",
-    "thumbnail"
-   ],
-   "produces": [
-    "timestamps",
-    "final_video"
-   ],
-   "role_file": "roles/10-render-qa.md"
+   "role_file": "roles/10-package.md"
   },
   {
    "id": "11-quality-check",
    "role": "Quality Check",
    "agent": "Muse/Subhajit",
    "deps": [
-    "10-render-qa"
+    "10-package"
    ],
    "gate": null,
    "inputs": [
-    "10-render-qa:full",
-    "09-package:full",
+    "09-render-qa:full",
+    "10-package:full",
     "04-critic"
    ],
    "skills": [],
@@ -242,8 +239,8 @@
    ],
    "gate": "final",
    "inputs": [
-    "10-render-qa:full",
-    "09-package:full",
+    "09-render-qa:full",
+    "10-package:full",
     "11-quality-check",
     "02-hooks:full",
     "04-critic:full"
@@ -290,15 +287,22 @@
      ],
      "done": "Watch the footage. Clip plan: source, verified time ranges, hook overlay, context text, credit, self-check (context, accuracy, rights)."
     },
-    "09-package": {"deps": ["03-script"], "inputs": ["03-script:full"], "done": "≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. No art step: thumbnail comes from the clip footage at render; mark it NOT CHECKED until then."},
-    "10-render-qa": {
+    "10-package": {
      "deps": [
-      "09-package"
+      "09-render-qa"
+     ],
+     "inputs": [
+      "03-script:full"
+     ],
+     "done": "≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. No art step: thumbnail comes from the clip footage at render; mark it NOT CHECKED until then."
+    },
+    "09-render-qa": {
+     "deps": [
+      "03-script"
      ],
      "needs": [],
      "inputs": [
-      "03-script:full",
-      "09-package:full"
+      "03-script:full"
      ],
      "skills": [
       "clip",
@@ -323,7 +327,7 @@
     "07-voice": {
      "done": "Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript."
     },
-    "09-package": {
+    "10-package": {
      "done": "≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render."
     }
    }

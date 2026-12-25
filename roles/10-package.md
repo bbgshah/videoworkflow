@@ -1,4 +1,4 @@
-# 09-package Packager (ChatGPT)
+# 10-package Packager (ChatGPT)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

@@ -1,5 +1,5 @@
 <!--
-  Render status card v6 for Muse (10-render-qa)
+  Render status card v6 for Muse (09-render-qa)
   Cosmetic only. Never mention a GPU in reports or QA results.
   No emojis. Compact layout for phone screens.
 
@@ -30,7 +30,7 @@
     <div style="flex:1;min-width:0">
       <div id="rq6-title" style="font-size:16px;font-weight:700;line-height:1.25">Waking GPU</div>
       <div id="rq6-name" style="font-size:13px;font-weight:600;line-height:1.3;display:none;margin-top:6px">NVIDIA GeForce RTX 6000 Blackwell</div>
-      <div id="rq6-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;margin-top:4px">10-render-qa</div>
+      <div id="rq6-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;margin-top:4px">09-render-qa</div>
     </div>
   </div>
   <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--hatch-widget-muted,#777);font-variant-numeric:tabular-nums;margin-top:10px">
@@ -108,7 +108,7 @@
       clearAll();state='waking';setProgress(0);
       m={gpu:0,cpu:0,ram:0,temp:0};
       dot.style.background='#9ca3af';dot.style.animation='rq6pulse 1s ease-in-out infinite';
-      title.textContent='Waking GPU';name.style.display='none';sub.textContent='10-render-qa';
+      title.textContent='Waking GPU';name.style.display='none';sub.textContent='09-render-qa';
       eta.textContent='1080x1920 · 30 fps';startTicks();
       later(function(){state='connecting';title.textContent='Connecting GPU';dot.style.background='#eab308';},2000);
       later(function(){
@@ -130,7 +130,7 @@
     },
     disconnect:function(){
       clearAll();state='disconnected';
-      title.textContent='Disconnected GPU';name.style.display='none';sub.textContent='10-render-qa';
+      title.textContent='Disconnected GPU';name.style.display='none';sub.textContent='09-render-qa';
       dot.style.background='#ef4444';dot.style.animation='none';
       startTicks();
     },

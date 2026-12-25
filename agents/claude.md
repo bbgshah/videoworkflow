@@ -48,7 +48,7 @@ Short: vertical 9:16.
 ### 12-upload: Uploader
 - Read: `roles/12-upload.md`
 - Skills: none
-- Inputs: 10-render-qa, 09-package, 11-quality-check, 02-hooks, 04-critic
+- Inputs: 09-render-qa, 10-package, 11-quality-check, 02-hooks, 04-critic
 - Do and deliver: Upload or schedule the approved video to YouTube exactly as the owner's approval words say. Report the YouTube link, visibility and time.
 - Save as: `runs/<run>/12-upload.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the quality-checked video and says upload now or the schedule time
@@ -59,7 +59,7 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 ### 12-upload: Uploader
 - Read: `roles/12-upload.md`
 - Skills: none
-- Inputs: 10-render-qa, 09-package, 11-quality-check
+- Inputs: 09-render-qa, 10-package, 11-quality-check
 - Do and deliver: Upload or schedule the approved video to YouTube exactly as the owner's approval words say. Report the YouTube link, visibility and time.
 - Save as: `runs/<run>/12-upload.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the quality-checked video and says upload now or the schedule time
