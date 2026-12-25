@@ -4,7 +4,7 @@
  "brief": "Most viral topics right now in YouTube Shorts (Dec 25, 2026)",
  "started_by": "Gemini",
  "created_at": "2026-12-25T13:55:00+00:00",
- "revision": 16,
+ "revision": 17,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -65,7 +65,9 @@
    "note": ""
   },
   "07-voice": {
-   "state": "pending"
+   "state": "claimed",
+   "agent": "Gemini",
+   "claimed_at": "2026-12-25T14:25:01+00:00"
   },
   "08-motion": {
    "state": "pending"
