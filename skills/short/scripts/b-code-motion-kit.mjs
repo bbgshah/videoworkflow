@@ -155,29 +155,6 @@ export function drawB2SubLabel(ctx, text, x, y, { size = 24, color = '#5D554C', 
   ctx.restore();
 }
 
-let b2Font;
-export function drawB2CaptionPill(ctx, text, { cx = 640, cy = 652, fontSize = 39 } = {}) {
-  if (!text) return;
-  ctx.save();
-  b2Font ||= GlobalFonts.registerFromPath(fileURLToPath(new URL('../assets/fonts/Poppins-Bold.ttf',import.meta.url)),'B2Pill');
-  if(!b2Font)throw Error('Missing B2 Poppins Bold');
-  ctx.font = `700 ${fontSize}px B2Pill`;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const width = ctx.measureText(text).width;
-  const paddingX = 22, boxHeight = Math.round(fontSize * 1.69);
-  ctx.fillStyle = 'rgba(249, 246, 236, 0.95)';
-  ctx.strokeStyle = 'rgba(182, 173, 155, 0.68)';
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.roundRect(cx - width / 2 - paddingX, cy - boxHeight / 2, width + paddingX * 2, boxHeight, 10);
-  ctx.fill();
-  ctx.stroke();
-  ctx.fillStyle = '#38382f';
-  ctx.fillText(text, cx, cy);
-  ctx.restore();
-}
-
 export {wordAt,relWordAt} from './b-word-cues.mjs';
 
 // Camera motion and local action share the same space. Compose captions after this call.

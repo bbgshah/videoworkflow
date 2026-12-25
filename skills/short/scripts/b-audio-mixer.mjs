@@ -97,7 +97,7 @@ export function mixSoundtrack({
   // Input 0: Narration voice (primary master at 1.0)
   args.push('-i', path.resolve(voicePath));
   filters.push(`[${idx}:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,apad=whole_dur=${duration.toFixed(3)}[voice]`);
-  mixLabels.push('[voice]');
+  
   idx++;
 
   // Optional BGM (looped, faded in/out, gently ducked under voice)
@@ -143,10 +143,17 @@ export function mixSoundtrack({
     idx++;
   }
 
-  // Sum without volume division (normalize=0) + soft limiter so voice stays at natural 100% loudness!
+  // Duck the BGM under the narration
+  if (bgm) {
+    filters.push('[voice]asplit=2[vmix][vkey]', '[bgm][vkey]sidechaincompress=threshold=0.03:ratio=4:attack=20:release=350[ducked]');
+    mixLabels[mixLabels.indexOf('[bgm]')] = '[ducked]';
+  }
+  mixLabels.unshift(bgm ? '[vmix]' : '[voice]');
+
+  // Sum without volume division (normalize=0) + loudness normalize to -14 LUFS
   filters.push(
     `${mixLabels.join('')}amix=inputs=${mixLabels.length}:duration=first:dropout_transition=0:normalize=0,` +
-    `alimiter=limit=0.95:level=false[outa]`
+    `loudnorm=I=-14:TP=-1:LRA=11,aresample=48000[outa]`
   );
 
   fs.mkdirSync(path.dirname(path.resolve(outputAudioPath)), { recursive: true });

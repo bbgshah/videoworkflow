@@ -7,7 +7,6 @@ its contract `examples` from the rows here.
 
 | User says | Do |
 |-----------|----|
-| "cut from 1:20 to 2:05", "trim the first 10 s" | `cut.py input.mp4 --start 1:20 --end 2:05` |
 | "keep only these parts", "remove the middle" | `cut.py input.mp4 --segments 0-1:00,1:30-2:00` or `--remove 1:00-1:30` |
 | "make it exactly 60 seconds" | Choose what to cut first. For a simple trim, use `fit.py in.mp4 --duration 60 --method trim`. |
 | "cut this and make it HEVC / AV1 / ProRes" (output codec named) | `cut.py input.mp4 --start 0:10 --end 0:40 --codec hevc` (ProRes needs `-o NAME.mov`) |
@@ -100,7 +99,6 @@ its contract `examples` from the rows here.
 | "put these videos in a 4x2 grid" | `grid.py t1.mp4 ... t8.mp4 --cols 4 --rows 2` |
 | "stitch these clips", "put b after a" | `join.py a.mp4 b.mp4 c.mp4` (end to end, the clips' summed length; TTS: `--list parts.txt`, `--on-missing skip`, `--on-silent fail`; no re-encode: `--copy --transition none`) |
 | "add a crossfade", "dissolve between them" | `join.py a.mp4 b.mp4 --transition fade --duration 0.5` (`dissolve`, `fadeblack`, ...; each boundary overlaps by the duration, so the join is that much shorter) |
-| "join them without re-encoding", "smash cut" (a plain cut, no transition) | `join.py a.mp4 b.mp4 --copy --transition none` |
 | "J-cut", "L-cut" | `join.py a.mp4 b.mp4 --transition none --audio-lead 0.5` (J: the next sound starts 0.5 s before its picture) / `--audio-lag 0.5` (L: the last sound runs 0.5 s past the picture change); sync is kept, so each boundary costs 0.5 s of a clip and the value applies at every boundary; not with a transition, `--copy`, or both flags |
 | "several changes to one edit", 3+ steps | `render.py --init project.json`, edit, `render.py project.json` |
 | "I changed one stage, don't redo the rest" | `render.py project.json --cache DIR` — identical stages reused (`--from STAGE` starts there) |

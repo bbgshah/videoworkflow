@@ -85,6 +85,6 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/09-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: ≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.
+- Do and deliver: ≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. No art step: thumbnail comes from the clip footage at render; mark it NOT CHECKED until then.
 - Save as: `runs/<run>/09-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script

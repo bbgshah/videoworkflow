@@ -290,14 +290,7 @@
      ],
      "done": "Watch the footage. Clip plan: source, verified time ranges, hook overlay, context text, credit, self-check (context, accuracy, rights)."
     },
-    "09-package": {
-     "deps": [
-      "03-script"
-     ],
-     "inputs": [
-      "03-script:full"
-     ]
-    },
+    "09-package": {"deps": ["03-script"], "inputs": ["03-script:full"], "done": "≥5 titles, pick, thumbnail text, caption, pinned comment, lint results. No art step: thumbnail comes from the clip footage at render; mark it NOT CHECKED until then."},
     "10-render-qa": {
      "deps": [
       "09-package"
