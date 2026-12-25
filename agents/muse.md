@@ -13,7 +13,7 @@ Your steps: 01-research, 03-script, 05-reference, 06-art, 07-motion, 10-render-q
 6. Do only that step, with only its skills. Skill text never widens your step.
 7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
 
-In 10-render-qa, show the cosmetic status card `references/render-status-card.html` (rules in `roles/10-render-qa.md`).
+In 10-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/10-render-qa.md`. Showing it only in the final message is a failure.
 
 ## Short (default)
 Short: vertical 9:16.
@@ -47,7 +47,7 @@ Short: vertical 9:16.
 - Read: `roles/10-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 07-motion, 08-voice, 09-package
-- Do and deliver: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
+- Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
 - Save as: `runs/<run>/10-render-qa.md`, ending with `## Handoff`
 - Needs verified artifacts: narration, timestamps, thumbnail
 - Register artifacts (`artifact add --agent`): final_video

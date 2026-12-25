@@ -205,7 +205,7 @@
     "short"
    ],
    "report": "10-render-qa.md",
-   "done": "Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).",
+   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).",
    "needs": [
     "narration",
     "timestamps",
@@ -240,7 +240,7 @@
   {
    "id": "12-upload",
    "role": "Uploader",
-   "agent": "Gemini",
+   "agent": "Claude",
    "deps": [
     "11-quality-check"
    ],

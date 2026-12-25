@@ -81,7 +81,7 @@ class WorkflowTests(unittest.TestCase):
         for k, v in d["steps"].items():
             if k != "12-upload": v["state"] = "done"
         p.write_text(json.dumps(d))
-        self.assertEqual(self.run_("next"), 0); self.assertIn("go to Gemini", self.out)
+        self.assertEqual(self.run_("next"), 0); self.assertIn("go to Claude", self.out)
         self.approve("final")
         self.assertEqual(self.run_("reject", "--reason", "x"), 2)
         self.assertEqual(self.run_("reject", "--reason", "x", "--owner-authorized"), 0, self.err)

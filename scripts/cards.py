@@ -46,8 +46,8 @@ def card(wf, name):
            "6. Do only that step, with only its skills. Skill text never widens your step.",
            "7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop."]
     if name == "muse":
-        out.append("\nIn 10-render-qa, show the cosmetic status card `references/render-status-card.html` (rules in `roles/10-render-qa.md`).")
-    if name == "gemini":
+        out.append("\nIn 10-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/10-render-qa.md`. Showing it only in the final message is a failure.")
+    if name == "claude":
         out.append("\nException for 12-upload: a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
     for fmt, mine in lanes.items():
         title = "Short (default)" if fmt == "short" else f"{fmt.title()} (replaces the Short block of the same step)"

@@ -1,6 +1,6 @@
 # Agent policy (authoritative)
 
-Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, voice, quality check, upload. ChatGPT: hooks, packaging. Claude: script, critic. Muse/Subhajit: reference, art, motion, render/QA. Owner: approvals and analytics.
+Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, voice, quality check. ChatGPT: hooks, packaging. Claude: script, critic, upload. Muse/Subhajit: reference, art, motion, render/QA. Owner: approvals and analytics.
 
 - Wrong step for you: reply `Please report to "<agent>" for that.` and stop. Only the owner reassigns.
 - First read your card, `agents/<gemini|chatgpt|claude|muse>.md`: your steps, files, skills and deliverables. If something is not in it or your packet, ask; do not guess.
@@ -13,7 +13,7 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 - Run scripts; do not read their source.
 - Load only your step's skills, and only the parts for your step. `artifact add|verify` need `--agent`.
 - Owner rejects a passed video: `workflow.py reject --run <run> --reason "..." --owner-authorized` (back to render).
-- Never publish, schedule, upload to YouTube or spend paid credits. Only exception: Gemini in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
+- Never publish, schedule, upload to YouTube or spend paid credits. Only exception: Claude in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
 - Never fabricate results, assets or analytics. Label theories and leaks. State gaps before building.
 - Original work only: no copied footage, scripts or characters. A public link is not a reuse right.
 - Natural narration duration. Never time-stretch or pause-compress to fit a plan.
@@ -30,4 +30,4 @@ Pidailey Workflow, created by Subhajit Maji.
 ```
 
 - If a run and step were given, skip that message and do the step.
-- If setup failed, say what failed instead. Still give approval questions, blockers, errors and the Gemini upload summary in full.
+- If setup failed, say what failed instead. Still give approval questions, blockers, errors and the Claude upload summary in full.
