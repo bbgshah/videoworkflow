@@ -147,6 +147,15 @@ def validate(root):
                 if missing: warns.append(f"{r.name}: {sid} done but unverified: {', '.join(missing)}")
         if not (r.dir / "STATUS.md").exists() or (r.dir / "STATUS.md").read_text(encoding="utf-8") != r.status():
             warns.append(f"{r.name}: STATUS.md stale (run: workflow.py status --write)")
+    for f in sorted(root.glob("runs/*/state.json")):  # agent lock: who started, who claimed
+        st = jload(f); fmt = wf["formats"].get(st.get("format", "short"), {})
+        over = {**fmt.get("steps", {})}; name = f.parent.name
+        owner = {x["id"]: over.get(x["id"], {}).get("agent", x["agent"]) for x in wf["steps"] if x["id"] not in fmt.get("skip", [])}
+        if st.get("started_by") != next(iter(owner.values())): errors.append(f"{name}: run must be started by {next(iter(owner.values()))}")
+        for sid, v in st["steps"].items():
+            if v["state"] in ("claimed", "done", "blocked") and sid in owner:
+                a = str(v.get("agent", "")).lower()
+                if a not in [n.lower() for n in [owner[sid], *owner[sid].split("/")]] and (a or v["state"] != "blocked"): errors.append(f"{name}: {sid} held by '{a}', belongs to {owner[sid]}")
     return errors, warns
 
 def main(argv=None):
@@ -161,7 +170,7 @@ def main(argv=None):
         if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
         if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
         if n in ("approve", "release", "finish", "reject"): c.add_argument("--owner-authorized", action="store_true")
-    cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
+    cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default=""); cmds["init"].add_argument("--agent", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
     cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
@@ -184,7 +193,8 @@ def main(argv=None):
         if x.cmd == "init":
             if r.dir.exists(): raise Err("run exists")
             if x.minutes is not None and (x.format != "video" or not 0 < x.minutes <= 20): raise Err("--minutes is for video only, up to 20")
-            r.use(x.format); r.state = {"format": x.format, "minutes": x.minutes, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
+            r.use(x.format); first = next(iter(r.steps.values())); check_agent(first, x.agent)
+            r.state = {"started_by": first["agent"], "format": x.format, "minutes": x.minutes, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
                        "approvals": {g: "pending" for g in r.wf["gates"]}, "steps": {s: {"state": "pending"} for s in r.steps}}
             r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
         r.load()

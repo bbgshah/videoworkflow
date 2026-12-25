@@ -16,6 +16,9 @@ Your steps: 02-hooks, 04-critic, 09-package. Nothing else is yours.
 ## Your setup (only yours)
 - GitHub connector for this repo. Nothing to install.
 
+Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
+Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+
 ## Short (default)
 Short: vertical 9:16.
 

@@ -61,6 +61,9 @@ def card(wf, name):
            "6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).",
            "7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop."]
     out += ["", "## Your setup (only yours)"] + [f"- {l}" for l in SETUP[name]]
+    starts = [f for f in ("short", "video", "clip") if next(lane(wf, f))["agent"] == agent]
+    out.append(f"\nNew run: only you start {', '.join(starts)} runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief \"...\" --agent {agent.split('/')[0]}`." if starts else "\nNever start a run. If asked, reply `Please report to \"Gemini\" for that.` (clip runs: Muse) and stop.")
+    out.append("Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.")
     if name == "muse":
         out.append("\nIn 10-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/10-render-qa.md`. Showing it only in the final message is a failure.")
     if name == "claude":

@@ -31,7 +31,7 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
 
 ## Owner use
-1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..."` (add `--format clip` or `--format video [--minutes N]`; default is short)
+1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..." --agent Gemini` (add `--format clip` or `--format video [--minutes N]`; default is short; clip runs use `--agent Muse`)
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."

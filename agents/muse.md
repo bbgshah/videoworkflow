@@ -20,6 +20,9 @@ Your steps: 01-research, 03-script, 05-reference, 10-render-qa, 11-quality-check
 - Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.
 - Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`.
 
+New run: only you start clip runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Muse`.
+Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+
 In 10-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/10-render-qa.md`. Showing it only in the final message is a failure.
 
 ## Short (default)

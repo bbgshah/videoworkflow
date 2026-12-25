@@ -8,7 +8,7 @@ class WorkflowTests(unittest.TestCase):
         self.t = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.t)
         for f in ("workflow.json", "AGENTS.md"): shutil.copy(ROOT / f, self.t / f)
         for d in ("roles", "skills"): shutil.copytree(ROOT / d, self.t / d, ignore=lambda p, n: [x for x in n if x == "assets"])
-        self.assertEqual(self.run_("init"), 0)
+        self.assertEqual(self.run_("init", "--agent", "Gemini"), 0)
     def run_(self, cmd, *a):
         with contextlib.redirect_stdout(io.StringIO()) as o, contextlib.redirect_stderr(io.StringIO()) as e:
             rc = W.main(["--root", str(self.t), cmd, "--run", "r1", *a])
@@ -26,6 +26,12 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("approve", "--gate", "topic"), 2)
         self.assertEqual(self.run_("approve", "--gate", "topic", "--owner-authorized"), 2); self.assertIn("quote", self.err)
         self.approve("topic"); self.finish("02-hooks", "ChatGPT")
+    def test_only_first_agent_starts(self):
+        shutil.rmtree(self.t / "runs")
+        for a in ("Claude", "ChatGPT", "Muse", ""): self.assertEqual(self.run_("init", "--agent", a), 2)
+        self.assertEqual(self.run_("init", "--format", "clip", "--agent", "Muse"), 0, self.err)
+        p = self.t / "runs/r1/state.json"; d = json.loads(p.read_text()); d["steps"]["01-research"] = {"state": "done", "agent": "Claude"}; p.write_text(json.dumps(d))
+        self.assertTrue(W.validate(self.t)[0])
     def test_claims_stale_release(self):
         self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini", "--expect-revision", "9"), 2)
         self.assertEqual(self.run_("claim", "--step", "01", "--agent", "Gemini"), 0)

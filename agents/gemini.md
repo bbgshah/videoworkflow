@@ -17,6 +17,9 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 - GitHub connector for this repo. Nothing to install.
 - 01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps).
 
+New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini`.
+Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+
 ## Short (default)
 Short: vertical 9:16.
 

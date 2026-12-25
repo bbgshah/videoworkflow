@@ -19,6 +19,9 @@ Your steps: 06-art, 08-motion, 12-upload. Nothing else is yours.
 - No git checkout: fetch `scripts/setup-claude.sh`, `scripts/fetch-assets.sh`, `assets/Pidailey-logo.png.b64` and `skills/short/` (same paths) into one folder through the connector, then run it.
 - Test-render with `skills/short/scripts/b-code-motion-kit.mjs` (`registerBundledFonts`, `renderCodeAnimation`). If you cannot view the frames, say NOT CHECKED.
 
+Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
+Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+
 Exception for 12-upload: a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 
 ## Short (default)
