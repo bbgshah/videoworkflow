@@ -1,38 +1,38 @@
 {
-  "artifacts": [
-    {
-      "id": "thumbnail",
-      "type": "thumbnail",
-      "file": "runs/2026-12-25-first-nuclear-bomb-test/art/thumbnail.svg",
-      "location": "runs/2026-12-25-first-nuclear-bomb-test/art/thumbnail.svg",
-      "size": 1505,
-      "sha256": "f0a2e8f41a639c45b1cf85dd9e3b67e65e8c66919fe24fb5ab941a221fcaf29b",
-      "duration": null,
-      "source": "",
-      "license": "",
-      "generated": true,
-      "stored": true,
-      "accessible": true,
-      "verified": true,
-      "verified_by": "",
-      "verified_at": "2026-12-25T12:38:24+00:00"
-    },
-    {
-      "id": "narration",
-      "type": "narration",
-      "file": "trinity_fermi_narration.wav",
-      "location": "https://drive.google.com/file/d/1lKaYQRjSqLZR8XMVkiIojiLDJszufnSD/view?usp=drivesdk",
-      "size": 499724,
-      "sha256": "23af5a8cffe796eab35b22a977a5fe4ba5b4823d8fdf1e637dcc209b3cd9a00e",
-      "duration": 10.41,
-      "source": "Gemini TTS (Charon, en-US)",
-      "license": "generated",
-      "generated": true,
-      "stored": true,
-      "accessible": true,
-      "verified": false,
-      "verified_by": "",
-      "verified_at": null
-    }
-  ]
+ "artifacts": [
+  {
+   "id": "thumbnail",
+   "type": "thumbnail",
+   "file": "runs/2026-12-25-first-nuclear-bomb-test/art/thumbnail.svg",
+   "location": "runs/2026-12-25-first-nuclear-bomb-test/art/thumbnail.svg",
+   "size": 1505,
+   "sha256": "f0a2e8f41a639c45b1cf85dd9e3b67e65e8c66919fe24fb5ab941a221fcaf29b",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T12:38:24+00:00"
+  },
+  {
+   "id": "narration",
+   "type": "narration",
+   "file": "trinity_fermi_narration.wav",
+   "location": "https://drive.google.com/file/d/1lKaYQRjSqLZR8XMVkiIojiLDJszufnSD/view?usp=drivesdk",
+   "size": 499724,
+   "sha256": "23af5a8cffe796eab35b22a977a5fe4ba5b4823d8fdf1e637dcc209b3cd9a00e",
+   "duration": 10.41,
+   "source": "Gemini TTS (Charon, en-US)",
+   "license": "generated",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "Claude",
+   "verified_at": "2026-12-25T12:50:56+00:00"
+  }
+ ]
 }
