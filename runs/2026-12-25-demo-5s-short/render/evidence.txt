@@ -1,5 +1,5 @@
-final.mp4 SHA-256 f88c50a2fe24a7bf52cf26673fde44922499b25f67070618ca1602c074a02dca
-1080x1920 h264 yuv420p 30fps 196 frames 6.533s AAC 48kHz stereo 160k faststart 414224 bytes
-Loudness -14.3 LUFS integrated, true peak -1.5 dBFS
-Narration SHA-256 matches artifacts.json (6.530s, over 5s target, not compressed)
-Phrase cues from silence segmentation; stills inspected
+Backend: Google Colab (owner choice recorded, quote "Google Colab")
+final.mp4 SHA-256 182d54b01ea7167f4441834db2627ceaceee00009845b987ef008addf71aa9ef (matches Colab evidence.txt)
+1080x1920 h264 yuv420p 30fps 195 frames 6.629s AAC 419468 bytes
+Loudness -15.1 LUFS integrated, true peak -1.5 dBFS
+Drive: videoworkflow/2026-12-25-demo-5s-short/{final.mp4,thumbnail.png,evidence.txt}
