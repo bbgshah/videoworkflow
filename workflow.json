@@ -177,7 +177,7 @@
     "short"
    ],
    "report": "09-render-qa.md",
-   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
+   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
    "needs": [
     "narration",
     "thumbnail"
@@ -206,7 +206,7 @@
     "vyral_captions_and_ctas"
    ],
    "report": "10-package.md",
-   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.",
+   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the Google Drive link if there is one, else runs/<run>/art/; if it will not open, ask its producer), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.",
    "role_file": "roles/10-package.md"
   },
   {
@@ -308,7 +308,7 @@
       "clip",
       "ffmpeg_skill"
      ],
-     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive)."
+     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts."
     }
    }
   },

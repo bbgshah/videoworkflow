@@ -15,6 +15,7 @@ Your steps: 01-research, 03-script, 05-reference, 09-render-qa, 11-quality-check
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
 
 ## Your setup (only yours)
+- Share every output file through Google Drive: upload with the Composio Drive connector and share as "Anyone with the link: Viewer".
 - Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
 - `bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).
 - 05: rea-video (`references/rea-video.md`); if it is missing, block the step.
@@ -41,7 +42,7 @@ Short: vertical 9:16.
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 08-motion, 07-voice
-- Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.
+- Do and deliver: First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Needs verified artifacts: narration, thumbnail
 - Register artifacts (`artifact add --agent`): timestamps, final_video
@@ -76,7 +77,7 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/clip/SKILL.md`, `skills/ffmpeg_skill/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).
+- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Register artifacts (`artifact add --agent`): timestamps, final_video
 

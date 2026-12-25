@@ -20,4 +20,3 @@ Checked the final video (SHA-256 `7abd41ea2ed7cec1f5663cebc9f083a67e8aececf3d658
 ## Handoff
 - Owner: final watch, then final approval words ("upload now" or date, time and timezone) if happy.
 - Claude (12-upload): only after final approval; use 10-package title/description/pinned comment, thumbnail PNG, captions SRT, keep music credit.
-- Muse: supply fresh final/thumbnail links if expired (2026-12-27 20:15 IST) before upload.

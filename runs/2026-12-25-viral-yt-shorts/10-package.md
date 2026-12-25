@@ -14,10 +14,10 @@ Assumed tone: science curiosity, concise. Storyline approved.
 - 63 Voyager 1's Unexpected Comeback
 All technical checks OK; no review flags. Heuristic, not CTR prediction. No role-specific numeric target. Top three: rank 1 curiosity but failure cause less aligned; rank 2 accurate documentary payoff, selected; rank 3 clear recovery but less specific.
 ## Thumbnail and render
-Text: 45-YEAR FIX? per Muse QA. https://muse.ai/files/1445392048660805/2119006072113375/6ifdomewmzaqk9mfz0igq8iu/thumbnail.png
+Text: 45-YEAR FIX? per Muse QA. https://drive.google.com/file/d/1uy0JqukhnQYj9k4r6phnejf8PJ-dzGlp/view
 HTTP 200 valid 1080x1920 PNG. Independent visual inspection NOT CHECKED; Muse reports spacecraft + 1981 folder, matching frame zero. Preliminary until visual quality check.
-Video: https://muse.ai/files/1445392048660805/1222757253762737/oiu7rkqruiqqgd9klxljzanp/final.mp4
-Both links expire Dec 27 20:15 IST. Muse reports 39s, 1080x1920, 30fps, -14.3 LUFS. Independent playback NOT CHECKED.
+Video: https://drive.google.com/file/d/1GhyPBl6x5HOQlZUdLgIDmqie6mhyTHKa/view
+Muse reports 39s, 1080x1920, 30fps, -14.3 LUFS. Independent playback NOT CHECKED.
 ## Upload metadata
 Title: The Old Records That Helped Voyager 1
 Description:

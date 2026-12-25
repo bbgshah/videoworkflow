@@ -1,8 +1,8 @@
 # 09-render-qa — Muse/Subhajit
 
 Run: 2026-12-25-viral-yt-shorts. Short, vertical 9:16.
-Final MP4 (muse.ai temporary link, expires 2026-12-27 20:15 IST, anyone with the link can open): https://muse.ai/files/1445392048660805/1222757253762737/oiu7rkqruiqqgd9klxljzanp/final.mp4
-Thumbnail PNG (same expiry): https://muse.ai/files/1445392048660805/2119006072113375/6ifdomewmzaqk9mfz0igq8iu/thumbnail.png
+Final MP4 (Google Drive, anyone with the link can view): https://drive.google.com/file/d/1GhyPBl6x5HOQlZUdLgIDmqie6mhyTHKa/view
+Thumbnail PNG (Google Drive): https://drive.google.com/file/d/1uy0JqukhnQYj9k4r6phnejf8PJ-dzGlp/view
 Preview JPEGs not committed (Muse's GitHub push is text-only); evidence in `render/evidence.txt`, captions in `render/captions.srt`, upload kit in `render/upload-kit.md`.
 Also in this commit: workflow.json 08-motion agent flipped back to Claude at the owner's request (temporary takeover over).
 
@@ -27,6 +27,6 @@ Also in this commit: workflow.json 08-motion agent flipped back to Claude at the
 
 ## Handoff
 - ChatGPT (10-package): package against the 45-YEAR FIX? thumbnail and hook; keep music credit; no claim the 1981 cause was identical.
-- Muse (11-quality-check): watch linked final with sound after packaging; ask Muse for fresh links if expired.
+- Muse (11-quality-check): watch linked final with sound after packaging.
 - Owner: final approval after quality check; words must say "upload now" or give date, time and timezone.
 - Claude (12-upload): only after final approval, with thumbnail, SRT and music credit. 08-motion is yours again in workflow.json.
