@@ -59,6 +59,7 @@ def card(wf, name):
            "4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.",
            f"5. Claim before work: `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).",
            "6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).",
+           "**Finish in one turn:** claim, do the step, save the report, complete and verify without asking or pausing. Make the step's choices yourself (e.g. pick the best hook); if a score target is missed after one rewrite, record it and continue. Ask only for an owner approval gate, the upload confirmation, or a real blocker. A claim or a chat reply alone is not finished.",
            "7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop."]
     out += ["", "## Your setup (only yours)"] + [f"- {l}" for l in SETUP[name]]
     starts = [f for f in ("short", "video", "clip") if next(lane(wf, f))["agent"] == agent]
