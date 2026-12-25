@@ -4,14 +4,14 @@
 
 Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). You upload.
 
-Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → [final] → upload → analyst.
+Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → quality check → [final] → upload.
 
 ## Who does what
 Each agent reads only `AGENTS.md`, its context packet (which includes its role file) and the skills listed for its step in `workflow.json`.
 
 | Agent | Short / Video | Clip |
 |---|---|---|
-| Gemini | research, voice, analyst | analyst |
+| Gemini | research, voice, quality check | quality check |
 | ChatGPT | hooks, packaging | packaging |
 | Claude | script, critic | none |
 | Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
@@ -23,6 +23,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md."
+5. After uploading: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
 Policy: `AGENTS.md` · Workflow: `workflow.json` · Setup: `docs/setup.md` · No checkout: `docs/mcp.md` · Production: `docs/production.md` · Licenses: `LICENSES.md`, `VERSIONS.md`
 

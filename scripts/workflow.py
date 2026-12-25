@@ -94,6 +94,7 @@ def context(r, sid):
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     out.append((R / s["role_file"]).read_text(encoding="utf-8").strip())
+    if r.st(s["id"]).get("note"): out.append("## Note\n" + r.st(s["id"])["note"])
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
         p = r.dir / r.step(dep)["report"]
@@ -119,7 +120,7 @@ def handoff(r):
             return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
     pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.steps.values() if r.st(s["id"])["state"] == "pending"]
     active = [f"{k}: {v['state']}" for k, v in r.state["steps"].items() if v["state"] in ("claimed", "blocked")]
-    return "\n".join(active + pending) or "Run complete."
+    return "\n".join(active + pending) or ("Run complete." if r.state["approvals"].get("final") == "approved" else f"Blocked / approval needed: {r.wf['gates']['final']}")
 
 def validate(root):
     root = Path(root); errors, warns = [], []
@@ -152,13 +153,13 @@ def main(argv=None):
     p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     sub = p.add_subparsers(dest="cmd", required=True)
     cmds = {}
-    for n in "init status next claim complete block approve validate context handoff release artifact".split():
+    for n in "init status next claim complete block approve validate context handoff release artifact finish".split():
         c = cmds[n] = sub.add_parser(n)
         if n != "validate": c.add_argument("--run", required=True)
         if n in ("claim", "complete", "block", "context", "release"): c.add_argument("--step", required=True)
         if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
         if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
-        if n in ("approve", "release"): c.add_argument("--owner-authorized", action="store_true")
+        if n in ("approve", "release", "finish"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
@@ -187,7 +188,7 @@ def main(argv=None):
         r.load()
         rev = getattr(x, "expect_revision", None)
         lock = r.dir / ".lock"
-        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact")
+        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish")
         if mutating:
             try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
             except FileExistsError: raise Err("run is locked by another process")
@@ -213,21 +214,26 @@ def main(argv=None):
                 src = Path(x.report) if x.report else r.dir / s["report"]
                 if not src.exists() or "## Handoff" not in src.read_text(encoding="utf-8"): raise Err("report missing or lacks '## Handoff'")
                 if x.report: write(r.dir / s["report"], src.read_text(encoding="utf-8"))
-                if s["id"] == "11-analyst":
-                    videos = jload(r.root / "memory" / "benchmarks.json", {"videos": []})["videos"]
-                    if not any(i["run"] == r.name for i in videos): raise Err("record this run with scripts/memory.py first")
-                    shutil.rmtree(r.dir); print(f"Run {r.name} complete and cleared. Commit the deletion and memory/.")
-                else:
-                    v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
+                v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
             elif x.cmd == "block":
                 s = r.step(x.step); check_agent(s, x.agent)
                 if r.st(s["id"])["state"] == "done": raise Err("step already done")
-                r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
+                if s["id"] == "11-quality-check":  # fail: send back to render
+                    r.state["steps"]["10-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
+                    r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
+                    r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
+                    jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
+                else:
+                    r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
+            elif x.cmd == "finish":
+                if not x.owner_authorized: raise Err("finish needs --owner-authorized (only after the owner has uploaded)")
+                if r.state["approvals"].get("final") != "approved": raise Err("final approval pending")
+                shutil.rmtree(r.dir); print(f"Run {r.name} finished and cleared. Commit the deletion.")
             elif x.cmd == "approve":
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
                 if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
-                prior = {"topic": "01-research", "storyline": "04-critic", "final": "10-render-qa"}[x.gate]
+                prior = {"topic": "01-research", "storyline": "04-critic", "final": "11-quality-check"}[x.gate]
                 if prior not in r.steps: prior = "03-script"
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
                 r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append({"gate": x.gate, "quote": x.quote.strip(), "at": stamp}); r.save(); print(handoff(r))

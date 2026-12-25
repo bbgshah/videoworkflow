@@ -3,7 +3,7 @@
  "gates": {
   "topic": "Owner picks the topic",
   "storyline": "Owner approves the final script",
-  "final": "Owner approves the render and uploads"
+  "final": "Owner approves the quality-checked video, then uploads"
  },
  "stale_claim_hours": 6,
  "steps": [
@@ -204,7 +204,7 @@
     "short"
    ],
    "report": "10-render-qa.md",
-   "done": "Final MP4 + thumbnail + upload kit, ffprobe specs, loudness, QA list, honest gaps. Stop: owner uploads.",
+   "done": "Final MP4 + thumbnail + upload kit, ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 to Google Drive and put the link in the report.",
    "needs": [
     "narration",
     "timestamps",
@@ -216,25 +216,25 @@
    "role_file": "roles/10-render-qa.md"
   },
   {
-   "id": "11-analyst",
-   "role": "Analyst",
+   "id": "11-quality-check",
+   "role": "Quality Check",
    "agent": "Gemini",
    "deps": [
     "10-render-qa"
    ],
-   "gate": "final",
+   "gate": null,
    "inputs": [
-    "10-render-qa",
-    "09-package",
-    "02-hooks"
+    "10-render-qa:full",
+    "09-package:full",
+    "04-critic"
    ],
-   "skills": [
-    "yt_retention",
-    "yt_audit"
+   "skills": [],
+   "report": "11-quality-check.md",
+   "done": "Watch the final video from its Drive link with sound. PASS/FAIL, issues with timestamps, title/thumbnail match. On FAIL use block to send it back to render.",
+   "needs": [
+    "final_video"
    ],
-   "report": "11-analyst.md",
-   "done": "Diagnosis from real analytics, 3 changes, memory recorded (scripts/memory.py). Completing this step deletes the run folder.",
-   "role_file": "roles/11-analyst.md"
+   "role_file": "roles/11-quality-check.md"
   }
  ],
  "formats": {
@@ -294,7 +294,7 @@
       "clip",
       "ffmpeg_skill"
      ],
-     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Stop: owner watches and uploads."
+     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 to Google Drive and put the link in the report."
     }
    }
   },

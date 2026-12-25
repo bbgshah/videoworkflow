@@ -8,7 +8,7 @@
 
 **Approvals without code execution:** only after the owner says yes, set `approvals.<gate>` to `approved`, append `{"gate","quote","at"}` to `approval_log` with their exact words, and increment `revision`.
 
-**Cleanup without code execution:** after final approval and after recording the run in `memory/benchmarks.json`, delete `runs/<run>/` in one commit.
+**Cleanup without code execution:** after final approval and the owner's upload, delete `runs/<run>/` in one commit.
 
 **Commit references:** `git log -- runs/<run>/` (a commit never stores its own SHA).
 

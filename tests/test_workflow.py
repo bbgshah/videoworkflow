@@ -52,17 +52,20 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("complete", "--step", "08", "--agent", "Gemini"), 0, self.err)
         self.assertEqual(self.run_("claim", "--step", "07", "--agent", "Muse"), 0, self.err)
         self.assertEqual(self.run_("context", "--step", "07"), 0); self.assertIn("From 06-art", self.out); self.assertNotIn("yt_viral", self.out)
-    def test_cleanup_after_analyst(self):
+    def test_quality_check_and_finish(self):
         self.finish("01-research", "Gemini"); self.approve("topic")
         for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
         p = self.t / "runs/r1/state.json"; d = json.loads(p.read_text())
         for k, v in d["steps"].items():
-            if k != "11-analyst": v["state"] = "done"
-        d["approvals"]["final"] = "approved"; p.write_text(json.dumps(d))
-        self.run_("claim", "--step", "11", "--agent", "Gemini"); self.report("11-analyst")
-        self.assertEqual(self.run_("complete", "--step", "11", "--agent", "Gemini"), 2)
-        (self.t / "memory").mkdir(); (self.t / "memory/benchmarks.json").write_text('{"videos":[{"run":"r1"}]}')
-        self.assertEqual(self.run_("complete", "--step", "11", "--agent", "Gemini"), 0, self.err)
+            if k != "11-quality-check": v["state"] = "done"
+        p.write_text(json.dumps(d))
+        self.assertEqual(self.run_("block", "--step", "11", "--agent", "Gemini", "--reason", "bad audio"), 0, self.err)
+        self.assertEqual(json.loads(p.read_text())["steps"]["10-render-qa"]["state"], "pending")
+        self.assertEqual(self.run_("finish", "--owner-authorized"), 2)
+        d = json.loads(p.read_text())
+        for v in d["steps"].values(): v["state"] = "done"
+        p.write_text(json.dumps(d)); self.approve("final")
+        self.assertEqual(self.run_("finish", "--owner-authorized"), 0, self.err)
         self.assertFalse((self.t / "runs/r1").exists())
     def test_validate(self):
         self.assertEqual(W.validate(self.t), ([], []))

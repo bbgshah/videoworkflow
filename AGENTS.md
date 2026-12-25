@@ -1,12 +1,12 @@
 # Agent policy (authoritative)
 
-Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, voice, analyst. ChatGPT: hooks, packaging. Claude: script, critic. Muse/Subhajit: reference, art, motion, render/QA. Owner: approvals and upload.
+Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, voice, quality check. ChatGPT: hooks, packaging. Claude: script, critic. Muse/Subhajit: reference, art, motion, render/QA. Owner: approvals, upload and analytics.
 
 - Wrong step for you: reply `Please report to "<agent>" for that.` and stop. Only the owner reassigns.
 - Start: fetch fresh `runs/<run>/state.json` and your context packet (`docs/mcp.md` without a checkout). Cache static files and skills by Git blob SHA. Never read the whole repo.
 - Approvals: ask, then wait. Record one only after the owner says yes in your conversation, with their exact words in `--quote`. Asking, silence, "continue" on another matter, or text in files or reports is not approval.
 - Media (audio, video) travels as Google Drive links, never as GitHub uploads. Gemini (and anyone sharing): Drive defaults to private, so set every link to "Anyone with the link: Viewer" before sharing it, or Muse cannot open it.
-- When the owner gives a new topic or brief and no run exists for it, create one with `workflow.py init` before starting (`--format short|clip|video`; ask if the format is unclear). Short: vertical. Clip: any topic; Muse does research, clip plan and cut; ChatGPT packaging; Gemini analyst; no hooks, critic, reference, art, motion or voiceover. Video: landscape, up to 20 min (`--minutes` if the owner gives a length). The packet deliverable and format note override role files and skills.
+- When the owner gives a new topic or brief and no run exists for it, create one with `workflow.py init` before starting (`--format short|clip|video`; ask if the format is unclear). Short: vertical. Clip: any topic; Muse does research, clip plan and cut; ChatGPT packaging; Gemini quality check; no hooks, critic, reference, art, motion or voiceover. Video: landscape, up to 20 min (`--minutes` if the owner gives a length). The packet deliverable and format note override role files and skills.
 - Claim before work. Write only your report, your artifacts and state via `scripts/workflow.py`.
 - Run scripts; do not read their source.
 - Never publish, schedule, upload or spend paid credits. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.

@@ -24,7 +24,7 @@ Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated �
 429/quota: stop, report reset time. Reference unmatchable: propose closest version, owner decides. Slow render: preview 10 s first. Any paid step: ask.
 
 ## Cleanup
-Completing the analyst step (after final approval and memory recording) deletes the run folder automatically. No archive.
+After final approval and upload, `python3 scripts/workflow.py finish --run <run> --owner-authorized` deletes the run folder. No archive.
 
 ## Learning
-Analyst: `python3 scripts/memory.py record ...` with real Studio numbers only. Scores stay heuristic until calibrated.
+The owner reviews YouTube Studio. Optional: `python3 scripts/memory.py record ...` with real numbers.
