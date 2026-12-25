@@ -1,0 +1,21 @@
+{
+ "artifacts": [
+  {
+   "id": "thumbnail",
+   "type": "thumbnail",
+   "file": "runs/2026-12-25-viral-yt-shorts/art/thumbnail.svg",
+   "location": "runs/2026-12-25-viral-yt-shorts/art/thumbnail.svg",
+   "size": 1817,
+   "sha256": "f5e5bcbe3e368b769715c14588e89be6e99228acc4492ea0658c5713e409364a",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T14:16:44+00:00"
+  }
+ ]
+}
