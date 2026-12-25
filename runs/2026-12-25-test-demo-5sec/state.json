@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "test demo 5sec",
  "created_at": "2026-12-25T02:39:00+00:00",
- "revision": 10,
+ "revision": 12,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -52,7 +52,11 @@
    "note": ""
   },
   "05-reference": {
-   "state": "pending"
+   "state": "done",
+   "agent": "Muse",
+   "claimed_at": "2026-12-25T02:48:12+00:00",
+   "updated": "2026-12-25T02:48:24+00:00",
+   "note": ""
   },
   "06-art": {
    "state": "pending"
