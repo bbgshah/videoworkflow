@@ -11,7 +11,7 @@ At upload, Grok first shows a video summary with scores and quality checks, then
 Final approval words must say "upload now" or give the date, time and time zone.
 
 ## Who does what
-Each agent reads only `AGENTS.md`, its context packet (which includes its role file) and the skills listed for its step in `workflow.json`.
+Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (which includes its role file) and the skills listed for its step in `workflow.json`.
 
 | Agent | Short / Video | Clip |
 |---|---|---|
@@ -27,7 +27,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..."` (add `--format clip` or `--format video [--minutes N]`; default is short)
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
-4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md."
+4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
 5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
 6. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 

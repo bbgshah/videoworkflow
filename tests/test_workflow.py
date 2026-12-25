@@ -85,6 +85,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("reject", "--reason", "x", "--owner-authorized"), 0, self.err)
         d = json.loads(p.read_text())
         self.assertEqual(d["steps"]["10-render-qa"]["state"], "pending"); self.assertEqual(d["approvals"]["final"], "pending")
+    def test_agent_cards_current(self):
+        import cards
+        wf = json.loads((ROOT / "workflow.json").read_text())
+        for n in cards.AGENTS: self.assertEqual((ROOT / "agents" / f"{n}.md").read_text(), cards.card(wf, n), n)
     def test_validate(self):
         self.assertEqual(W.validate(self.t), ([], []))
 
