@@ -122,32 +122,8 @@ Then offer to build the strongest into a script via `viral-short-form`.
 Never return a single hook, never lead with the brand name, never promise
 the video will go viral.
 
-## References (load on demand, keep this file lean)
+## Files (load on demand)
 
-- `references/hook-archetypes.md`: the named-creator frameworks (Kallaway's
-  six archetypes, MrBeast's match-the-promise, Hormozi's hook/retain/reward,
-  Brunson's hook-story-offer, Koe's APAG, Welsh's three-line hook, Bush's
-  big-number leads, Galloway's click-to-unpause). When to reach for each.
-- `references/three-layer-hook.md`: how visual, verbal, and on-screen text
-  reinforce each other in the first 1 to 2 seconds. Why captions are
-  mandatory. How to design a first frame that works on a paused player.
-- `references/hook-tactics.md`: specific numbers, authority signals, power
-  verbs, curiosity-gap shape, pattern interrupts, pacing inside the hook
-  window. The small moves that lift first-three-seconds retention.
-- `references/hook-anti-patterns.md`: welcome intros, logo animations,
-  vague teases, bait-and-switch, subscribe-before-value, story openers on
-  TikTok, imperative commands, hooks treated as ornamental.
-- `references/hook-by-platform.md`: cross-platform pacing differences for
-  the hook window only. For deeper algorithm mechanics, see the
-  platform-specific skills.
-
-## Assets (fill-in templates)
-
-- `assets/hook-batch-template.md`: a grid for six to ten hooks across
-  archetypes, each with all three layers and a one-line rationale.
-- `assets/hook-checklist.md`: a pass/fail check for a single hook:
-  specific noun, payoff visible, resolves by second 3, works muted,
-  matches what the video delivers.
-- `assets/three-layer-worksheet.md`: side-by-side fields for visual,
-  verbal, audio, and on-screen text to pressure-test alignment before
-  shooting.
+`references/`: `hook-archetypes` (creator frameworks), `three-layer-hook` (visual, verbal, on-screen text), `hook-tactics` (numbers, curiosity gap, pacing), `hook-anti-patterns`, `hook-by-platform` (pacing differences only).
+`assets/`: `hook-batch-template`, `hook-checklist`, `three-layer-worksheet`.
+All are `.md`.

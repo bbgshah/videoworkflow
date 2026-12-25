@@ -12,7 +12,7 @@ Shorts follow the `short` skill: Node canvas animation · Whisper (word timestam
 1080×1920, 30 fps (24 only if the reference demands), duration = narration + gentle end, ≈ −14 LUFS, music ducked, end fade.
 
 ## Voice
-Gemini TTS **Charon**, generated in the Gemini app; no API or key. Direction: `# AUDIO PROFILE / ## THE SCENE / ### DIRECTOR'S NOTES / #### TRANSCRIPT`. Free tier ≈10 requests/day: budget 1–2 per Short, never retry-loop on 429. Trim static tail, clean sentence ends, no heavy denoise. Gemini does not mux or burn captions.
+Gemini TTS **Charon**. Direction format, quota, checks and trim: `roles/07-voice.md`. No heavy denoise; clean sentence ends. Gemini does not mux or burn captions.
 
 ## Motion and art
 Purposeful animation; no still pose held over narration; no morph/region-move passed off as character animation; no code shapes over painted plates.

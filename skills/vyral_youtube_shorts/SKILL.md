@@ -120,36 +120,8 @@ long-form clicks because there's nowhere to send people. Suggest one rewrite
 of the opening 3 seconds, one CTA rewrite, and what to watch in Studio over
 the next 72 hours. Frame it as raising the odds, not a guarantee.
 
-## References (load on demand, keep this file lean)
+## Files (load on demand)
 
-- `references/shorts-algorithm.md`: how the Shorts Feed ranks now that it runs
-  separately from long-form, what VVSA / loop rate / shares actually weigh, the
-  seeding window, and why subscriber count barely helps on a single Short.
-- `references/shorts-retention.md`: reading the retention curve, benchmarks by
-  length (~65% for sub-30s, ~50% for 30 to 60s, ~40 to 45% for 60s+), the
-  drop-off shapes and what each means, designing loops.
-- `references/shorts-to-longform-funnel.md`: the in-video callout, pinned
-  comment, end card, channel trailer, and Shorts-tab topical consistency.
-  When to build a long-form to receive a viral Short.
-- `references/shorts-monetization.md`: Engaged Views vs Views, Creator Pool
-  split, licensed-music revenue math, RPM ranges by niche, YPP Shorts path.
-- `references/shorts-anti-patterns.md`: TikTok watermark demotion, 16:9
-  aspect-ratio misclassification, captions outside the safe zone (top ~20%
-  and bottom ~25% are UI), "Subscribe!" CTA underperformance, welcome-back
-  intros, trending-sound advice for small channels, mass-produced /
-  repetitious content demonetization.
-- `references/shorts-search-and-shelf.md`: the Shorts shelf on the home feed
-  (roughly 80% of slots), the dedicated Shorts search filter, and what's
-  indexed for evergreen Shorts (title, description, transcript, on-screen text).
-
-## Assets (fill-in templates)
-
-- `assets/shorts-script-template.md`: a 30 to 45s Shorts script skeleton with
-  slots for the first-3-second hook, the escalation beat, the payoff, the
-  long-form CTA, and the loop-back beat.
-- `assets/shorts-vvsa-checklist.md`: a fast pass/fail check covering the
-  opening frame, first line, captions in safe zone, no welcome-back, no
-  watermark, aspect ratio, loop design, CTA target.
-- `assets/shorts-to-longform-bridge.md`: a fill-in template for the in-video
-  callout line, the pinned comment, the end-card label, and the matching
-  long-form's title and chapter so the bridge actually lands.
+`references/`: `shorts-algorithm` (feed ranking, seeding), `shorts-retention` (curve, benchmarks, loops), `shorts-to-longform-funnel`, `shorts-monetization`, `shorts-anti-patterns`, `shorts-search-and-shelf` (shelf, search, what is indexed).
+`assets/`: `shorts-script-template`, `shorts-vvsa-checklist`, `shorts-to-longform-bridge`.
+All are `.md`.

@@ -28,15 +28,7 @@ The test: are you asking for the **content** of the engagement (a real
 opinion, a specific story, a recommendation) or just the **act** of
 engaging? The act is bait. The content is allowed.
 
-Rewrites that keep the intent:
-
-- "Like for part 2" → "I'm filming the part nobody talks about. It'll
-  go up tomorrow."
-- "Comment YES for the routine" → "Full routine is in the pinned
-  comment."
-- "Tag a friend who needs this" → "Send this to your friend who keeps
-  buying the wrong serum."
-- "Follow for more X tips" → cut it. Replace with a save or send.
+Rewrites that keep the intent: see `../assets/bait-check.md`.
 
 ## Caption keyword stuffing
 

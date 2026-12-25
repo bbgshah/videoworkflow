@@ -5,25 +5,6 @@ bullets. SKILL.md keeps one line per item and points here with the anchors below
 nothing here is optional reading when the job touches that area — it is the
 detail, not an aside.
 
-## One-line index
-
-The one-line form each section below starts from (SKILL.md keeps a shorter line per item).
-
-- HDR (iPhone, HDR10) re-encoded through an SDR path goes flat; the scripts keep HDR; `hdr: true` is a real PQ/HLG/DV signal, `bt2020_or_hdr: true` also BT.2020 SDR. -> [#hdr-and-colour](#hdr-and-colour)
-- Log footage (S-Log/V-Log/C-Log) is tagged SDR and looks grey: `probe.py --analyze`, then `color.py --lut` first. -> [#log-footage](#log-footage)
-- Re-encodes write opaque H.264: an alpha source needs `--keep-alpha` (color/graphics/overlay), or the `alpha` step fails; `background.py --transparent` is the canvas. -> [#alpha-channels](#alpha-channels)
-- A `-c copy` cut can start on a wrong/frozen frame; `cut.py` re-encodes past a 0.5 s snap, respect it; an .mp4/.mov copy's edit list hides the pre-roll (`--no-edit-list` off). -> [#keyframe-cuts](#keyframe-cuts)
-- VFR phone/screen clips: re-encodes go CFR; `cut.py` re-encodes measured VFR (`--vfr-guard average`: 2.x rule); odd rate: `fit.py --fps`. -> [#variable-frame-rate](#variable-frame-rate)
-- Sync/multicam `confidence` under 0.3 (or a huge offset) is suspect — check every camera; these align audio, never lip sync. -> [#sync-multicam-and-drift](#sync-multicam-and-drift)
-- "Normalised" audio can still clip (check true peak); ambience at -40 LUFS or below must never be raised to a speech target. -> [#loudness-and-ambience](#loudness-and-ambience)
-- Captions burned before a crop/resize land off-frame; burned small then upscaled by `export.py` come out soft; a source's own burned-in subtitles survive a reframe and no check sees them (look first). -> [#captions-fonts-and-text-order](#captions-fonts-and-text-order)
-- Emoji need `--emoji-assets DIR` (a PNG per glyph) to render in colour; without it they come out monochrome, reported. -> [#emoji](#emoji)
-- Non-Latin text picks a font by script (`graphics.py` shapes Devanagari, Bengali, Tamil, Thai via libass; drawtext cannot); no font = failed job. -> [#fonts-by-script](#fonts-by-script)
-- `--fit crop` 16:9→9:16 throws away 70% of the width; "60 seconds" by speed or by trim are different answers — say which and why. -> [#reframing-fps-and-duration](#reframing-fps-and-duration)
-- TikTok/Reels/Shorts cover the bottom fifth, the right column and the top eighth with their own UI — templates keep text out of those zones; `look.py --safe tiktok` shows them. -> [#platform-safe-zones](#platform-safe-zones)
-- `scenes.py --highlights` ranks by loudness (or duration), never by meaning: check the sheet before trusting picks. -> [#highlights](#highlights)
-- CPU re-encodes: x264 `medium`. -> [#chaining-and-speed](#chaining-and-speed)
-
 ## Colour, HDR and Log
 
 ### HDR and colour
@@ -205,7 +186,7 @@ size); with `--write-srt` alone only the timing flags apply.
 
 Windows drawtext crashes on some real builds (#100): the drawtext tools resolve a
 concrete `--font-file` by default, which avoids it; if one still crashes, pass
-`--font-file` explicitly. Details: `references/ci-platform-pitfalls.md`.
+`--font-file` explicitly.
 
 ### Fonts by script
 libass and drawtext draw an empty box per character they have no glyph for, and
@@ -229,7 +210,7 @@ printing one line — `font: /usr/share/fonts/.../wqy-zenhei.ttc (covers ko)`.
 - Windows drawtext crashes on some builds (#100) when it has to resolve a font by
   family name: pass `--font-file` explicitly if one does. `default_font_file()`
   already resolves a file for you on Windows, so this bites only a hand-built
-  drawtext call. More: `references/ci-platform-pitfalls.md`.
+  drawtext call.
 - Han characters alone (no kana, no hangul) are read as Chinese. Japanese or
   Korean hanja text with no kana needs `--lang ja` / `--lang ko` on `graphics.py`
   (`caption.py --language`, alias `--lang`, is the same hint), or `"lang"` in the

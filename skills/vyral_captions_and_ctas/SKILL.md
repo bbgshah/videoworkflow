@@ -121,35 +121,8 @@ What would be wrong: "Follow for more skincare tips, like if you agree, comment
 YES for the routine." Three asks, all bait-shaped, and the heaviest action
 (send) is missing.
 
-## References (load on demand, keep this file lean)
+## Files (load on demand)
 
-- `references/caption-craft.md`: per-platform cutoffs, the first-line rule,
-  keyword placement, native vs cross-posted, when to break the short-caption
-  default.
-- `references/on-screen-text.md`: burned-in vs auto-captions, headline + body
-  pattern, safe zones per platform, font weight, karaoke vs static block.
-- `references/hashtag-reality.md`: what hashtags actually do per platform,
-  the IG 5-tag cap, the TikTok niche-tag formula, the #Shorts requirement
-  and 15-tag ceiling.
-- `references/ctas-that-work.md`: send / save / comment / cliffhanger phrasing,
-  recipient-naming sends, the "follow for more" backfire, placement against the
-  drop-off point.
-- `references/pinned-comments.md`: IG's pin-your-own (3 max), the TikTok
-  reply-with-video workaround, YouTube's heart-and-pin, when to objection-kill
-  vs drop a second hook vs land a link.
-- `references/anti-patterns.md`: bait phrases by name, keyword stuffing,
-  "thanks for watching", echoing the hook, hashtag walls, bait-and-switch DM
-  funnels, multi-CTA stacking.
-
-## Assets (fill-in templates)
-
-- `assets/caption-template.md`: per-platform skeleton (visible line + body +
-  keyword slot + hashtag block) with cutoff markers.
-- `assets/on-screen-text-spec.md`: one-page editor brief with headline copy,
-  caption rhythm, font, weight, size, color, safe zone coordinates.
-- `assets/cta-picker.md`: matrix mapping content type to the best primary
-  action plus two or three example phrasings.
-- `assets/bait-check.md`: fast pass/fail that flags engagement-bait phrasing
-  and offers non-bait rewrites for the same intent.
-- `assets/pinned-comment-template.md`: objection-killer, second-hook, and
-  link/list patterns with examples per platform.
+`references/`: `caption-craft` (cutoffs, keywords), `on-screen-text` (safe zones, font), `hashtag-reality`, `ctas-that-work` (phrasing, placement), `pinned-comments`, `anti-patterns` (what suppresses reach).
+`assets/`: `caption-template`, `on-screen-text-spec`, `cta-picker` (content type to action), `bait-check` (pass/fail + rewrites), `pinned-comment-template`.
+All are `.md`.
