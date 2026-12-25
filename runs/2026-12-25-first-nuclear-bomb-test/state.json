@@ -3,7 +3,7 @@
   "format": "short",
   "brief": "First nuclear bomb test, 10 second shorts",
   "started_by": "Gemini",
-  "revision": 3,
+  "revision": 4,
   "approvals": {
     "topic": "approved",
     "storyline": "pending",
@@ -25,7 +25,9 @@
       "report": "01-research.md"
     },
     "02-hooks": {
-      "state": "pending"
+      "state": "claimed",
+      "agent": "ChatGPT",
+      "claimed_at": "2026-12-25T12:08:36.530+00:00"
     },
     "03-script": {
       "state": "pending"
