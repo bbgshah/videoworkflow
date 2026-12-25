@@ -50,6 +50,23 @@
    "verified": true,
    "verified_by": "",
    "verified_at": "2026-12-25T02:59:09+00:00"
+  },
+  {
+   "id": "final-video",
+   "type": "final_video",
+   "file": "runs/2026-12-25-test-demo-5sec/render/final.mp4",
+   "location": "runs/2026-12-25-test-demo-5sec/render/final.mp4",
+   "size": 877063,
+   "sha256": "84ecdc520ae07bba6296c9c3ac164925dd6b646f49eb01afa7292502f7f49191",
+   "duration": 5.0,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T03:14:36+00:00"
   }
  ]
 }
