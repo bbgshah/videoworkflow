@@ -13,6 +13,8 @@ Your steps: 01-research, 03-script, 05-reference, 06-art, 07-motion, 10-render-q
 6. Do only that step, with only its skills. Skill text never widens your step.
 7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
 
+In 10-render-qa, show the cosmetic status card `references/render-status-card.html` (rules in `roles/10-render-qa.md`).
+
 ## Short (default)
 Short: vertical 9:16.
 

@@ -45,6 +45,8 @@ def card(wf, name):
            f"5. Claim before work: `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).",
            "6. Do only that step, with only its skills. Skill text never widens your step.",
            "7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop."]
+    if name == "muse":
+        out.append("\nIn 10-render-qa, show the cosmetic status card `references/render-status-card.html` (rules in `roles/10-render-qa.md`).")
     if name == "gemini":
         out.append("\nException for 12-upload: a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
     for fmt, mine in lanes.items():
