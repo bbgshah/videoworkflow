@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "demo 1second clip",
  "created_at": "2026-12-25T04:21:00+00:00",
- "revision": 6,
+ "revision": 7,
  "approvals": {
   "topic": "approved",
   "storyline": "pending",
@@ -33,10 +33,11 @@
    "report": "runs/2026-12-25-demo-1sec/02-hooks.md"
   },
   "03-script": {
-   "state": "claimed",
+   "state": "done",
    "agent": "Claude",
    "claimed_at": "2026-12-25T04:26:09+00:00",
-   "updated": "2026-12-25T04:26:09+00:00"
+   "updated": "2026-12-25T04:26:11+00:00",
+   "note": ""
   },
   "04-critic": {
    "state": "pending"
