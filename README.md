@@ -6,6 +6,8 @@ Shorts, Clips and Videos produced by five agents with three owner approvals (top
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → quality check → [final] → upload.
 
+At upload, Grok first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
+
 Final approval words must say "upload now" or give the date, time and time zone.
 
 ## Who does what
