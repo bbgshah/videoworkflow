@@ -5,7 +5,7 @@ The video is the muse.ai link in the render report (10-render-qa); if it expired
 ## Before final approval, show
 - Summary of the video: topic, format, length.
 - Title, description, thumbnail, music credit.
-- Every score and check from the run reports (hooks, critic, QA list, loudness, Gemini PASS/FAIL, gaps). Label heuristic scores; write "not reported" for anything missing.
+- Every score and check from the run reports (hooks, critic, QA list, loudness, quality check PASS/FAIL and NOT CHECKED items, gaps). Label heuristic scores; write "not reported" for anything missing.
 - The video link and target channel.
 
 ## Then ask (numbered, or buttons if the app has them)

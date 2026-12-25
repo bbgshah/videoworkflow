@@ -23,9 +23,9 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 
 | Agent | Short / Video | Clip |
 |---|---|---|
-| Gemini | research, voice, quality check | quality check |
+| Gemini | research, voice | none |
 | ChatGPT | hooks, packaging | packaging |
-| Claude | script, critic, upload | upload |
+| Claude | script, critic, quality check, upload | quality check, upload |
 | Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
 
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.

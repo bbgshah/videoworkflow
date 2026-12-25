@@ -219,7 +219,7 @@
   {
    "id": "11-quality-check",
    "role": "Quality Check",
-   "agent": "Gemini",
+   "agent": "Claude",
    "deps": [
     "10-render-qa"
    ],
@@ -231,7 +231,7 @@
    ],
    "skills": [],
    "report": "11-quality-check.md",
-   "done": "Watch the final video from its muse.ai link with sound. PASS/FAIL, issues with timestamps, title/thumbnail match. On FAIL use block to send it back to render.",
+   "done": "Check the final video from its muse.ai link (frames, audio measurements, transcript); state anything you could not see or hear. PASS/FAIL, issues with timestamps, title/thumbnail match. On FAIL use block to send it back to render.",
    "needs": [
     "final_video"
    ],
