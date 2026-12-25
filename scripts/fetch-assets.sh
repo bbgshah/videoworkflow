@@ -1,16 +1,7 @@
 #!/usr/bin/env bash
-# Restore binary assets locally (not in git). Usage: bash scripts/fetch-assets.sh [source-custom-skills-dir]
+# Download binary assets (not in git). Usage: bash scripts/fetch-assets.sh
 set -euo pipefail
-SRC="${1:-$HOME/workspace/custom-skills}"
-for pair in short:stickman_shorts clip:pidailey_autoclip; do
-  skill="${pair%:*}"; old="${pair#*:}"
-  if [ -d "$SRC/$old/assets" ]; then
-    mkdir -p "skills/$skill/assets"
-    cp -R "$SRC/$old/assets/." "skills/$skill/assets/"
-    echo "restored $skill assets from $SRC"
-  else echo "skip $skill: no $SRC/$old/assets (regenerate per references/assets-manifest.md)"; fi
-done
-echo "Fonts: download named families from Google Fonts (see manifest). Logo: copy transparent Pidailey logo to skills/short/assets/Pidailey-logo.png"
+cd "$(dirname "$0")/.."
 
 # Fonts, style references and audio for skills/short, from a pinned upstream commit
 A=skills/directing-stickman-videos/assets
