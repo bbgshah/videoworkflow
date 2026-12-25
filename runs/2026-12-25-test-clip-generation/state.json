@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "a 5 second test clip generation",
  "created_at": "2026-12-25T02:13:00+00:00",
- "revision": 8,
+ "revision": 9,
  "approvals": {
   "topic": "approved",
   "storyline": "pending",
@@ -40,10 +40,11 @@
    "report": "runs/2026-12-25-test-clip-generation/03-script.md"
   },
   "04-critic": {
-   "state": "claimed",
+   "state": "done",
    "agent": "Claude",
    "claimed_at": "2026-12-25T02:33:38+00:00",
-   "updated": "2026-12-25T02:33:38+00:00"
+   "updated": "2026-12-25T02:33:48+00:00",
+   "note": ""
   },
   "05-reference": {
    "state": "pending"
