@@ -92,16 +92,6 @@ Then offer to build the strongest into a script (`assets/script-template.md`).
 Never return a single hook, never lead with the brand, never promise it'll go
 viral.
 
-## References (load on demand, keep this file lean)
+## Files (load on demand)
 
-- `references/hooks.md`: hook archetypes, when to use each, anti-patterns.
-- `references/formats.md`: per-format playbooks and structures.
-- `references/retention.md`: script structure, the three failure modes, critique.
-- `references/platforms.md`: TikTok / Reels / Shorts specifics (heuristics).
-- `references/metrics-honesty.md`: what to optimize for and how to stay honest.
-
-## Assets (fill-in templates)
-
-- `assets/script-template.md`: short-form video script skeleton.
-- `assets/carousel-outline.md`: slide-by-slide carousel template.
-- `assets/hook-checklist.md`: fast pass/fail check for a hook.
+`references/`: `hooks`, `formats`, `retention`, `platforms`, `metrics-honesty`. `assets/`: `script-template`, `carousel-outline`, `hook-checklist`. All are `.md`.

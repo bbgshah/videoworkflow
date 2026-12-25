@@ -31,6 +31,6 @@ SLIDE n: CTA
 ```
 
 Notes:
-- Caption (post text): repeat the hook in the first line. It shows in the feed
-  before the image fully registers.
+- Caption (post text): restate the topic in the first line from a distinct angle, not the slide 1
+  text verbatim. It shows in the feed before the image fully registers.
 - If a slide has two ideas, split it. If a slide has none, cut it.
