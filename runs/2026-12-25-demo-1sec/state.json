@@ -1,66 +1,69 @@
 {
-  "run": "2026-12-25-demo-1sec",
-  "format": "short",
-  "brief": "demo 1second clip",
-  "created_at": "2026-12-25T04:21:00+00:00",
-  "revision": 5,
-  "approvals": {
-    "topic": "approved",
-    "storyline": "pending",
-    "final": "pending"
-  },
-  "approval_log": [
-    {
-      "gate": "topic",
-      "quote": "Pass it as “Demo 1 Second Clip”",
-      "at": "2026-12-25T04:22:06+00:00"
-    }
-  ],
-  "artifacts": {},
-  "steps": {
-    "01-research": {
-      "state": "done",
-      "agent": "Gemini",
-      "claimed_at": "2026-12-25T04:21:00+00:00",
-      "completed_at": "2026-12-25T04:21:30+00:00",
-      "report": "runs/2026-12-25-demo-1sec/01-research.md"
-    },
-    "02-hooks": {
-      "state": "done",
-      "agent": "ChatGPT",
-      "claimed_at": "2026-12-25T04:24:06.994+00:00",
-      "completed_at": "2026-12-25T04:24:24.687+00:00",
-      "report": "runs/2026-12-25-demo-1sec/02-hooks.md"
-    },
-    "03-script": {
-      "state": "pending"
-    },
-    "04-critic": {
-      "state": "pending"
-    },
-    "05-reference": {
-      "state": "pending"
-    },
-    "06-art": {
-      "state": "pending"
-    },
-    "07-motion": {
-      "state": "pending"
-    },
-    "08-voice": {
-      "state": "pending"
-    },
-    "09-package": {
-      "state": "pending"
-    },
-    "10-render-qa": {
-      "state": "pending"
-    },
-    "11-quality-check": {
-      "state": "pending"
-    },
-    "12-upload": {
-      "state": "pending"
-    }
+ "run": "2026-12-25-demo-1sec",
+ "format": "short",
+ "brief": "demo 1second clip",
+ "created_at": "2026-12-25T04:21:00+00:00",
+ "revision": 6,
+ "approvals": {
+  "topic": "approved",
+  "storyline": "pending",
+  "final": "pending"
+ },
+ "approval_log": [
+  {
+   "gate": "topic",
+   "quote": "Pass it as “Demo 1 Second Clip”",
+   "at": "2026-12-25T04:22:06+00:00"
   }
+ ],
+ "artifacts": {},
+ "steps": {
+  "01-research": {
+   "state": "done",
+   "agent": "Gemini",
+   "claimed_at": "2026-12-25T04:21:00+00:00",
+   "completed_at": "2026-12-25T04:21:30+00:00",
+   "report": "runs/2026-12-25-demo-1sec/01-research.md"
+  },
+  "02-hooks": {
+   "state": "done",
+   "agent": "ChatGPT",
+   "claimed_at": "2026-12-25T04:24:06.994+00:00",
+   "completed_at": "2026-12-25T04:24:24.687+00:00",
+   "report": "runs/2026-12-25-demo-1sec/02-hooks.md"
+  },
+  "03-script": {
+   "state": "claimed",
+   "agent": "Claude",
+   "claimed_at": "2026-12-25T04:26:09+00:00",
+   "updated": "2026-12-25T04:26:09+00:00"
+  },
+  "04-critic": {
+   "state": "pending"
+  },
+  "05-reference": {
+   "state": "pending"
+  },
+  "06-art": {
+   "state": "pending"
+  },
+  "07-motion": {
+   "state": "pending"
+  },
+  "08-voice": {
+   "state": "pending"
+  },
+  "09-package": {
+   "state": "pending"
+  },
+  "10-render-qa": {
+   "state": "pending"
+  },
+  "11-quality-check": {
+   "state": "pending"
+  },
+  "12-upload": {
+   "state": "pending"
+  }
+ }
 }
