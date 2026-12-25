@@ -3,7 +3,7 @@
 Run: 2026-12-25-first-nuclear-bomb-test. Short, vertical 9:16.
 Final MP4 (muse.ai temporary link, expires 2026-12-27 18:33 IST, anyone with the link can open): https://muse.ai/files/1445392048660805/1068465799620848/bimea9dk1bid1p8bjjyxsqmx/final.mp4
 Thumbnail PNG (same expiry): https://muse.ai/files/1445392048660805/2243291136588367/7dt21lt9jw1ve039m0dn3qkn/thumbnail.png
-Preview JPEGs committed under `preview/` (frame-sheet.jpg, thumbnail.jpg); evidence in `render/evidence.txt`; captions in `render/captions.srt`; upload kit in `render/upload-kit.md`.
+Preview JPEGs made locally under `preview/` but not committed: Muse's GitHub push is text-only and a base64 attempt landed corrupt, so it was removed (commits 9f358ea, bdfd6b3); evidence in `render/evidence.txt`; captions in `render/captions.srt`; upload kit in `render/upload-kit.md`.
 
 ## Render
 - Rendered the committed art + motion code (`motion/motion.mjs`), with CUES aligned to faster-whisper word timestamps from the verified narration (SHA-256 matches artifacts.json; transcript exact). Flash/push now trigger on "Trinity" (3.46s), Fermi slides in on "Physicist" (5.00s), return to opening pose on "power." (9.74s). Caption baseline/logo size set to the short-skill standard.
