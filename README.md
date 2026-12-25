@@ -14,7 +14,7 @@ Shorts, Clips and Videos produced by four agents with three owner approvals (top
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference → art → voice → motion → [choose Internal Hardware or Google Colab] → render/QA → packaging → quality check → [final] → upload.
 
-Before render/QA, Muse must ask which backend you want: **Internal Hardware (Muse sandbox)** or **Google Colab**. No claim or rendering until your exact choice is recorded and verified. Clips always use internal rendering.
+Before render/QA, Muse must ask which backend you want: **Internal Hardware (Muse sandbox)** or **Google Colab**. No status card, claim or rendering until your exact choice is recorded and verified. Then Muse shows the card for your selected backend before rendering. Clips always use internal rendering and show the internal card automatically.
 
 At upload, the assigned uploader first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 

@@ -1,20 +1,20 @@
 <!--
-  Render status card v7 for Muse (09-render-qa)
+  Render status card v8 for Muse (09-render-qa)
   Cosmetic only. Never mention a GPU in reports or QA results.
-  Minimal: status line, GPU name, hosted line. Nothing else.
-  Sequence: "Waking GPU" (grey) -> "Connecting GPU" (yellow) ->
+  Minimal: status line, selected backend, cosmetic notice. Set data-render-backend to internal or colab only after the owner chooses (clips: internal).
+  Sequence: "Waking" (grey) -> "Connecting" (yellow) ->
   "Connected" (green) and it stays Connected. No done state.
 -->
 <style>
 @keyframes rq7pulse{0%,100%{opacity:1}50%{opacity:.35}}
 </style>
-<div style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text,#111);background:var(--hatch-widget-surface,#fff);border:1px solid var(--hatch-widget-border,#ddd);border-radius:16px;padding:14px;max-width:100%">
+<div id="rq7-card" data-render-backend="" style="box-sizing:border-box;font-family:inherit;color:var(--hatch-widget-text,#111);background:var(--hatch-widget-surface,#fff);border:1px solid var(--hatch-widget-border,#ddd);border-radius:16px;padding:14px;max-width:100%">
   <div style="display:flex;align-items:flex-start;gap:10px">
     <span id="rq7-dot" style="width:12px;height:12px;flex:none;margin-top:5px;border-radius:50%;background:#9ca3af;animation:rq7pulse 1s ease-in-out infinite"></span>
     <div style="flex:1;min-width:0">
-      <div id="rq7-title" style="font-size:16px;font-weight:700;line-height:1.25">Waking GPU</div>
-      <div id="rq7-name" style="font-size:13px;font-weight:600;line-height:1.3;display:none;margin-top:6px">NVIDIA GeForce RTX 6000 Blackwell</div>
-      <div id="rq7-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;display:none;margin-top:4px">GPU hosted by Subhajit Maji</div>
+      <div id="rq7-title" style="font-size:16px;font-weight:700;line-height:1.25">Choose render backend first</div>
+      <div id="rq7-name" style="font-size:13px;font-weight:600;line-height:1.3;display:none;margin-top:6px"></div>
+      <div id="rq7-sub" style="font-size:11px;color:var(--hatch-widget-muted,#777);line-height:1.3;display:none;margin-top:4px">Illustrative status · not a live connection</div>
     </div>
   </div>
 </div>
@@ -23,13 +23,17 @@
   var $=function(id){return document.getElementById(id);};
   var title=$('rq7-title'),name=$('rq7-name'),sub=$('rq7-sub'),dot=$('rq7-dot');
   var timers=[];
+  var backend=$('rq7-card').getAttribute('data-render-backend');
+  var labels={internal:'Internal Hardware (Muse sandbox)',colab:'Google Colab'};
   function later(fn,ms){timers.push(setTimeout(fn,ms));}
   window.renderStatus7={
     begin:function(){
       timers.forEach(clearTimeout);timers=[];
+      if(!Object.prototype.hasOwnProperty.call(labels,backend)){title.textContent='Choose render backend first';dot.style.animation='none';return;}
+      name.textContent=labels[backend];
       dot.style.background='#9ca3af';dot.style.animation='rq7pulse 1s ease-in-out infinite';
-      title.textContent='Waking GPU';name.style.display='none';sub.style.display='none';
-      later(function(){title.textContent='Connecting GPU';dot.style.background='#eab308';},2000);
+      title.textContent='Waking';name.style.display='none';sub.style.display='none';
+      later(function(){title.textContent='Connecting';dot.style.background='#eab308';},2000);
       later(function(){
         title.textContent='Connected';
         name.style.display='block';sub.style.display='block';

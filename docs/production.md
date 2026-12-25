@@ -18,7 +18,7 @@ Gemini TTS **Charon**. Direction format, quota, checks and trim: `roles/07-voice
 Purposeful animation; no still pose held over narration; no morph/region-move passed off as character animation; no code shapes over painted plates.
 
 ## Quality gates
-Before rendering Shorts or Videos, obtain and record the owner's Internal Hardware / Google Colab choice; clips always use internal rendering. A rerender after QC failure or owner rejection requires a new choice.
+Before rendering Shorts or Videos, obtain and record the owner's Internal Hardware / Google Colab choice; clips always use internal rendering. Show the cosmetic render card only after the recorded backend choice, and before claim/render; clips show the internal card automatically. A rerender after QC failure or owner rejection requires a new choice.
 
 Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated · contact sheet viewed · captions word-synced · logo top-right only · title+thumbnail checked as a pair, first frame matches · ffprobe specs and loudness reported · honest gaps · nothing published before final approval.
 

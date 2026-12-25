@@ -206,6 +206,19 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("render_backend", r.state)
         self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
 
+    def test_render_card_order(self):
+        import cards
+        wf = json.loads((ROOT / "workflow.json").read_text())
+        for fmt in ("short", "video"):
+            step = next(x for x in cards.lane(wf, fmt) if x["id"] == "09-render-qa")
+            self.assertLess(step["done"].index("Ask the owner"), step["done"].index("then present references/render-status-card.html"))
+            self.assertEqual(step["gate"], "render")
+        self.assertIn("ONLY AFTER that, present", cards.card(wf, "muse"))
+        card = (ROOT / "references/render-status-card.html").read_text()
+        self.assertIn('data-render-backend=""', card)
+        self.assertIn("if(!Object.prototype.hasOwnProperty.call(labels,backend))", card)
+        self.assertIn("Google Colab", card)
+
     def test_agent_cards_current(self):
         import cards
         wf = json.loads((ROOT / "workflow.json").read_text())

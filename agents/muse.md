@@ -25,7 +25,7 @@ Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-qu
 New run: only you start clip runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Muse`.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
-In 09-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now). For Shorts/Videos ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write before claiming or rendering. A pending render gate means ask for the choice, not stop or choose for the owner. Clips render internally without this gate. Showing the card only in the final message is a failure.
+In 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.
 
 ## Art cover and motion setup
 For 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.
@@ -53,7 +53,7 @@ Short: vertical 9:16.
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 08-motion, 07-voice
-- Do and deliver: Before claiming or rendering, present references/render-status-card.html and ask owner to choose Internal Hardware (Muse sandbox) or Google Colab; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<exact words>". Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend.
+- Do and deliver: Ask the owner to choose Internal Hardware (Muse sandbox) or Google Colab before showing the render status card, claiming, or rendering; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<exact words>". Verify the recorded choice, then present references/render-status-card.html configured for that backend (before claim/render). Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Needs owner approval first: Owner chooses Internal Hardware (Muse sandbox) or Google Colab before render
 - Needs verified artifacts: narration, thumbnail
@@ -89,7 +89,7 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/clip/SKILL.md`, `skills/ffmpeg_skill/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts.
+- Do and deliver: Present references/render-status-card.html configured for internal before claim/render (no backend choice for clips). Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Register artifacts (`artifact add --agent`): timestamps, final_video
 
