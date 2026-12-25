@@ -6,12 +6,12 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 37,
+ "revision": 39,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
   "final": "pending",
-  "render": "pending"
+  "render": "approved"
  },
  "approval_log": [
   {
@@ -23,6 +23,12 @@
    "gate": "storyline",
    "quote": "হুম",
    "at": "2026-12-25T18:48:49+00:00"
+  },
+  {
+   "gate": "render",
+   "quote": "Google Colab",
+   "at": "2026-12-25T19:58:38+00:00",
+   "backend": "colab"
   }
  ],
  "steps": {
@@ -83,9 +89,10 @@
    "note": ""
   },
   "09-render-qa": {
-   "state": "pending",
-   "updated": "2026-12-25T19:56:37+00:00",
-   "note": "Owner requested rerender: Reset to step 8 to test the new render backend selection and Muse card"
+   "state": "claimed",
+   "agent": "Muse",
+   "claimed_at": "2026-12-25T19:58:42+00:00",
+   "updated": "2026-12-25T19:58:42+00:00"
   },
   "10-package": {
    "state": "pending",
@@ -127,5 +134,6 @@
    "quote": "হ্যাঁ, এগান",
    "at": "2026-12-25T19:02:29+00:00"
   }
- ]
+ ],
+ "render_backend": "colab"
 }
