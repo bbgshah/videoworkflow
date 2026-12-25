@@ -6,7 +6,7 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 21,
+ "revision": 24,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -68,9 +68,11 @@
    "note": ""
   },
   "07-voice": {
-   "state": "claimed",
+   "state": "done",
    "agent": "Gemini",
-   "claimed_at": "2026-12-25T19:25:45+00:00"
+   "claimed_at": "2026-12-25T19:25:45+00:00",
+   "updated": "2026-12-25T19:31:21+00:00",
+   "note": ""
   },
   "08-motion": {
    "state": "pending"
