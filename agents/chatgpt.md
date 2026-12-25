@@ -11,7 +11,7 @@ Your steps: 02-hooks, 04-critic, 09-package. Nothing else is yours.
 4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.
 5. Claim before work: `workflow.py claim --run <run> --step <step> --agent ChatGPT`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).
 6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).
-**Finish in one turn:** claim, do the step, save the report, complete and verify without asking or pausing. Make the step's choices yourself (e.g. pick the best hook); if a score target is missed after one rewrite, record it and continue. Ask only for an owner approval gate, the upload confirmation, or a real blocker. A claim or a chat reply alone is not finished.
+**Finish in one turn:** claim, do the step, save the report, complete and verify without asking or pausing. Make the step's choices yourself, except the hook in 02-hooks; if a score target is missed after one rewrite, record it and continue. Ask only for the hook choice, an owner approval gate, the upload confirmation, or a real blocker. A claim or a chat reply alone is not finished.
 7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
 
 ## Your setup (only yours)
@@ -39,7 +39,7 @@ Short: vertical 9:16.
 - Read: `roles/02-hook.md`
 - Skills: `skills/yt_script/SKILL.md`, `skills/vyral_hooks/SKILL.md`
 - Inputs: 01-research
-- Do and deliver: ≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual.
+- Do and deliver: ≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target.
 - Save as: `runs/<run>/02-hooks.md`, ending with `## Handoff`
 - Needs owner approval first: Owner picks the topic
 

@@ -38,7 +38,7 @@
     "vyral_hooks"
    ],
    "report": "02-hooks.md",
-   "done": "≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual.",
+   "done": "≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target.",
    "role_file": "roles/02-hook.md"
   },
   {
