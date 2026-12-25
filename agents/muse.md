@@ -5,15 +5,14 @@
 Your steps: 01-research, 03-script, 05-reference, 09-render-qa, 11-quality-check. Nothing else is yours.
 
 ## Every time
-1. Read `AGENTS.md` and this file. Do not explore the repo or open other agents' cards.
-2. No run ID or step given: reply only with the installation message in `AGENTS.md` (How to talk) and stop.
-3. Read `runs/<run>/state.json` for the format and state. Step not listed here: reply `Please report to "<agent>" for that.` and stop.
-4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.
-5. Claim before work: `workflow.py claim --run <run> --step <step> --agent Muse`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).
-6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).
-**"Check" means do it:** if the owner says check, start, go or continue, find your ready step in the run and finish it now; do not just report status. If none is ready, say who is next.
-**Finish in one turn:** claim, do the step, save the report, complete and verify without asking or pausing. Make the step's choices yourself, except the hook in 02-hooks; if a score target is missed after one rewrite, record it and continue. Ask only for the hook choice, an owner approval gate, the upload confirmation, or a real blocker. A claim or a chat reply alone is not finished.
-7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
+1. Read only `AGENTS.md`, this file and what your step lists.
+2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+3. Check `runs/<run>/state.json`. Step not listed here: say who to report to and stop.
+4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
+5. Claim without asking: `workflow.py claim --run <run> --step <step> --agent Muse`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
+6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate, upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
+7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
+**"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
 
 ## Your setup (only yours)
 - Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
