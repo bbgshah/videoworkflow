@@ -14,6 +14,7 @@ def cover_agent(sid, agent):
         if agent.strip().lower() in [x.lower() for x in [name, *name.split("/")]]:
             return name
     raise Err(f"invalid cover assignment for {sid}: {agent}")
+RENDER_BACKENDS = ("internal", "colab")
 now = lambda: dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
 def write(path, text):
@@ -64,9 +65,30 @@ class Run:
     def st(self, sid): return self.state["steps"][sid]
     def ready(self, kind):
         return any(a["type"] == kind and a.get("verified") for a in self.arts["artifacts"])
+    def gate_approved(self, s):
+        gate = s["gate"]
+        if not gate: return True
+        if self.state["approvals"].get(gate) != "approved": return False
+        if gate != "render": return True
+        backend = self.state.get("render_backend")
+        return backend in RENDER_BACKENDS and any(
+            e.get("gate") == "render" and e.get("backend") == backend and
+            str(e.get("quote", "")).strip() and e.get("at")
+            for e in self.state.get("approval_log", []))
+    def legacy_render(self, s):
+        # Existing completed v2 renders predate this gate. Do not invent approval.
+        return (s["id"] == "09-render-qa" and s["gate"] == "render"
+                and self.state.get("version", 2) < 3
+                and self.st(s["id"])["state"] == "done"
+                and "render" not in self.state["approvals"]
+                and "render_backend" not in self.state)
+    def reset_render_choice(self):
+        if self.steps["09-render-qa"]["gate"] == "render":
+            self.state["approvals"]["render"] = "pending"
+            self.state.pop("render_backend", None)
     def blockers(self, s):
         out = [f"dependency {d} not done" for d in s["deps"] if self.st(d)["state"] != "done"]
-        if s["gate"] and self.state["approvals"].get(s["gate"]) != "approved": out.append(f"owner approval '{s['gate']}' pending")
+        if not self.gate_approved(s): out.append(f"owner approval '{s['gate']}' pending" + (" (choose internal or colab)" if s["gate"] == "render" else ""))
         out += [f"verified artifact '{k}' missing" for k in s.get("needs", []) if not self.ready(k)]
         return out
     def available(self):
@@ -80,8 +102,8 @@ class Run:
         rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.steps.values()]
         return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
             f"- Topic: {self.state.get('topic','')}", f"- Format: {self.state.get('format','short')}", f"- Target minutes: {self.state.get('minutes') or 'suggest'}", f"- Brief: {self.state.get('brief','')}",
-            "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"]),
-            f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
+            "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"] if g != "render" or self.steps["09-render-qa"]["gate"] == "render"),
+            f"- Render backend: {self.state.get('render_backend', 'not recorded') if self.steps['09-render-qa']['gate'] else 'internal (clip)'}", f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
 def check_agent(s, agent):
     if (agent or "").strip().lower() not in [x.lower() for x in [s["agent"], *s["agent"].split("/")]]:
@@ -106,7 +128,7 @@ def section(text, title="Handoff"):
 def context(r, sid):
     s = r.step(sid); R = r.root
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
-           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
+           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     out.append((R / s["role_file"]).read_text(encoding="utf-8").strip())
     if r.st(s["id"]).get("note"): out.append("## Note\n" + r.st(s["id"])["note"])
@@ -131,7 +153,8 @@ def handoff(r):
     lines = [f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}).' for s in r.available()]
     if lines: return "\n".join(lines)
     for s in r.steps.values():
-        if r.st(s["id"])["state"] == "pending" and s["gate"] and r.state["approvals"].get(s["gate"]) != "approved" and all(r.st(d)["state"] == "done" for d in s["deps"]):
+        if r.st(s["id"])["state"] == "pending" and s["gate"] and not r.gate_approved(s) and all(r.st(d)["state"] == "done" for d in s["deps"]):
+            if s["id"] == "09-render-qa": return f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}). Owner must choose Internal Hardware or Google Colab before claim/render.'
             if s["id"] == "12-upload": return f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}). Final approval is asked there.'
             return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
     pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.steps.values() if r.st(s["id"])["state"] == "pending"]
@@ -154,10 +177,12 @@ def validate(root):
         if set(r.state["steps"]) != set(r.steps): errors.append(f"{r.name}: step set differs"); continue
         for sid, v in r.state["steps"].items():
             if v["state"] not in ("pending", "claimed", "done", "blocked"): errors.append(f"{r.name}: bad state {sid}")
+            if v["state"] == "claimed" and r.steps[sid]["gate"] == "render" and not r.gate_approved(r.steps[sid]):
+                errors.append(f"{r.name}: {sid} claimed without render approval")
             if v["state"] == "done":
                 if not (r.dir / r.steps[sid]["report"]).exists(): errors.append(f"{r.name}: {sid} done without report")
                 g = r.steps[sid]["gate"]
-                if g and r.state["approvals"].get(g) != "approved": errors.append(f"{r.name}: {sid} done without {g} approval")
+                if not r.gate_approved(r.steps[sid]) and not r.legacy_render(r.steps[sid]): errors.append(f"{r.name}: {sid} done without {g} approval")
                 missing = [k for k in r.steps[sid].get("produces", []) if not r.ready(k)]
                 if missing: warns.append(f"{r.name}: {sid} done but unverified: {', '.join(missing)}")
         if not (r.dir / "STATUS.md").exists() or (r.dir / "STATUS.md").read_text(encoding="utf-8") != r.status():
@@ -189,6 +214,7 @@ def main(argv=None):
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
     cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
+    cmds["approve"].add_argument("--backend", choices=RENDER_BACKENDS, help="required for --gate render; internal hardware or Google Colab")
     cmds["complete"].add_argument("--report", help="file to install as the step report")
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
@@ -216,8 +242,8 @@ def main(argv=None):
             if r.dir.exists(): raise Err("run exists")
             if x.minutes is not None and (x.format != "video" or not 0 < x.minutes <= 20): raise Err("--minutes is for video only, up to 20")
             r.use(x.format); first = next(iter(r.steps.values())); check_agent(first, x.agent)
-            r.state = {"started_by": first["agent"], "format": x.format, "minutes": x.minutes, "version": 2, "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
-                       "approvals": {g: "pending" for g in r.wf["gates"]}, "steps": {s: {"state": "pending"} for s in r.steps}}
+            r.state = {"started_by": first["agent"], "format": x.format, "minutes": x.minutes, "version": r.wf["version"], "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
+                       "approvals": {g: "pending" for g in r.wf["gates"] if g != "render" or x.format != "clip"}, "steps": {s: {"state": "pending"} for s in r.steps}}
             r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
         r.load()
         rev = getattr(x, "expect_revision", None)
@@ -260,6 +286,7 @@ def main(argv=None):
                 elif s["id"] == "11-quality-check":  # fail: send back to render
                     if r.blockers(s): raise Err("; ".join(r.blockers(s)))
                     r.state["steps"]["09-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
+                    r.reset_render_choice()
                     r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
                     r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
                     jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
@@ -271,6 +298,7 @@ def main(argv=None):
                 if r.st("12-upload")["state"] not in ("pending", "blocked"): raise Err(f"12-upload is {r.st('12-upload')['state']}")
                 for k in ("09-render-qa", "11-quality-check", "12-upload"): r.state["steps"][k] = {"state": "pending", "updated": stamp}
                 r.state["steps"]["09-render-qa"]["note"] = "Owner rejected: " + x.reason
+                r.reset_render_choice()
                 r.state["approvals"]["final"] = "pending"
                 r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
                 jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
@@ -283,10 +311,19 @@ def main(argv=None):
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
                 if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
-                prior = {"topic": "01-research", "storyline": "04-critic", "final": "11-quality-check"}[x.gate]
+                if x.gate == "render":
+                    if r.steps["09-render-qa"]["gate"] != "render": raise Err("clips always render internally; render gate not applicable")
+                    if x.backend is None: raise Err("render approval requires --backend internal or colab")
+                    if r.st("09-render-qa")["state"] not in ("pending", "blocked"): raise Err("select backend before claiming or rendering")
+                elif x.backend is not None: raise Err("--backend is only for --gate render")
+                prior = {"topic": "01-research", "storyline": "04-critic", "render": "08-motion", "final": "11-quality-check"}[x.gate]
                 if prior not in r.steps: prior = "03-script"
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
-                r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append({"gate": x.gate, "quote": x.quote.strip(), "at": stamp}); r.save(); print(handoff(r))
+                entry = {"gate": x.gate, "quote": x.quote.strip(), "at": stamp}
+                if x.gate == "render":
+                    r.state["render_backend"] = x.backend
+                    entry["backend"] = x.backend
+                r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append(entry); r.save(); print(handoff(r))
             elif x.cmd == "reassign":
                 if not x.owner_authorized or not x.quote.strip(): raise Err("reassign needs owner authorization and exact quote")
                 s = r.step(x.step); sid = s["id"]
@@ -314,6 +351,10 @@ def main(argv=None):
                 makers = [s for s in r.steps.values() if kind in s.get("produces", [])]
                 allowed = makers + ([s for s in r.steps.values() if kind in s.get("needs", [])] if x.action == "verify" else [])
                 if allowed and not any(x.agent.strip().lower() in [n.lower() for n in [s["agent"], *s["agent"].split("/")]] for s in allowed): check_agent(allowed[0], x.agent)
+                if kind in ("timestamps", "final_video"):
+                    render = r.steps["09-render-qa"]
+                    if not r.gate_approved(render) and not r.legacy_render(render):
+                        raise Err("owner must choose render backend before registering render outputs")
                 if x.action == "add" and makers and all(r.st(s["id"])["state"] == "done" for s in makers): raise Err(f"{makers[0]['id']} already done")
                 if x.action == "add":
                     if hit: raise Err("artifact id exists")

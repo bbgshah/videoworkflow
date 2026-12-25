@@ -9,7 +9,17 @@ Status card (cosmetic): before claiming or rendering, present `references/render
 Delivery: do not push media to GitHub. Upload the final MP4 and thumbnail to Google Drive with the Composio Drive connector, share as "Anyone with the link: Viewer", register the Drive links as artifact `--location` and put them in your report.
 
 ## Where to render
-Shorts and Videos: before rendering, ask the owner to choose 1. Muse sandbox or 2. Google Colab. Clips always render in the sandbox.
+Shorts and Videos: after presenting the status card and before claiming or rendering, offer the owner a real choice (buttons or numbered options):
+1. **Internal Hardware (Muse sandbox)**
+2. **Google Colab**
+
+Wait for an explicit selection; general approval, "check", silence, or an unavailable option is not a selection. Record and verify it before claim:
+
+```sh
+python3 scripts/workflow.py approve --run <run> --gate render --backend internal|colab --owner-authorized --quote "<exact owner words>"
+```
+
+Use the chosen backend only and name it in the report. If switching backend is needed, release any claim and ask again; never silently fail over. After QC failure/rejection a new explicit selection is required. Clips always render internally without this gate.
 
 Colab (after the owner picks it):
 1. Commit `runs/<run>/music.txt` holding the direct URL of the licensed music track (skip for no music).

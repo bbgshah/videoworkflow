@@ -1,8 +1,9 @@
 {
- "version": 2,
+ "version": 3,
  "gates": {
   "topic": "Owner picks the topic",
   "storyline": "Owner approves the final script",
+  "render": "Owner chooses Internal Hardware (Muse sandbox) or Google Colab before render",
   "final": "Owner approves the quality-checked video and says upload now or the schedule time"
  },
  "stale_claim_hours": 6,
@@ -167,7 +168,7 @@
    "deps": [
     "08-motion"
    ],
-   "gate": null,
+   "gate": "render",
    "inputs": [
     "08-motion:full",
     "07-voice"
@@ -177,7 +178,7 @@
     "short"
    ],
    "report": "09-render-qa.md",
-   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
+   "done": "Before claiming or rendering, present references/render-status-card.html and ask owner to choose Internal Hardware (Muse sandbox) or Google Colab; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote \"<exact words>\". Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend.",
    "needs": [
     "narration",
     "thumbnail"
@@ -308,7 +309,8 @@
       "clip",
       "ffmpeg_skill"
      ],
-     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts."
+     "done": "Cut with the clip skill from authorized footage, original audio, captions, ffprobe specs, QA list. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts.",
+     "gate": null
     }
    }
   },

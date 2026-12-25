@@ -10,9 +10,11 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 | Claude | [agents/claude.md](agents/claude.md) |
 | Muse/Subhajit | [agents/muse.md](agents/muse.md) |
 
-Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Claude uploads by default; an owner-authorized per-run cover can assign upload to ChatGPT.
+Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final) plus a mandatory render-backend choice for Shorts and Videos. Claude uploads by default; an owner-authorized per-run cover can assign upload to ChatGPT.
 
-Flow: research → [topic] → hook → script → critic → [storyline] → reference → art → voice → motion, packaging (needs thumbnail) → render/QA → quality check → [final] → upload.
+Flow: research → [topic] → hook → script → critic → [storyline] → reference → art → voice → motion → [choose Internal Hardware or Google Colab] → render/QA → packaging → quality check → [final] → upload.
+
+Before render/QA, Muse must ask which backend you want: **Internal Hardware (Muse sandbox)** or **Google Colab**. No claim or rendering until your exact choice is recorded and verified. Clips always use internal rendering.
 
 At upload, the assigned uploader first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 
@@ -34,11 +36,12 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..." --agent Gemini` (add `--format clip` or `--format video [--minutes N]`; default is short; clip runs use `--agent Muse`)
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
-4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
-5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
-6. After the assigned uploader uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+4. Render selection (Short/Video, after motion): `python3 scripts/workflow.py approve --run <run> --gate render --backend internal|colab --owner-authorized --quote "your exact choice"`.
+5. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
+6. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
+7. After the assigned uploader uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
-7. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 12-upload → ChatGPT). Motion is now assigned to Muse by default. Restore pending art/upload with `--agent Claude`, or motion with `--agent Muse`. The default assignments, other runs and approval gates remain unchanged.
+8. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 12-upload → ChatGPT). Motion is now assigned to Muse by default. Restore pending art/upload with `--agent Claude`, or motion with `--agent Muse`. The default assignments, other runs and approval gates remain unchanged.
 
 Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Setup: [docs/setup.md](docs/setup.md) · No checkout: [docs/mcp.md](docs/mcp.md) · Production: [docs/production.md](docs/production.md) · Licenses: [LICENSES.md](LICENSES.md), [VERSIONS.md](VERSIONS.md)
 

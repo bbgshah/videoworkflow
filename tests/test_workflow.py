@@ -116,6 +116,96 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("reassign", "--step", "06", "--agent", "Claude", "--owner-authorized", "--quote", "yes"), 2)
         self.assertEqual(W.validate(self.t)[0], [])
 
+    def seed_render_ready(self, fmt="short", legacy=False):
+        if fmt != "short":
+            shutil.rmtree(self.t / "runs")
+            self.assertEqual(self.run_("init", "--format", fmt, "--agent", "Muse" if fmt == "clip" else "Gemini"), 0, self.err)
+        r = W.Run(self.t, "r1").load()
+        if legacy:
+            r.state["version"] = 2
+            r.state["approvals"].pop("render", None)
+        for sid, step in r.steps.items():
+            if sid == "09-render-qa": break
+            r.state["steps"][sid] = {"state": "done", "agent": step["agent"]}
+            self.report(sid)
+        r.state["approvals"].update(topic="approved", storyline="approved")
+        r.arts = {"artifacts": [
+            {"id": "n", "type": "narration", "verified": True, "file": "n.wav", "location": "x"},
+            {"id": "t", "type": "thumbnail", "verified": True, "file": "t.png", "location": "x"}]}
+        W.jdump(r.dir / "artifacts.json", r.arts); r.save()
+        return W.Run(self.t, "r1").load()
+
+    def test_render_choice_is_required_short_and_video(self):
+        for fmt, backend in (("short", "internal"), ("video", "colab")):
+            with self.subTest(fmt=fmt):
+                self.seed_render_ready(fmt)
+                self.assertEqual(self.run_("next"), 0); self.assertIn("Owner must choose", self.out)
+                self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2); self.assertIn("render", self.err)
+                self.assertEqual(self.run_("artifact", "add", "--agent", "Muse", "--id", "f", "--type", "final_video", "--file", "f.mp4", "--location", "x"), 2)
+                self.assertEqual(self.run_("approve", "--gate", "render", "--owner-authorized", "--quote", "yes"), 2)
+                self.assertEqual(self.run_("approve", "--gate", "render", "--backend", backend, "--quote", backend), 2)
+                self.assertEqual(self.run_("approve", "--gate", "render", "--backend", backend, "--owner-authorized", "--quote", ""), 2)
+                self.assertEqual(self.run_("approve", "--gate", "render", "--backend", backend, "--owner-authorized", "--quote", "Choose " + backend), 0, self.err)
+                r = W.Run(self.t, "r1").load()
+                self.assertEqual(r.state["render_backend"], backend)
+                self.assertEqual(r.state["approval_log"][-1]["quote"], "Choose " + backend)
+                self.assertEqual(r.state["approval_log"][-1]["backend"], backend)
+                self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 0, self.err)
+                self.assertEqual(self.run_("approve", "--gate", "render", "--backend", backend, "--owner-authorized", "--quote", "switch"), 2)
+                self.assertEqual(W.validate(self.t)[0], [])
+
+    def test_render_gate_no_bypass_and_legacy(self):
+        r = self.seed_render_ready(legacy=True)
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+        r.state["approvals"]["render"] = "approved"
+        r.save()
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+        r = W.Run(self.t, "r1").load()
+        r.state["steps"]["09-render-qa"] = {"state": "done", "agent": "Muse"}
+        self.report("09-render-qa")
+        r.save(); self.assertTrue(any("without render approval" in e for e in W.validate(self.t)[0]))
+        r.state["approvals"].pop("render"); r.save()
+        self.assertEqual(W.validate(self.t)[0], [])  # pre-existing v2 completed render
+        r.state["version"] = 3; r.save()
+        self.assertTrue(any("without render approval" in e for e in W.validate(self.t)[0]))
+
+    def test_clip_render_choice_exempt(self):
+        r = self.seed_render_ready("clip")
+        self.assertNotIn("render", r.state["approvals"])
+        self.assertEqual(self.run_("approve", "--gate", "render", "--backend", "colab", "--owner-authorized", "--quote", "Colab"), 2)
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 0, self.err)
+
+    def test_render_choice_reset_on_rerender(self):
+        r = self.seed_render_ready()
+        self.assertEqual(self.run_("approve", "--gate", "render", "--backend", "colab", "--owner-authorized", "--quote", "Colab"), 0)
+        r = W.Run(self.t, "r1").load()
+        for sid in ("09-render-qa", "10-package", "11-quality-check"):
+            r.state["steps"][sid] = {"state": "done", "agent": r.steps[sid]["agent"]}
+            self.report(sid)
+        r.save()
+        self.assertEqual(self.run_("reject", "--reason", "fix", "--owner-authorized"), 0)
+        r = W.Run(self.t, "r1").load()
+        self.assertEqual(r.state["approvals"]["render"], "pending")
+        self.assertNotIn("render_backend", r.state)
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+        self.assertEqual(self.run_("approve", "--gate", "render", "--backend", "internal", "--owner-authorized", "--quote", "Internal"), 0)
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 0)
+
+    def test_qc_fail_resets_backend(self):
+        r = self.seed_render_ready()
+        self.assertEqual(self.run_("approve", "--gate", "render", "--backend", "internal", "--owner-authorized", "--quote", "Internal"), 0)
+        r = W.Run(self.t, "r1").load()
+        for sid in ("09-render-qa", "10-package"):
+            r.state["steps"][sid] = {"state": "done", "agent": r.steps[sid]["agent"]}
+            self.report(sid)
+        r.arts["artifacts"].append({"id": "f", "type": "final_video", "verified": True, "file": "f.mp4", "location": "x"})
+        W.jdump(r.dir / "artifacts.json", r.arts); r.save()
+        self.assertEqual(self.run_("block", "--step", "11", "--agent", "Muse", "--reason", "fix"), 0)
+        r = W.Run(self.t, "r1").load()
+        self.assertEqual(r.state["approvals"]["render"], "pending")
+        self.assertNotIn("render_backend", r.state)
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+
     def test_agent_cards_current(self):
         import cards
         wf = json.loads((ROOT / "workflow.json").read_text())
