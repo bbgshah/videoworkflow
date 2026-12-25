@@ -50,6 +50,23 @@
    "verified": true,
    "verified_by": "",
    "verified_at": "2026-12-25T04:34:30+00:00"
+  },
+  {
+   "id": "final-video",
+   "type": "final_video",
+   "file": "runs/2026-12-25-demo-1sec/render/final.mp4",
+   "location": "https://muse.ai/files/1445392048660805/4346902238775747/iq95q1q9so8u481z1kzk7gho/final.mp4",
+   "size": 340786,
+   "sha256": "3e68ba65183a95db3ef7ccdba0b3c9ddf21b7d556474008c92aa1060993fbd7c",
+   "duration": 1.0,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T04:39:16+00:00"
   }
  ]
 }
