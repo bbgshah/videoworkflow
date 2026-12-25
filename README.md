@@ -6,6 +6,18 @@ Shorts, Clips and Videos produced by four agents with three owner approvals (top
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → [final] → upload → analyst.
 
+## Who does what
+Each agent reads only `AGENTS.md`, its context packet (which includes its role file) and the skills listed for its step in `workflow.json`.
+
+| Agent | Short / Video | Clip |
+|---|---|---|
+| Gemini | research, voice, analyst | analyst |
+| ChatGPT | hooks, packaging | packaging |
+| Claude | script, critic | none |
+| Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
+
+Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
+
 ## Owner use
 1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..."` (add `--format clip` or `--format video [--minutes N]`; default is short)
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
@@ -26,12 +38,13 @@ Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
 2. rea-video at the commit in `VERSIONS.md`.
 3. `bash scripts/fetch-assets.sh` (required: downloads fonts, style references, music and SFX into `skills/short/assets/`, and restores the logo; can take several minutes).
 4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
-5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`) and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
+5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
 
 The assets live inside the `short` skill folder, not beside it. Final layout in your skill directory:
 
 ```
 <skill-dir>/
+  clip/
   ffmpeg_skill/
   short/
     SKILL.md

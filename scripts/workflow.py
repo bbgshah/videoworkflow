@@ -93,6 +93,7 @@ def context(r, sid):
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
+    out.append((R / s["role_file"]).read_text(encoding="utf-8").strip())
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
         p = r.dir / r.step(dep)["report"]
