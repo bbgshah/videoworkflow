@@ -7,7 +7,7 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
 2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
-3. Check `runs/<run>/state.json`. Step not listed here: say who to report to and stop.
+3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim without asking: `workflow.py claim --run <run> --step <step> --agent Gemini`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate, upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.

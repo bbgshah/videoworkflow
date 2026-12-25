@@ -56,7 +56,7 @@ def card(wf, name):
            "## Every time",
            "1. Read only `AGENTS.md`, this file and what your step lists.",
            "2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.",
-           "3. Check `runs/<run>/state.json`. Step not listed here: say who to report to and stop.",
+           "3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.",
            "4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).",
            f"5. Claim without asking: `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).",
            "6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate, upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.",
@@ -72,8 +72,12 @@ def card(wf, name):
         out.append("\nIn 09-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/09-render-qa.md`. Showing it only in the final message is a failure.")
     if name == "gemini":
         out.append("\nAt the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).")
-    if name == "claude":
-        out.append("\nException for 12-upload: a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
+    if name in ("claude", "chatgpt"):
+        out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
+    if name == "muse":
+        out.append("\n## Temporary Claude cover (only when assigned in this run's agent_overrides)\nFor 06-art and 08-motion, use the normal production dependencies and the live context packet, with roles/06-art.md or roles/08-motion.md and skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
+    if name == "chatgpt":
+        out.append("\n## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)\nUse roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.")
     for fmt, mine in lanes.items():
         title = "Short (default)" if fmt == "short" else f"{fmt.title()} (replaces the Short block of the same step)"
         out += ["", f"## {title}", f"{wf['formats'][fmt]['note']}"]

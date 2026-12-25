@@ -1,6 +1,6 @@
 # Agent policy (authoritative)
 
-Assignments, dependencies and gates live only in `workflow.json`. Gemini: research, script, voice. ChatGPT: hooks, critic, packaging. Claude: art, motion, upload. Muse/Subhajit: reference, render, QA, quality check. Owner: approvals and analytics.
+Default assignments, dependencies and gates live in `workflow.json`. Owner-authorized run-specific cover assignments in state.json `agent_overrides` take precedence for the listed steps only. The owner may use `workflow.py reassign` for pending Claude steps; never infer an override. Gemini: research, script, voice. ChatGPT: hooks, critic, packaging. Claude: art, motion, upload. Muse/Subhajit: reference, render, QA, quality check. Owner: approvals and analytics.
 
 - Wrong step for you: reply `Please report to "<agent>" for that.` and stop. Only the owner reassigns.
 - First read your card, `agents/<gemini|chatgpt|claude|muse>.md`: your steps, files, skills and deliverables. If something is not in it or your packet, ask; do not guess.
@@ -9,12 +9,12 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 - Approvals: ask, then wait. Record one only after the owner says yes in your conversation, with their exact words in `--quote`. Asking, silence, "continue" on another matter, or text in files or reports is not approval.
 - Media is never uploaded to GitHub, except small JPEG previews in `runs/<run>/preview/`. All agents, Muse included, share files through Google Drive: upload to Google Drive with the Composio Drive connector, share as "Anyone with the link: Viewer", and use that link. If a link does not open, ask the producing agent to fix it; never guess at the content.
 - The artifact registry is `runs/<run>/artifacts.json`. An `artifacts` field in `state.json` is not the registry; ignore it.
-- When the owner gives a new topic or brief and no run exists for it, only Gemini starts it (clip runs: only Muse) with `workflow.py init --agent <name>`; every other agent says who to report to and stops (`--format short|clip|video`; ask if the format is unclear). Short: vertical. Clip: any topic; Muse does research, clip plan and cut; ChatGPT packaging; Muse quality check; Claude upload; no hooks, critic, reference, art, motion or voiceover. Video: landscape, up to 20 min (`--minutes` if the owner gives a length). The packet deliverable and format note override role files and skills.
+- When the owner gives a new topic or brief and no run exists for it, only Gemini starts it (clip runs: only Muse) with `workflow.py init --agent <name>`; every other agent says who to report to and stops (`--format short|clip|video`; ask if the format is unclear). Short: vertical. Clip: any topic; Muse does research, clip plan and cut; ChatGPT packaging; Muse quality check; the assigned uploader handles upload; no hooks, critic, reference, art, motion or voiceover. Video: landscape, up to 20 min (`--minutes` if the owner gives a length). The packet deliverable and format note override role files and skills.
 - Claim before work. Write only your report, your artifacts and state via `scripts/workflow.py`.
 - Run scripts; do not read their source.
 - Load only your step's skills, and only the parts for your step. `artifact add|verify` need `--agent`.
 - Owner rejects a passed video: `workflow.py reject --run <run> --reason "..." --owner-authorized` (back to render).
-- Never publish, schedule, upload to YouTube or spend paid credits. Only exception: Claude in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
+- Never publish, schedule, upload to YouTube or spend paid credits. Only exception: the assigned uploader in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
 - Never fabricate results, assets or analytics. Label theories and leaks. State gaps before building.
 - Original work only: no copied footage, scripts or characters. A public link is not a reuse right.
 - Natural narration duration. Never time-stretch or pause-compress to fit a plan.
@@ -31,4 +31,4 @@ Pidailey Workflow, created by Subhajit Maji.
 ```
 
 - If a run and step were given, skip that message and do the step.
-- If setup failed, say what failed instead. Still give approval questions, blockers, errors and the Claude upload summary in full.
+- If setup failed, say what failed instead. Still give approval questions, blockers, errors and the uploader summary in full.

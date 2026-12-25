@@ -6,7 +6,7 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 13,
+ "revision": 16,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -81,5 +81,33 @@
   "12-upload": {
    "state": "pending"
   }
- }
+ },
+ "agent_overrides": {
+  "06-art": "Muse/Subhajit",
+  "08-motion": "Muse/Subhajit",
+  "12-upload": "ChatGPT"
+ },
+ "assignment_log": [
+  {
+   "step": "06-art",
+   "from": "Claude",
+   "to": "Muse/Subhajit",
+   "quote": "হ্যাঁ, এগান",
+   "at": "2026-12-25T19:02:29+00:00"
+  },
+  {
+   "step": "08-motion",
+   "from": "Claude",
+   "to": "Muse/Subhajit",
+   "quote": "হ্যাঁ, এগান",
+   "at": "2026-12-25T19:02:29+00:00"
+  },
+  {
+   "step": "12-upload",
+   "from": "Claude",
+   "to": "ChatGPT",
+   "quote": "হ্যাঁ, এগান",
+   "at": "2026-12-25T19:02:29+00:00"
+  }
+ ]
 }

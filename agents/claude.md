@@ -7,7 +7,7 @@ Your steps: 06-art, 08-motion, 12-upload. Nothing else is yours.
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
 2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
-3. Check `runs/<run>/state.json`. Step not listed here: say who to report to and stop.
+3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim without asking: `workflow.py claim --run <run> --step <step> --agent Claude`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate, upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
@@ -23,7 +23,7 @@ Your steps: 06-art, 08-motion, 12-upload. Nothing else is yours.
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
-Exception for 12-upload: a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
+Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 
 ## Short (default)
 Short: vertical 9:16.

@@ -90,6 +90,28 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("reject", "--reason", "x", "--owner-authorized"), 0, self.err)
         d = json.loads(p.read_text())
         self.assertEqual(d["steps"]["09-render-qa"]["state"], "pending"); self.assertEqual(d["approvals"]["final"], "pending")
+    def test_run_scoped_claude_cover(self):
+        self.assertEqual(self.run_("reassign", "--step", "06", "--agent", "Muse", "--quote", "yes"), 2)
+        self.assertEqual(self.run_("reassign", "--step", "06", "--agent", "Muse", "--owner-authorized", "--quote", "yes"), 0, self.err)
+        self.assertEqual(self.run_("reassign", "--step", "08", "--agent", "Muse", "--owner-authorized", "--quote", "yes"), 0, self.err)
+        self.assertEqual(self.run_("reassign", "--step", "12", "--agent", "ChatGPT", "--owner-authorized", "--quote", "yes"), 0, self.err)
+        r = W.Run(self.t, "r1").load()
+        self.assertEqual(r.step("06")["agent"], "Muse/Subhajit")
+        self.assertEqual(r.step("08")["agent"], "Muse/Subhajit")
+        self.assertEqual(r.step("12")["agent"], "ChatGPT")
+        self.assertEqual(r.state["approvals"]["final"], "pending")
+        self.assertEqual(W.validate(self.t)[0], [])
+        self.assertEqual(self.run_("reassign", "--step", "08", "--agent", "Claude", "--owner-authorized", "--quote", "yes"), 0, self.err)
+        self.assertEqual(W.Run(self.t, "r1").load().step("08")["agent"], "Claude")
+        self.assertEqual(json.loads((self.t / "workflow.json").read_text())["steps"][5]["agent"], "Claude")
+        self.finish("01-research", "Gemini"); self.approve("topic")
+        for sid, agent in (("02-hooks", "ChatGPT"), ("03-script", "Gemini"), ("04-critic", "ChatGPT")): self.finish(sid, agent)
+        self.approve("storyline"); self.finish("05-reference", "Muse")
+        self.assertEqual(self.run_("claim", "--step", "06", "--agent", "Claude"), 2)
+        self.assertEqual(self.run_("claim", "--step", "06", "--agent", "Muse"), 0, self.err)
+        self.assertEqual(self.run_("reassign", "--step", "06", "--agent", "Claude", "--owner-authorized", "--quote", "yes"), 2)
+        self.assertEqual(W.validate(self.t)[0], [])
+
     def test_agent_cards_current(self):
         import cards
         wf = json.loads((ROOT / "workflow.json").read_text())

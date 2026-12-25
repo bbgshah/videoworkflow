@@ -7,7 +7,7 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
 2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
-3. Check `runs/<run>/state.json`. Step not listed here: say who to report to and stop.
+3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim without asking: `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate, upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
@@ -31,6 +31,11 @@ Whenever showing scores, ratings, analytics, rankings or workflow results, use n
 - Sort scores highest to lowest, and show the target next to the actual score (use the target from your step or role file).
 - Prefer a compact, mobile-friendly dashboard over plain Markdown tables. Fall back to Markdown if rich components are unavailable.
 - Do not generate an image, HTML file or code snippet for this. Never fabricate scores or execution results. These cards are allowed despite the brief-reply rule.
+
+Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
+
+## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)
+Use roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.
 
 ## Short (default)
 Short: vertical 9:16.

@@ -10,11 +10,11 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 | Claude | [agents/claude.md](agents/claude.md) |
 | Muse/Subhajit | [agents/muse.md](agents/muse.md) |
 
-Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Claude uploads.
+Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Claude uploads by default; an owner-authorized per-run cover can assign upload to ChatGPT.
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference → art → voice → motion, packaging (needs thumbnail) → render/QA → quality check → [final] → upload.
 
-At upload, Claude first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
+At upload, the assigned uploader first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 
 Final approval words must say "upload now" or give the date, time and time zone.
 
@@ -36,7 +36,9 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
 5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
-6. After Claude uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+6. After the assigned uploader uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+
+7. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 08-motion → Muse and 12-upload → ChatGPT). Restore a still-pending step with `--agent Claude`. The default assignments, other runs and approval gates remain unchanged.
 
 Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Setup: [docs/setup.md](docs/setup.md) · No checkout: [docs/mcp.md](docs/mcp.md) · Production: [docs/production.md](docs/production.md) · Licenses: [LICENSES.md](LICENSES.md), [VERSIONS.md](VERSIONS.md)
 

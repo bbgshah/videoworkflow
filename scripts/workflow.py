@@ -4,6 +4,16 @@ import argparse, datetime as dt, hashlib, json, os, shutil, subprocess, sys, tem
 from pathlib import Path
 
 class Err(Exception): pass
+# Owner-authorized, run-scoped cover for Claude while unavailable.
+COVER = {"06-art": ("Claude", "Muse/Subhajit"),
+         "08-motion": ("Claude", "Muse/Subhajit"),
+         "12-upload": ("Claude", "ChatGPT")}
+
+def cover_agent(sid, agent):
+    for name in COVER.get(sid, ()):
+        if agent.strip().lower() in [x.lower() for x in [name, *name.split("/")]]:
+            return name
+    raise Err(f"invalid cover assignment for {sid}: {agent}")
 now = lambda: dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
 def write(path, text):
@@ -36,7 +46,12 @@ class Run:
             s = {**s, **f.get("steps", {}).get(s["id"], {})}
             s["deps"] = [d for d in s["deps"] if d not in skip]
             s["inputs"] = [i for i in s["inputs"] if i.split(":")[0] not in skip]
+            override = getattr(self, "state", {}).get("agent_overrides", {}).get(s["id"])
+            if override is not None:
+                s["agent"] = cover_agent(s["id"], override)
             self.steps[s["id"]] = s
+        unknown = set(getattr(self, "state", {}).get("agent_overrides", {})) - set(self.steps)
+        if unknown: raise Err(f"unknown cover step: {', '.join(sorted(unknown))}")
     def load(self):
         self.state = jload(self.dir / "state.json")
         self.use(self.state.get("format", "short"))
@@ -150,7 +165,7 @@ def validate(root):
     for f in sorted(root.glob("runs/*/state.json")):  # agent lock: who started, who claimed
         st = jload(f); fmt = wf["formats"].get(st.get("format", "short"), {})
         over = {**fmt.get("steps", {})}; name = f.parent.name
-        owner = {x["id"]: over.get(x["id"], {}).get("agent", x["agent"]) for x in wf["steps"] if x["id"] not in fmt.get("skip", [])}
+        owner = {sid: s["agent"] for sid, s in Run(root, name).load().steps.items()}
         if st.get("started_by") != next(iter(owner.values())): errors.append(f"{name}: run must be started by {next(iter(owner.values()))}")
         for sid, v in st["steps"].items():
             if v["state"] in ("claimed", "done", "blocked") and sid in owner:
@@ -163,13 +178,13 @@ def main(argv=None):
     p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     sub = p.add_subparsers(dest="cmd", required=True)
     cmds = {}
-    for n in "init status next claim complete block approve validate context handoff release artifact finish reject".split():
+    for n in "init status next claim complete block approve validate context handoff release artifact finish reject reassign".split():
         c = cmds[n] = sub.add_parser(n)
         if n != "validate": c.add_argument("--run", required=True)
-        if n in ("claim", "complete", "block", "context", "release"): c.add_argument("--step", required=True)
-        if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
-        if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
-        if n in ("approve", "release", "finish", "reject"): c.add_argument("--owner-authorized", action="store_true")
+        if n in ("claim", "complete", "block", "context", "release", "reassign"): c.add_argument("--step", required=True)
+        if n in ("claim", "complete", "block", "reassign"): c.add_argument("--agent", required=True)
+        if n in ("claim", "complete", "block", "approve", "release", "reassign"): c.add_argument("--expect-revision", type=int)
+        if n in ("approve", "release", "finish", "reject", "reassign"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default=""); cmds["init"].add_argument("--agent", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
@@ -178,6 +193,7 @@ def main(argv=None):
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
     cmds["release"].add_argument("--force", action="store_true")
+    cmds["reassign"].add_argument("--quote", required=True, help="the owner's exact approval words")
     cmds["reject"].add_argument("--reason", required=True)
     a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--agent", required=True); a.add_argument("--id", required=True)
     a.add_argument("--type"); a.add_argument("--file"); a.add_argument("--location"); a.add_argument("--source", default=""); a.add_argument("--license", default="")
@@ -206,7 +222,7 @@ def main(argv=None):
         r.load()
         rev = getattr(x, "expect_revision", None)
         lock = r.dir / ".lock"
-        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish", "reject")
+        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish", "reject", "reassign")
         if mutating:
             try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
             except FileExistsError: raise Err("run is locked by another process")
@@ -271,6 +287,16 @@ def main(argv=None):
                 if prior not in r.steps: prior = "03-script"
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
                 r.state["approvals"][x.gate] = "approved"; r.state.setdefault("approval_log", []).append({"gate": x.gate, "quote": x.quote.strip(), "at": stamp}); r.save(); print(handoff(r))
+            elif x.cmd == "reassign":
+                if not x.owner_authorized or not x.quote.strip(): raise Err("reassign needs owner authorization and exact quote")
+                s = r.step(x.step); sid = s["id"]
+                if r.st(sid)["state"] != "pending": raise Err("only pending steps may be reassigned; release a claim first")
+                target = cover_agent(sid, x.agent)
+                overrides = r.state.setdefault("agent_overrides", {})
+                if target == "Claude": overrides.pop(sid, None)
+                else: overrides[sid] = target
+                r.state.setdefault("assignment_log", []).append({"step": sid, "from": s["agent"], "to": target, "quote": x.quote.strip(), "at": stamp})
+                r.use(r.state.get("format", "short")); r.save(); print(handoff(r))
             elif x.cmd == "release":
                 s = r.step(x.step); v = r.st(s["id"])
                 if not x.owner_authorized: raise Err("release needs --owner-authorized")

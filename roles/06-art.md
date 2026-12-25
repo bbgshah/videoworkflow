@@ -1,4 +1,4 @@
-# 06-art Art Director (Claude)
+# 06-art Art Director (assigned agent; Claude by default)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

@@ -1,4 +1,4 @@
-# 08-motion Motion Designer (Claude)
+# 08-motion Motion Designer (assigned agent; Claude by default)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 
