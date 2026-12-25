@@ -6,3 +6,6 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 
 ## Presentation (ChatGPT choice card)
 - When asking the owner to choose a hook, use a native tappable single-select card if the client supports it: every hook with rank, score and target, (Recommended) on your pick, plus a custom free-text option. Otherwise use a numbered list.
+
+## Private feedback
+Use authorized private Pidailey Studio analytics feedback to select hook angles and review actual high-performing videos where available. Do not conflate measured retention with editorial hook scores or include private data in the public report.

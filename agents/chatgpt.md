@@ -32,6 +32,8 @@ Whenever showing scores, ratings, analytics, rankings or workflow results, use n
 - Prefer a compact, mobile-friendly dashboard over plain Markdown tables. Fall back to Markdown if rich components are unavailable.
 - Do not generate an image, HTML file or code snippet for this. Never fabricate scores or execution results. These cards are allowed despite the brief-reply rule.
 
+For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
+
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 
 ## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)

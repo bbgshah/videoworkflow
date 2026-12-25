@@ -21,6 +21,8 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini`.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
+For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
+
 At the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).
 
 ## Short (default)

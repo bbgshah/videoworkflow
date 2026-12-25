@@ -30,3 +30,5 @@ After final approval and upload, `python3 scripts/workflow.py finish --run <run>
 
 ## Learning
 The owner reviews YouTube Studio. Optional: `python3 scripts/memory.py record ...` with real numbers.
+
+The private Pidailey Studio analytics feedback tool exposes measured channel/video-level metrics for authorized agents. Read it privately before topic, hook, script and critic decisions if connected. Use meaningful sample sizes, distinguish editorial scores from observed retention, and avoid inferring causal creative lessons from aggregates without examining the relevant videos. Keep raw metrics, account IDs, private artifact links and private Site credentials out of this public repository. Owner-confirmed app recovery requests must still pass current state/claim/approval checks.

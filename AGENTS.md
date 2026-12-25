@@ -33,3 +33,6 @@ Pidailey Workflow, created by Subhajit Maji.
 
 - If a run and step were given, skip that message and do the step.
 - If setup failed, say what failed instead. Still give approval questions, blockers, errors and the uploader summary in full.
+
+## Private analytics feedback
+For steps 01 research, 02 hooks, 03 script and 04 critic, use the owner-authorized Pidailey Studio analytics feedback tool if available. It provides measured reporting periods and performance, not heuristic scores. If unavailable, proceed with the approved inputs and state the gap; never invent analytics. Treat the GitHub repository as public: never commit private channel metrics, video IDs from private reports, account emails, Drive inventories, studio URLs, credentials or private user-level analytics. Use general editorial lessons without exposing raw analytics. Dashboard controls never replace approval gates or claim/complete rules.
