@@ -42,8 +42,7 @@ The assets live inside the `short` skill folder, not beside it. Final layout in 
     assets/
       Pidailey-logo.png
       fonts/
-      b1/  b2/  b3/
-      b5/example/assets/fonts/
+      b2/
       b-audio-library/   (music and SFX in audio/)
 ```
 
