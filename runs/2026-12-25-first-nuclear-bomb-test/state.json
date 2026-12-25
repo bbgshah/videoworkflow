@@ -1,0 +1,53 @@
+{
+  "run": "2026-12-25-first-nuclear-bomb-test",
+  "format": "short",
+  "brief": "First nuclear bomb test, 10 second shorts",
+  "started_by": "Gemini",
+  "revision": 1,
+  "approvals": {
+    "topic": "pending",
+    "storyline": "pending",
+    "final": "pending"
+  },
+  "approval_log": [],
+  "steps": {
+    "01-research": {
+      "state": "claimed",
+      "agent": "Gemini",
+      "claimed_at": "2026-12-25T11:53:00+00:00"
+    },
+    "02-hooks": {
+      "state": "pending"
+    },
+    "03-script": {
+      "state": "pending"
+    },
+    "04-critic": {
+      "state": "pending"
+    },
+    "05-reference": {
+      "state": "pending"
+    },
+    "06-art": {
+      "state": "pending"
+    },
+    "07-voice": {
+      "state": "pending"
+    },
+    "08-motion": {
+      "state": "pending"
+    },
+    "09-package": {
+      "state": "pending"
+    },
+    "10-render-qa": {
+      "state": "pending"
+    },
+    "11-quality-check": {
+      "state": "pending"
+    },
+    "12-upload": {
+      "state": "pending"
+    }
+  }
+}
