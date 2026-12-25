@@ -1,0 +1,21 @@
+{
+ "artifacts": [
+  {
+   "id": "thumbnail-base",
+   "type": "thumbnail",
+   "file": "runs/2026-12-25-test-demo-5sec/art/thumbnail-base.png",
+   "location": "runs/2026-12-25-test-demo-5sec/art/thumbnail-base.png",
+   "size": 1258317,
+   "sha256": "402bc20743d00b2fa3534d4314345c22938bb0942bf2f88a45f532a25bb12783",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T02:51:07+00:00"
+  }
+ ]
+}
