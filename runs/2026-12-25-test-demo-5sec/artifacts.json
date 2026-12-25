@@ -30,9 +30,26 @@
    "generated": true,
    "stored": true,
    "accessible": true,
-   "verified": false,
+   "verified": true,
    "verified_by": "",
-   "verified_at": null
+   "verified_at": "2026-12-25T02:57:43+00:00"
+  },
+  {
+   "id": "timestamps",
+   "type": "timestamps",
+   "file": "runs/2026-12-25-test-demo-5sec/motion/words.json",
+   "location": "runs/2026-12-25-test-demo-5sec/motion/words.json",
+   "size": 449,
+   "sha256": "d4059095025ffc2f27fa6e100466222e3438b258e4804a34f6c3eed9d0a8cbd8",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T02:59:09+00:00"
   }
  ]
 }
