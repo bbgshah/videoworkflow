@@ -3,7 +3,7 @@
  "gates": {
   "topic": "Owner picks the topic",
   "storyline": "Owner approves the final script",
-  "final": "Owner approves the quality-checked video, then uploads"
+  "final": "Owner approves the quality-checked video and says upload now or the schedule time"
  },
  "stale_claim_hours": 6,
  "steps": [
@@ -235,6 +235,24 @@
     "final_video"
    ],
    "role_file": "roles/11-quality-check.md"
+  },
+  {
+   "id": "12-upload",
+   "role": "Uploader",
+   "agent": "Grok",
+   "deps": [
+    "11-quality-check"
+   ],
+   "gate": "final",
+   "inputs": [
+    "10-render-qa:full",
+    "09-package:full",
+    "11-quality-check"
+   ],
+   "skills": [],
+   "report": "12-upload.md",
+   "done": "Upload or schedule the approved video to YouTube exactly as the owner's approval words say. Report the YouTube link, visibility and time.",
+   "role_file": "roles/12-upload.md"
   }
  ],
  "formats": {

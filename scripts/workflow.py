@@ -227,8 +227,9 @@ def main(argv=None):
                 else:
                     r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
             elif x.cmd == "finish":
-                if not x.owner_authorized: raise Err("finish needs --owner-authorized (only after the owner has uploaded)")
+                if not x.owner_authorized: raise Err("finish needs --owner-authorized")
                 if r.state["approvals"].get("final") != "approved": raise Err("final approval pending")
+                if r.st("12-upload")["state"] != "done": raise Err("upload step not done")
                 shutil.rmtree(r.dir); print(f"Run {r.name} finished and cleared. Commit the deletion.")
             elif x.cmd == "approve":
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")

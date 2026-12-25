@@ -66,6 +66,10 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("finish", "--owner-authorized"), 2)
         d = json.loads(p.read_text())
         for v in d["steps"].values(): v["state"] = "done"
+        d["steps"]["12-upload"]["state"] = "pending"
+        p.write_text(json.dumps(d)); self.approve("final")
+        self.assertEqual(self.run_("finish", "--owner-authorized"), 2)
+        d = json.loads(p.read_text()); d["steps"]["12-upload"]["state"] = "done"
         p.write_text(json.dumps(d)); self.approve("final")
         self.assertEqual(self.run_("finish", "--owner-authorized"), 0, self.err)
         self.assertFalse((self.t / "runs/r1").exists())

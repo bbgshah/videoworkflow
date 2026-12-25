@@ -2,9 +2,11 @@
 
 > First time on this machine? Follow **Fresh install** (below) for your role before any other work. Skip it if already set up.
 
-Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). You upload.
+Shorts, Clips and Videos produced by five agents with three owner approvals (topic, storyline, final). Grok uploads.
 
 Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice, packaging (independent) → art → motion (needs real narration) → render/QA → quality check → [final] → upload.
+
+Final approval words must say "upload now" or give the date, time and time zone.
 
 ## Who does what
 Each agent reads only `AGENTS.md`, its context packet (which includes its role file) and the skills listed for its step in `workflow.json`.
@@ -15,6 +17,7 @@ Each agent reads only `AGENTS.md`, its context packet (which includes its role f
 | ChatGPT | hooks, packaging | packaging |
 | Claude | script, critic | none |
 | Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
+| Grok | upload | upload |
 
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
 
@@ -23,7 +26,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md."
-5. After uploading: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+5. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
 Policy: `AGENTS.md` · Workflow: `workflow.json` · Setup: `docs/setup.md` · No checkout: `docs/mcp.md` · Production: `docs/production.md` · Licenses: `LICENSES.md`, `VERSIONS.md`
 
@@ -59,6 +62,9 @@ The assets live inside the `short` skill folder, not beside it. Final layout in 
       b2/
       b-audio-library/   (music and SFX in audio/)
 ```
+
+### Grok
+Connect a YouTube connector, and GitHub access to this repo.
 
 ### Clip only
 Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).
