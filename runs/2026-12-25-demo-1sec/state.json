@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "demo 1second clip",
  "created_at": "2026-12-25T04:21:00+00:00",
- "revision": 17,
+ "revision": 22,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -12,7 +12,7 @@
  "approval_log": [
   {
    "gate": "topic",
-   "quote": "Pass it as \u201cDemo 1 Second Clip\u201d",
+   "quote": "Pass it as “Demo 1 Second Clip”",
    "at": "2026-12-25T04:22:06+00:00"
   },
   {
@@ -66,7 +66,11 @@
    "note": ""
   },
   "07-motion": {
-   "state": "pending"
+   "state": "done",
+   "agent": "Muse",
+   "claimed_at": "2026-12-25T04:33:57+00:00",
+   "updated": "2026-12-25T04:34:35+00:00",
+   "note": ""
   },
   "08-voice": {
    "state": "done",
