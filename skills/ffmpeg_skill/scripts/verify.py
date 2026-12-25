@@ -210,7 +210,7 @@ def main() -> int:
         die("verify.py does not support --plan: its steps run for real (it ignores --dry-run too)")
     ignored_dry_run = STATE.dry_run
     if ignored_dry_run:
-        # A240: the flag is accepted and ignored (docs/design-decisions.md "Dry run"); the steps
+        # A240: the flag is accepted and ignored (design notes "Dry run"); the steps
         # run and write, so the document says dry_run: false and a note says the flag was ignored
         STATE.dry_run = False
         info("--dry-run is ignored by verify.py: its steps run and write their outputs")

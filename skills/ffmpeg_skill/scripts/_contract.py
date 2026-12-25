@@ -421,7 +421,7 @@ def input_schema(parser: argparse.ArgumentParser) -> Dict[str, Any]:
     return schema
 
 
-# The collector's records (docs/design-decisions.md, "Nothing happens silently"): on success and
+# The collector's records (design notes, "Nothing happens silently"): on success and
 # failure documents alike, present only when one list is not empty.
 DIAGNOSTICS_SCHEMA = {
     "type": "object",
@@ -443,7 +443,7 @@ ERROR_REASONS = {
     "input_unreadable": "kind ffmpeg: ffmpeg could not read the input as media (\"Invalid data found when processing input\"); details: {}",
     "ffmpeg_unsupported": "kind missing_tool: the ffmpeg/ffprobe on PATH reports a version older than 6.1, which 3.0.0 no longer supports (5.x was deprecated in 2.14.0); details: {version, required}",
     "encode_policy": "kind input: $FFMPEG_SKILL_ENCODE (the house encoder settings, #576) refused the call before ffmpeg ran, dry runs included: an entry that does not read (details: {entry}), or, with `locked`, --codec, --quality, an x264 --preset or --hw/--no-hw given with another value than the house one, or --fast where a preset is pinned (details: {key, asked, policy})",
-    "read_only_plan_refused": "--plan in a process run with FFMPEG_SKILL_READ_ONLY=1 (mcp/server.py sets it for the tools annotated readOnlyHint: probe, check, cropdetect), which must write no file; details: {plan}",
+    "read_only_plan_refused": "--plan in a process run with FFMPEG_SKILL_READ_ONLY=1 (the MCP server sets it for the tools annotated readOnlyHint: probe, check, cropdetect), which must write no file; details: {plan}",
     "output_exists": "an output already exists and --overwrite was not given; details.outputs: [{path, resolved, size, mtime_ns}]",
     "output_is_input": "the output resolves to the same file as an input; details: {output, input, resolved}",
     "output_is_directory": "the output path is a directory; details: {output}",
@@ -519,7 +519,7 @@ ERROR_REASONS = {
     "english_only": "kind input: --transcribe under --engine auto found only Parakeet engines, which it runs for English speech only, and the language is not English or (4.0.0) is not known: no language was named, none could be detected, and the model is English-only; details: {engine, engines}; also top-level reason, engine and engines",
 }
 
-# The codes of the collector's records (docs/design-decisions.md, "Nothing happens silently"):
+# The codes of the collector's records (design notes, "Nothing happens silently"):
 # code -> (bucket, what it records). Every warn()/record_fallback()/record_skip() literal under
 # scripts/ is listed here under its bucket (a test reads the sources), so a caller can switch on
 # a code the contract publishes.
@@ -2110,12 +2110,12 @@ MCP_TRANSPORT_FLAGS = ("json", "progress")
 # what a read-only tool's (mcp_read_only: probe, check, cropdetect) MCP inputSchema says of the two
 # keys that would write a file: `plan` is refused over MCP and `overwrite` only governed that plan.
 # The names stay (3.x never removes an inputSchema property); the CLI keeps both working (every
-# tool gets --plan, docs/design-decisions.md).
+# tool gets --plan, design notes).
 MCP_READ_ONLY_REFUSED = {
     "plan": "refused over MCP (read-only tool; error.reason read_only_plan_refused): this tool writes no file here; run it from the CLI to write a plan",
     "overwrite": "no effect over MCP: this read-only tool writes no file (it governed --plan, which is refused here)",
 }
-# set by mcp/server.py in the environment of a read-only tool's process: --plan is refused
+# set by the MCP server in the environment of a read-only tool's process: --plan is refused
 # (kind input, error.reason read_only_plan_refused), however the raw argv spells it
 READ_ONLY_ENV = "FFMPEG_SKILL_READ_ONLY"
 # default MCP tools/list surface (roadmap P1-7, shipped 1.18.3): the 42-tool schema dump costs
@@ -2288,7 +2288,7 @@ def mcp_input_schema(spec: Dict[str, Any]) -> Dict[str, Any]:
         props.pop(dest, None)
     if mcp_read_only(spec):
         # a tool that writes no artifact is annotated readOnlyHint; --plan is the one file it could
-        # still write (and --overwrite only governs that file). mcp/server.py runs the tool with
+        # still write (and --overwrite only governs that file). the MCP server runs the tool with
         # FFMPEG_SKILL_READ_ONLY=1, which refuses --plan however it is spelled; the descriptions say so
         for dest, text in MCP_READ_ONLY_REFUSED.items():
             if dest in props:
@@ -2315,7 +2315,7 @@ def mcp_tool(spec: Dict[str, Any]) -> Dict[str, Any]:
 
 def mcp_read_only(spec: Dict[str, Any]) -> bool:
     """A tool that writes no artifact and does not touch its input: over MCP it writes nothing at
-    all (mcp/server.py refuses its `plan`, see mcp_input_schema), so it is annotated readOnlyHint."""
+    all (the MCP server refuses its `plan`, see mcp_input_schema), so it is annotated readOnlyHint."""
     return not (bool(spec.get("produces_artifact")) or bool(spec.get("mutates_input")))
 
 
@@ -2359,7 +2359,6 @@ def build(detect: bool = True) -> Dict[str, Any]:
             "kind": "execution",
             "entrypoints": {
                 "cli": "python3 scripts/<tool>.py [args] [--json] [--dry-run]",
-                "mcp": "python3 mcp/server.py (stdio JSON-RPC; tools/list == this tool list)",
                 "contract": "python3 scripts/_contract.py --json  |  ffmpeg-skill contract --json",
                 "doctor": "python3 scripts/_contract.py doctor --json  |  ffmpeg-skill doctor --json",
             },

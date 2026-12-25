@@ -57,7 +57,7 @@ class Transcription:
     """What one transcription produced, and what produced it.
 
     transcribe_result() and transcribe_words_result() return one instead of leaving it in module
-    state, so two transcriptions in one process (mcp/server.py, batch.py, a test) can never read
+    state, so two transcriptions in one process (the MCP server, batch.py, a test) can never read
     each other's engine, words or routing.
 
       cues    [(start, end, text)]: what transcribe_result() wrote to the SRT (a Parakeet word

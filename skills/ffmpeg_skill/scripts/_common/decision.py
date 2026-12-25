@@ -276,7 +276,7 @@ def parse_time(value: str, fps: Optional[float] = None, bounded: bool = True) ->
     if not v:
         raise ValueError("empty time")
     if "@" in v:
-        # 1.9: 'hh:mm:ss:ff@29.97' names the timecode's rate explicitly (docs/design-decisions.md,
+        # 1.9: 'hh:mm:ss:ff@29.97' names the timecode's rate explicitly (design notes,
         # time grammar); it overrides the source fps a tool passed in, and is meaningless without
         # the four-part form
         v, _, rate = v.rpartition("@")
@@ -355,7 +355,7 @@ def time_arg(value: str, flag: str, fps: Optional[float] = None,
 def _remember_smpte_hint(value: str, flag: str, fps: Optional[float], seconds: float,
                          source: Optional[Dict[str, Any]] = None) -> None:
     """An hh:mm:ss:ff time counts from the file's first frame (00:00:00:00), not from a camera's
-    start timecode (docs/design-decisions.md, time grammar). When one reads past the end of a
+    start timecode (design notes, time grammar). When one reads past the end of a
     source that carries a start timecode it was almost certainly typed off the source's own
     burned-in or NLE timecode: keep a hint naming the frame it would be from the source's start,
     which die() adds to the refusal a tool then raises for the out-of-range time (#411). The
@@ -487,7 +487,7 @@ def escape_filter_path(path: str, *, bind: bool = True) -> str:
 # sees a sound that starts 0.3 s after its picture at 0.3. A per-stream `PTS-STARTPTS` moved that
 # sound 0.3 s early. cut.py's re-cut is the reference: both streams are cut on the same bounds,
 # shifted by the same constant, and the audio is padded to the origin
-# (docs/design-decisions.md, "Both streams of a segment shift by one constant").
+# (design notes, "Both streams of a segment shift by one constant").
 
 def stream_starts(meta: Optional[Dict[str, Any]]) -> Tuple[float, float]:
     """Where the video and the audio start on the clock a filter graph reads the input on (each
@@ -992,7 +992,7 @@ def picture_seek(meta: Optional[Dict[str, Any]], at: float = 0.0, keyframe_seek:
 # CPU one. HDR has its own curve: its CPU line is x265 Main10 at CRF+2, and the Main10 VideoToolbox
 # line needs ~11-15 less -q:v for that SSIM (the SDR curve wrote HLG phone footage at 6-8x x265's
 # bytes). Matched quality costs 1.1-2.9x the bytes of x264/x265 on SDR and 1.9-3.5x on HDR --
-# which is why --hw is opt-in and delivery presets stay on the CPU (docs/design-decisions.md).
+# which is why --hw is opt-in and delivery presets stay on the CPU (design notes).
 
 
 def vt_quality(codec: str, crf: int, hdr: bool = False) -> int:
@@ -1068,7 +1068,7 @@ def _vt_args(codec: str, crf: int, meta: Optional[Dict[str, Any]], keep_bt709: b
 # An LGPL ffmpeg (the kind a desktop app ships) has VideoToolbox but neither libx264 nor libx265.
 # There the CPU line cannot run at all, so VideoToolbox is the only encoder there is and takes the
 # job without --hw (#314). Only when the encoder list was read and lacks the CPU encoder, and only
-# where --hw would run; a build that has libx264 never gets here (docs/design-decisions.md).
+# where --hw would run; a build that has libx264 never gets here (design notes).
 _VT_FOR_CPU = {"libx264": "h264_videotoolbox", "libx265": "hevc_videotoolbox"}
 
 

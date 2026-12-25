@@ -1266,7 +1266,7 @@ def execute_plan(plan: Dict[str, Any], path: str) -> int:
     with the planned argv, then the plan's verify steps. --dry-run prints the planned commands.
 
     Every refusal is `kind: input` with `error.reason` and `error.details` and appends one audit
-    record (docs/design-decisions.md, "Nothing happens silently")."""
+    record (design notes, "Nothing happens silently")."""
     digest = _plan_sha256(path)
     audit_path = os.path.abspath(path)
     if plan.get("plan_version") != PLAN_VERSION:

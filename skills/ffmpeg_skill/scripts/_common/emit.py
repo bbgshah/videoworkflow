@@ -201,7 +201,7 @@ def _report_dropped_hdr10_metadata(meta: Dict[str, Any], ctx: "Context") -> None
 
 def _report_reduced_bit_depth(output: str, meta: Dict[str, Any], ctx: "Context") -> None:
     # A 10-bit (or deeper) picture written as 8-bit (#696, from #558): the reduction is decided
-    # (docs/design-decisions.md, "After 3.6.0": an SDR H.264 line is 8-bit), saying so was not.
+    # (design notes, "After 3.6.0": an SDR H.264 line is 8-bit), saying so was not.
     # Measured on the written file for every tool; not for several pictures or a still.
     from .probe import MEDIA_EXT, _STILL_EXT
     src, out = (list(getattr(STATE, "first_input", None) or ()) + [None] * 4)[3], ((meta or {}).get("video") or {}).get("bit_depth")
@@ -462,7 +462,7 @@ def _usage_at_exit() -> None:
     """One JSON line per run: names and codes the skill defines, never a value, a path or text. start_usage_record()
     refused every path it could judge before the run; what is left here, after the document is printed, is an OS
     error or a file the run itself wrote or read turning out to be the log: one `usage record:` line on stderr, and
-    the run's result and exit code stand (docs/design-decisions.md, #689)."""
+    the run's result and exit code stand (design notes, #689)."""
     import re
     import time
     from _common import runner
@@ -601,7 +601,7 @@ def hw_quality_note(enc: Optional[str], line: Optional[str], no_cpu_encoder: boo
                 "encode; --no-hw for prores_ks")
     m = _re.search(r"(?:^|\s)-q:v\s+(\d+)", line or "")
     return (f"{enc}{' -q:v ' + m.group(1) if m else ''} is not CRF-equivalent: --quality (or the preset's CRF) is mapped "
-            "to -q:v by an approximate SSIM fit (docs/design-decisions.md), so size and detail differ from the x264/x265 "
+            "to -q:v by an approximate SSIM fit (design notes), so size and detail differ from the x264/x265 "
             "encode (~1.1-3.5x the bytes at matched SSIM); `verified` covers the output's measured properties, not quality "
             "parity with the CPU encode" + ("" if no_cpu_encoder else "; --no-hw for the CRF encode"))
 

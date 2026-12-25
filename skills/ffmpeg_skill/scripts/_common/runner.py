@@ -526,7 +526,7 @@ class Context:
         self.hw_env_ignored = False                  # $FFMPEG_SKILL_HW=1 was set but this tool's delivery preset does not take it (export.py)
         self.hw_stages: List[Dict[str, Any]] = []    # render.py: the `hw` facts each stage (a child process) reported
         self.hw_auto: List[str] = []                 # CPU encoders (libx264/libx265) this ffmpeg build lacks, whose encodes ran on VideoToolbox without --hw
-        # The collector (docs/design-decisions.md, "Nothing happens silently"): what this run
+        # The collector (design notes, "Nothing happens silently"): what this run
         # decided on its own -- a warning, a fallback, a step it skipped -- recorded as it happens
         # by warn()/record_fallback()/record_skip() (stderr too) and merged by emit()/die() into
         # the document: `notes` (strings) and `diagnostics: {warnings, fallbacks, skipped}`.
@@ -737,7 +737,7 @@ def apply_common(args: "argparse.Namespace") -> None:
     STATE.fast = bool(getattr(args, "fast", False))
     STATE.overwrite = bool(getattr(args, "overwrite", False))
     if STATE.plan and os.environ.get("FFMPEG_SKILL_READ_ONLY", "") not in ("", "0"):
-        # mcp/server.py runs the tools it annotates readOnlyHint (probe, check, cropdetect) with
+        # the MCP server runs the tools it annotates readOnlyHint (probe, check, cropdetect) with
         # this set: a plan is the one file they could write, so it is refused here, after argparse,
         # whatever spelling of --plan a raw argv used. Refused before the exit hook can write it.
         plan_path, STATE.plan = STATE.plan, None
@@ -1117,7 +1117,7 @@ def _cleanup_partial_output(cmd: Sequence[str]) -> None:
 
 
 # ffmpeg's own words for the failures a caller can act on. Each pattern gives `error.reason` and a
-# hint; the kind stays "ffmpeg" and the exit code 1 (docs/design-decisions.md), so a caller that
+# hint; the kind stays "ffmpeg" and the exit code 1 (design notes), so a caller that
 # keyed on those sees no change. Matched against the stderr tail, the first hit wins.
 INCOMPLETE_INPUT = re.compile(r"File ended prematurely(?: at pos\.[^\r\n]*)?|(?:stream \d+, offset|root atom offset) 0x[0-9a-fA-F]+: partial file")
 FFMPEG_FAILURE_CLASSES = (
@@ -1150,7 +1150,7 @@ def _fail(cmd: Sequence[str], returncode: int, stderr: str, ctx: "Optional[Conte
     # The process exit code is always 1 for an ffmpeg failure: ffmpeg's own code (1, 69, 218, 234,
     # a negative signal number...) varies by build and by the failing stage, and 124/127/130/143
     # are reserved for timeout, missing tool and interrupts. The raw code is kept in the JSON
-    # document as `ffmpeg_returncode` for a caller that wants it. docs/design-decisions.md.
+    # document as `ffmpeg_returncode` for a caller that wants it. design notes.
     #
     # `cmd` is the command that ran last: after run()'s GPU->CPU retry (`retried`), the CPU one.
     # Under --hw / $FFMPEG_SKILL_HW the message names its video encoder and the document carries
@@ -1538,7 +1538,7 @@ def _check_output_extension(cmd: Sequence[str]) -> None:
     included. Through 3.8.8 every tool that writes media handed it on and failed as `kind: ffmpeg`
     ("Unable to choose an output format", audit A159's sweep). Only the ffmpeg commands run()
     executes are checked: a sidecar (a report, an SRT) is a plain file and needs no extension,
-    and look.py takes an -o without an image extension as a stem (docs/design-decisions.md)."""
+    and look.py takes an -o without an image extension as a stem (design notes)."""
     output = cmd[-1]
     if output == "-" or output.startswith("pipe:"):
         return

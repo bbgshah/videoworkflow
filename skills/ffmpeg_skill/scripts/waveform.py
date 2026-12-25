@@ -240,7 +240,7 @@ def main() -> int:
         die(f"--audio-stream {args.audio_stream}: input has {len(audio_streams)} audio stream(s), 0..{len(audio_streams) - 1}")
     if args.at:
         # a video-only flag would be accepted and ignored: refused by name (a flag the tool cannot
-        # honour is refused, docs/design-decisions.md)
+        # honour is refused, design notes)
         video_only = [a for a in ap._actions if a.option_strings and a.dest in WAVEFORM_VIDEO_ONLY
                       and getattr(args, a.dest) != a.default
                       and not (a.dest == "preset" and args.fast)]  # --fast sets the preset itself

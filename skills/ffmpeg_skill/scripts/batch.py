@@ -58,7 +58,7 @@ def file_key(path: Path) -> str:
     one second shared a key, and the old output was served as cached. A file whose mtime is reset
     to the earlier value (``touch -r``, a copy that preserves it) or a filesystem that keeps
     whole seconds (FAT keeps two) still shares one; hashing every byte would cost a read of the
-    whole file per item per run (docs/design-decisions.md, "After 3.8.4")."""
+    whole file per item per run (design notes, "After 3.8.4")."""
     st = path.stat()
     h = hashlib.sha1(usedforsecurity=False)  # a change detector, not a secret
     h.update(f"{path.name}|{st.st_size}|{st.st_mtime_ns}".encode())

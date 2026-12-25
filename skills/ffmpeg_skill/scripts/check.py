@@ -82,7 +82,7 @@ def measure_loudness(path: str) -> Dict[str, float]:
         return {}
 
 
-# --content thresholds (docs/design-decisions.md, "check.py --content").
+# --content thresholds (design notes, "check.py --content").
 BLACK_WARN, BLACK_FAIL = 0.10, 0.95        # share of the duration that is black
 FROZEN_WARN_S, FROZEN_WARN_SHARE = 3.0, 0.30  # longest frozen span: WARN above max(3 s, 30%)
 FROZEN_FAIL = 0.95                         # a frozen span covering this share = whole video frozen

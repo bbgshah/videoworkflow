@@ -1253,7 +1253,7 @@ def detect_silences(path: str, threshold: float, min_silence: float) -> "List[Tu
 # silence (join.py / audio.py --silence-threshold default, check.py's audio row).
 SILENT_PEAK_DBFS = -50.0
 
-# check.py --content thresholds (docs/design-decisions.md "check.py --content").
+# check.py --content thresholds (design notes "check.py --content").
 CONTENT_BLACK_PIX_TH = 0.10      # blackdetect pixel threshold (share of the luma range)
 CONTENT_MIN_SPAN = 0.1           # blackdetect minimum run, seconds
 CONTENT_FREEZE_NOISE = "-60dB"   # freezedetect noise tolerance
