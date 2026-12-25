@@ -141,7 +141,7 @@
   {
    "id": "08-motion",
    "role": "Motion Designer",
-   "agent": "Claude",
+   "agent": "Muse/Subhajit",
    "deps": [
     "07-voice"
    ],

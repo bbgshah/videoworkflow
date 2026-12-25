@@ -25,8 +25,8 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 |---|---|---|
 | Gemini | research, script, voice | none |
 | ChatGPT | hooks, critic, packaging | packaging |
-| Claude | art, motion, upload | upload |
-| Muse/Subhajit | reference, render/QA, quality check | research, clip plan, cut, render/QA, quality check |
+| Claude | art, upload | upload |
+| Muse/Subhajit | reference, motion, render/QA, quality check | research, clip plan, cut, render/QA, quality check |
 
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
 
@@ -38,7 +38,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
 6. After the assigned uploader uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
-7. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 08-motion → Muse and 12-upload → ChatGPT). Restore a still-pending step with `--agent Claude`. The default assignments, other runs and approval gates remain unchanged.
+7. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 12-upload → ChatGPT). Motion is now assigned to Muse by default. Restore pending art/upload with `--agent Claude`, or motion with `--agent Muse`. The default assignments, other runs and approval gates remain unchanged.
 
 Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Setup: [docs/setup.md](docs/setup.md) · No checkout: [docs/mcp.md](docs/mcp.md) · Production: [docs/production.md](docs/production.md) · Licenses: [LICENSES.md](LICENSES.md), [VERSIONS.md](VERSIONS.md)
 
@@ -48,7 +48,7 @@ Each agent's setup is on its own card under **Your setup**; install only that. N
 
 - [Gemini](agents/gemini.md)
 - [ChatGPT](agents/chatgpt.md)
-- [Claude](agents/claude.md) (`bash scripts/setup-claude.sh` for art and motion)
+- [Claude](agents/claude.md) (`bash scripts/setup-claude.sh` for art)
 - [Muse/Subhajit](agents/muse.md)
 
 Details: [docs/setup.md](docs/setup.md), [references/assets-manifest.md](references/assets-manifest.md).

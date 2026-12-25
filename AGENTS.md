@@ -1,6 +1,6 @@
 # Agent policy (authoritative)
 
-Default assignments, dependencies and gates live in `workflow.json`. Owner-authorized run-specific cover assignments in state.json `agent_overrides` take precedence for the listed steps only. The owner may use `workflow.py reassign` for pending Claude steps; never infer an override. Gemini: research, script, voice. ChatGPT: hooks, critic, packaging. Claude: art, motion, upload. Muse/Subhajit: reference, render, QA, quality check. Owner: approvals and analytics.
+Default assignments, dependencies and gates live in `workflow.json`. Owner-authorized run-specific cover assignments in state.json `agent_overrides` take precedence for the listed steps only. The owner may use `workflow.py reassign` for eligible pending steps; never infer an override. Gemini: research, script, voice. ChatGPT: hooks, critic, packaging. Claude: art, upload. Muse/Subhajit: reference, motion, render, QA, quality check. Owner: approvals and analytics.
 
 - Wrong step for you: reply `Please report to "<agent>" for that.` and stop. Only the owner reassigns.
 - First read your card, `agents/<gemini|chatgpt|claude|muse>.md`: your steps, files, skills and deliverables. If something is not in it or your packet, ask; do not guess.

@@ -4,7 +4,7 @@ import argparse, datetime as dt, hashlib, json, os, shutil, subprocess, sys, tem
 from pathlib import Path
 
 class Err(Exception): pass
-# Owner-authorized, run-scoped cover for Claude while unavailable.
+# Owner-authorized, run-scoped overrides; motion defaults to Muse.
 COVER = {"06-art": ("Claude", "Muse/Subhajit"),
          "08-motion": ("Claude", "Muse/Subhajit"),
          "12-upload": ("Claude", "ChatGPT")}
@@ -293,7 +293,10 @@ def main(argv=None):
                 if r.st(sid)["state"] != "pending": raise Err("only pending steps may be reassigned; release a claim first")
                 target = cover_agent(sid, x.agent)
                 overrides = r.state.setdefault("agent_overrides", {})
-                if target == "Claude": overrides.pop(sid, None)
+                base = next(v for v in r.wf["steps"] if v["id"] == sid)
+                fmt = r.wf["formats"][r.state.get("format", "short")]
+                default = fmt.get("steps", {}).get(sid, {}).get("agent", base["agent"])
+                if target == default: overrides.pop(sid, None)
                 else: overrides[sid] = target
                 r.state.setdefault("assignment_log", []).append({"step": sid, "from": s["agent"], "to": target, "quote": x.quote.strip(), "at": stamp})
                 r.use(r.state.get("format", "short")); r.save(); print(handoff(r))

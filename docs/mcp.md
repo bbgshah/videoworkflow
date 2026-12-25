@@ -6,7 +6,7 @@
 
 **Starting a run:** only the step 01 agent (Gemini; Muse for clips). Set `"started_by"` to that agent in `state.json`. Every claimed or done step records its `"agent"`; CI fails on a wrong one.
 
-**Run-specific cover:** Only the owner may authorize assigning pending 06-art or 08-motion to Muse, or pending 12-upload to ChatGPT, using the controller reassign command. The persisted agent_overrides in state.json take precedence over default workflow.json for those steps, including claim, completion and artifact ownership. Never change another run or approval gate.
+**Run-specific cover:** Only the owner may authorize assigning pending 06-art to Muse or pending 12-upload to ChatGPT, using the controller reassign command. Motion defaults to Muse; an owner may temporarily reassign it to Claude if needed, then restore Muse. The persisted agent_overrides in state.json take precedence over default workflow.json for those steps, including claim, completion and artifact ownership. Never change another run or approval gate.
 
 **Claim safely:** fetch `runs/<run>/state.json` fresh, change only your own step entry and `revision`, and write it with the single-file "create or update file" call, passing the fetched blob `sha`. Never claim with a multi-file commit tool that auto-rebases.
 

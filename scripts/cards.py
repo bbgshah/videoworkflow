@@ -11,7 +11,7 @@ SETUP = {
             "01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps)."],
  "chatgpt": ["GitHub connector for this repo. Nothing to install."],
  "claude": ["GitHub connector for this repo. 12 also needs a YouTube tool that uploads video; without it, block and give the link for manual upload.",
-            "06 and 08 only: before starting, run `bash scripts/setup-claude.sh` (Node 22.19+, Python 3.10+, internet). Re-run after a sandbox reset.",
+            "06 only (and 08 only if explicitly reassigned): before starting, run `bash scripts/setup-claude.sh` (Node 22.19+, Python 3.10+, internet). Re-run after a sandbox reset.",
             "No git checkout: fetch `scripts/setup-claude.sh`, `scripts/fetch-assets.sh`, `assets/Pidailey-logo.png.b64` and `skills/short/` (same paths) into one folder through the connector, then run it.",
             "Test-render with `skills/short/scripts/b-code-motion-kit.mjs` (`registerBundledFonts`, `renderCodeAnimation`). If you cannot view the frames, say NOT CHECKED."],
  "muse": ["Share every output file through Google Drive: upload with the Composio Drive connector and share as \"Anyone with the link: Viewer\".",
@@ -75,7 +75,7 @@ def card(wf, name):
     if name in ("claude", "chatgpt"):
         out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
     if name == "muse":
-        out.append("\n## Temporary Claude cover (only when assigned in this run's agent_overrides)\nFor 06-art and 08-motion, use the normal production dependencies and the live context packet, with roles/06-art.md or roles/08-motion.md and skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
+        out.append("\n## Art cover and motion setup\nFor 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
     if name == "chatgpt":
         out.append("\n## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)\nUse roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.")
     for fmt, mine in lanes.items():
