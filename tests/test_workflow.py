@@ -55,10 +55,12 @@ class WorkflowTests(unittest.TestCase):
     def test_quality_check_and_finish(self):
         self.finish("01-research", "Gemini"); self.approve("topic")
         for s, a in (("02-hooks", "ChatGPT"), ("03-script", "Claude"), ("04-critic", "Claude")): self.finish(s, a)
+        self.assertEqual(self.run_("block", "--step", "11", "--agent", "Gemini", "--reason", "early"), 2)
         p = self.t / "runs/r1/state.json"; d = json.loads(p.read_text())
         for k, v in d["steps"].items():
             if k != "11-quality-check": v["state"] = "done"
         p.write_text(json.dumps(d))
+        (self.t / "runs/r1/artifacts.json").write_text(json.dumps({"artifacts": [{"id": "f", "type": "final_video", "verified": True, "file": "f.mp4", "location": "x"}]}))
         self.assertEqual(self.run_("block", "--step", "11", "--agent", "Gemini", "--reason", "bad audio"), 0, self.err)
         self.assertEqual(json.loads(p.read_text())["steps"]["10-render-qa"]["state"], "pending")
         self.assertEqual(self.run_("finish", "--owner-authorized"), 2)

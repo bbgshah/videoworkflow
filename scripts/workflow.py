@@ -219,6 +219,7 @@ def main(argv=None):
                 s = r.step(x.step); check_agent(s, x.agent)
                 if r.st(s["id"])["state"] == "done": raise Err("step already done")
                 if s["id"] == "11-quality-check":  # fail: send back to render
+                    if r.blockers(s): raise Err("; ".join(r.blockers(s)))
                     r.state["steps"]["10-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
                     r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
                     r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
