@@ -86,6 +86,17 @@ class Run:
         if self.steps["09-render-qa"]["gate"] == "render":
             self.state["approvals"]["render"] = "pending"
             self.state.pop("render_backend", None)
+    def reset_render(self, stamp, reason):
+        # A new render invalidates all downstream decisions and render outputs,
+        # but keeps approved script, art, narration, motion and old files.
+        for sid in ("09-render-qa", "10-package", "11-quality-check", "12-upload"):
+            self.state["steps"][sid] = {"state": "pending", "updated": stamp}
+        self.state["steps"]["09-render-qa"]["note"] = reason
+        self.reset_render_choice()
+        self.state["approvals"]["final"] = "pending"
+        self.arts["artifacts"] = [a for a in self.arts["artifacts"] if a["type"] not in ("timestamps", "final_video")]
+        jdump(self.dir / "artifacts.json", self.arts)
+        self.save()
     def blockers(self, s):
         out = [f"dependency {d} not done" for d in s["deps"] if self.st(d)["state"] != "done"]
         if not self.gate_approved(s): out.append(f"owner approval '{s['gate']}' pending" + (" (choose internal or colab)" if s["gate"] == "render" else ""))
@@ -208,7 +219,7 @@ def main(argv=None):
         if n != "validate": c.add_argument("--run", required=True)
         if n in ("claim", "complete", "block", "context", "release", "reassign"): c.add_argument("--step", required=True)
         if n in ("claim", "complete", "block", "reassign"): c.add_argument("--agent", required=True)
-        if n in ("claim", "complete", "block", "approve", "release", "reassign"): c.add_argument("--expect-revision", type=int)
+        if n in ("claim", "complete", "block", "approve", "release", "reassign", "reject"): c.add_argument("--expect-revision", type=int)
         if n in ("approve", "release", "finish", "reject", "reassign"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default=""); cmds["init"].add_argument("--agent", default="")
     cmds["status"].add_argument("--write", action="store_true")
@@ -285,23 +296,15 @@ def main(argv=None):
                     r.save(); print(handoff(r))
                 elif s["id"] == "11-quality-check":  # fail: send back to render
                     if r.blockers(s): raise Err("; ".join(r.blockers(s)))
-                    r.state["steps"]["09-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
-                    r.reset_render_choice()
-                    r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
-                    r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
-                    jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
+                    if r.st("12-upload")["state"] not in ("pending", "blocked"): raise Err(f"12-upload is {r.st('12-upload')['state']}")
+                    r.reset_render(stamp, "QC fail: " + x.reason); print(handoff(r))
                 else:
                     r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
             elif x.cmd == "reject":
                 if not x.owner_authorized: raise Err("reject needs --owner-authorized")
                 if r.st("11-quality-check")["state"] != "done": raise Err("11-quality-check not done")
                 if r.st("12-upload")["state"] not in ("pending", "blocked"): raise Err(f"12-upload is {r.st('12-upload')['state']}")
-                for k in ("09-render-qa", "11-quality-check", "12-upload"): r.state["steps"][k] = {"state": "pending", "updated": stamp}
-                r.state["steps"]["09-render-qa"]["note"] = "Owner rejected: " + x.reason
-                r.reset_render_choice()
-                r.state["approvals"]["final"] = "pending"
-                r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
-                jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
+                r.reset_render(stamp, "Owner requested rerender: " + x.reason); print(handoff(r))
             elif x.cmd == "finish":
                 if not x.owner_authorized: raise Err("finish needs --owner-authorized")
                 if r.state["approvals"].get("final") != "approved": raise Err("final approval pending")

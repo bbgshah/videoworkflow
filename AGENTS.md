@@ -14,7 +14,7 @@ Default assignments, dependencies and gates live in `workflow.json`. Owner-autho
 - Claim before work. Write only your report, your artifacts and state via `scripts/workflow.py`.
 - Run scripts; do not read their source.
 - Load only your step's skills, and only the parts for your step. `artifact add|verify` need `--agent`.
-- Owner rejects a passed video: `workflow.py reject --run <run> --reason "..." --owner-authorized` (back to render).
+- Owner rejects a passed video: `workflow.py reject --run <run> --reason "..." --owner-authorized` (back to render: reset 09–12 and render/final approvals, keep 01–08 and existing files; invalidate registered render outputs).
 - Never publish, schedule, upload to YouTube or spend paid credits. Only exception: the assigned uploader in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
 - Never fabricate results, assets or analytics. Label theories and leaks. State gaps before building.
 - Original work only: no copied footage, scripts or characters. A public link is not a reuse right.

@@ -65,7 +65,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("block", "--step", "11", "--agent", "Muse", "--reason", "early"), 2)
         p = self.t / "runs/r1/state.json"; d = json.loads(p.read_text())
         for k, v in d["steps"].items():
-            if k != "11-quality-check": v["state"] = "done"
+            if k not in ("11-quality-check", "12-upload"): v["state"] = "done"
         p.write_text(json.dumps(d))
         (self.t / "runs/r1/artifacts.json").write_text(json.dumps({"artifacts": [{"id": "f", "type": "final_video", "verified": True, "file": "f.mp4", "location": "x"}]}))
         self.assertEqual(self.run_("block", "--step", "11", "--agent", "Muse", "--reason", "bad audio"), 0, self.err)
@@ -205,6 +205,29 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(r.state["approvals"]["render"], "pending")
         self.assertNotIn("render_backend", r.state)
         self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+
+    def test_rerender_invalidates_package_and_render_outputs(self):
+        r = self.seed_render_ready()
+        self.assertEqual(self.run_("approve", "--gate", "render", "--backend", "internal", "--owner-authorized", "--quote", "Internal"), 0)
+        r = W.Run(self.t, "r1").load()
+        for sid in ("09-render-qa", "10-package", "11-quality-check"):
+            r.state["steps"][sid] = {"state": "done", "agent": r.steps[sid]["agent"]}
+            self.report(sid)
+        for kind in ("timestamps", "final_video"):
+            r.arts["artifacts"].append({"id": kind, "type": kind, "verified": True, "file": "test", "location": "x"})
+        W.jdump(r.dir / "artifacts.json", r.arts); r.save()
+        before = W.Run(self.t, "r1").load()
+        self.assertEqual(self.run_("reject", "--reason", "test reset", "--owner-authorized", "--expect-revision", str(before.state["revision"])), 0)
+        after = W.Run(self.t, "r1").load()
+        for sid in list(after.steps)[:8]:
+            self.assertEqual(before.st(sid), after.st(sid))
+        for sid in list(after.steps)[8:]:
+            self.assertEqual(after.st(sid)["state"], "pending")
+        self.assertEqual(set(a["type"] for a in after.arts["artifacts"]), {"thumbnail", "narration"})
+        self.assertEqual(after.state["approvals"]["render"], "pending")
+        self.assertEqual(after.state["approvals"]["final"], "pending")
+        self.assertEqual(self.run_("claim", "--step", "09", "--agent", "Muse"), 2)
+        self.assertTrue((after.dir / "09-render-qa.md").exists())  # no deletion of prior files
 
     def test_render_card_order(self):
         import cards

@@ -38,7 +38,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Render selection (Short/Video, after motion): `python3 scripts/workflow.py approve --run <run> --gate render --backend internal|colab --owner-authorized --quote "your exact choice"`.
 5. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
-6. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
+6. To send a quality-checked video back to render (reset steps 09–12 and render/final approvals, preserve steps 01–08 and old files): `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
 7. After the assigned uploader uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
 8. Temporary Claude cover for an existing run only: `python3 scripts/workflow.py reassign --run <run> --step 06-art --agent Muse --owner-authorized --quote "owner words"` (also 12-upload → ChatGPT). Motion is now assigned to Muse by default. Restore pending art/upload with `--agent Claude`, or motion with `--agent Muse`. The default assignments, other runs and approval gates remain unchanged.

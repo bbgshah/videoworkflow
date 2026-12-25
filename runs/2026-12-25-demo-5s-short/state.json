@@ -6,11 +6,12 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 36,
+ "revision": 37,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
-  "final": "pending"
+  "final": "pending",
+  "render": "pending"
  },
  "approval_log": [
   {
@@ -82,28 +83,21 @@
    "note": ""
   },
   "09-render-qa": {
-   "state": "done",
-   "agent": "Muse",
-   "claimed_at": "2026-12-25T19:35:48+00:00",
-   "updated": "2026-12-25T19:35:52+00:00",
-   "note": ""
+   "state": "pending",
+   "updated": "2026-12-25T19:56:37+00:00",
+   "note": "Owner requested rerender: Reset to step 8 to test the new render backend selection and Muse card"
   },
   "10-package": {
-   "state": "done",
-   "agent": "ChatGPT",
-   "claimed_at": "2026-12-25T19:38:43+00:00",
-   "updated": "2026-12-25T19:39:56+00:00",
-   "note": ""
+   "state": "pending",
+   "updated": "2026-12-25T19:56:37+00:00"
   },
   "11-quality-check": {
-   "state": "done",
-   "agent": "Muse",
-   "claimed_at": "2026-12-25T19:42:26+00:00",
-   "updated": "2026-12-25T19:42:47+00:00",
-   "note": ""
+   "state": "pending",
+   "updated": "2026-12-25T19:56:37+00:00"
   },
   "12-upload": {
-   "state": "pending"
+   "state": "pending",
+   "updated": "2026-12-25T19:56:37+00:00"
   }
  },
  "agent_overrides": {

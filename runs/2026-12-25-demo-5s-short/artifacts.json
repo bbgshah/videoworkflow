@@ -33,40 +33,6 @@
    "verified": true,
    "verified_by": "",
    "verified_at": "2026-12-25T19:31:09+00:00"
-  },
-  {
-   "id": "timestamps",
-   "type": "timestamps",
-   "file": "words.json",
-   "location": "runs/2026-12-25-demo-5s-short/render/words.json",
-   "size": 435,
-   "sha256": "9b32b920effe6c57ce5f20be8e1dc43dbc1c06a8826fd45abe2f32b09aa026bb",
-   "duration": null,
-   "source": "",
-   "license": "",
-   "generated": true,
-   "stored": true,
-   "accessible": true,
-   "verified": true,
-   "verified_by": "",
-   "verified_at": "2026-12-25T19:35:51+00:00"
-  },
-  {
-   "id": "final-video",
-   "type": "final_video",
-   "file": "final.mp4",
-   "location": "https://drive.google.com/file/d/1yqmuzlOIiI2BawCNi8VAFGh4yGA08t1-/view?usp=drivesdk",
-   "size": 414224,
-   "sha256": "f88c50a2fe24a7bf52cf26673fde44922499b25f67070618ca1602c074a02dca",
-   "duration": 6.53,
-   "source": "",
-   "license": "",
-   "generated": true,
-   "stored": true,
-   "accessible": true,
-   "verified": true,
-   "verified_by": "",
-   "verified_at": "2026-12-25T19:35:52+00:00"
   }
  ]
 }
