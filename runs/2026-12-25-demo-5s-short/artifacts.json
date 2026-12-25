@@ -1,0 +1,21 @@
+{
+ "artifacts": [
+  {
+   "id": "thumbnail",
+   "type": "thumbnail",
+   "file": "thumbnail.svg",
+   "location": "runs/2026-12-25-demo-5s-short/art/thumbnail.svg",
+   "size": 2189,
+   "sha256": "55c8025a4988e34aea7b3c48cf0ba4a3cc92be8597f63c4eaa816ce1fab2369a",
+   "duration": null,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T19:20:09+00:00"
+  }
+ ]
+}
