@@ -2,9 +2,11 @@
 
 **With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (Muse motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
 
-**Claim safely (compare-and-swap):** update `runs/<run>/state.json` with the single-file "create or update file" call, passing the blob `sha` you fetched. A stale sha is rejected: refetch and re-check. Do not claim with a multi-file commit tool that auto-rebases, as it can overwrite another claim.
+**Claim safely:** fetch `runs/<run>/state.json` fresh, change only your own step entry and `revision`, and write it with the single-file "create or update file" call, passing the fetched blob `sha`. Never claim with a multi-file commit tool that auto-rebases.
 
-**Without code execution:** read `workflow.json`, `state.json` and your inputs. Claim only if every dependency is `done`, the gate is approved, needed artifacts are `verified` and your step is `pending`. Set `{"state":"claimed","agent":"...","claimed_at":"<ISO UTC+00:00>"}`, increment `revision`, write with sha. To finish: commit your report, then set `done` the same way. Never set `verified` by hand. `STATUS.md` may lag; `state.json` wins. CI validates.
+**Then verify (required, also covers write tools that retry on conflict):** open the diff of your commit. It must change only your step entry and `revision`, and `revision` must be exactly one higher. Then you hold the claim. If it changed or removed anything else, restore those entries from the parent commit (same method), verify again, and tell the owner. A tool that retries is not a reason to block.
+
+**Without code execution:** read `workflow.json`, `state.json` and your inputs. Claim only if every dependency is `done`, the gate is approved, needed artifacts are `verified` and your step is `pending`. Set `{"state":"claimed","agent":"...","claimed_at":"<ISO UTC+00:00>"}`, increment `revision`, write with sha and verify as above. To finish: commit your report, then set `done` the same way. Never set `verified` by hand. `STATUS.md` may lag; `state.json` wins. CI validates.
 
 **Approvals without code execution:** only after the owner says yes, set `approvals.<gate>` to `approved`, append `{"gate","quote","at"}` to `approval_log` with their exact words, and increment `revision`.
 
