@@ -16,6 +16,23 @@
    "verified": true,
    "verified_by": "",
    "verified_at": "2026-12-25T04:29:54+00:00"
+  },
+  {
+   "id": "narration",
+   "type": "narration",
+   "file": "narration_2026_12_25_demo_1sec.wav",
+   "location": "https://drive.google.com/file/d/187MYB4Ke7MDaEOU93u8rT2v6YdOKu-Yg/view?usp=drivesdk",
+   "size": 17324,
+   "sha256": "19dedbef081806149a8ad65c1347befb0e0df3b134548e32379a24ad642fd770",
+   "duration": 0.36,
+   "source": "Gemini TTS (Charon, en-US)",
+   "license": "generated",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": false,
+   "verified_by": "",
+   "verified_at": null
   }
  ]
 }
