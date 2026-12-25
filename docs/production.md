@@ -26,8 +26,5 @@ Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated �
 ## Cleanup
 Completing the analyst step (after final approval and memory recording) deletes the run folder automatically. No archive.
 
-## Commands
-Not for Shorts. Optional FFmpeg final pass: `python3 templates/stickman/render.py --video scenes.mp4 --narration voice.wav --words words.json --logo logo.png [--music bed.mp3] --out final.mp4`. Style and safe zones: `templates/stickman/style.json`. Other formats keep using their own skills.
-
 ## Learning
 Analyst: `python3 scripts/memory.py record ...` with real Studio numbers only. Scores stay heuristic until calibrated.
