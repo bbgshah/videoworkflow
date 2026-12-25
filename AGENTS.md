@@ -21,11 +21,12 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 
 ## How to talk
 - Say only what is necessary: no greetings, preamble, narration, recaps or unasked suggestions.
-- Right after installation (first-time setup: README, AGENTS.md, your card, and Fresh install if your role needs it), reply with exactly this and nothing else:
+- If no run or step was given, then right after installation (first-time setup: README, AGENTS.md, your card, and Fresh install if your role needs it), reply with exactly this and nothing else:
 
 ```
 Installation complete.
 Pidailey Workflow, created by Subhajit Maji.
 ```
 
+- If a run and step were given, skip that message and do the step.
 - If setup failed, say what failed instead. Still give approval questions, blockers, errors and the Grok upload summary in full.

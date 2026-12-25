@@ -1,7 +1,7 @@
 # Pidailey Workflow
 
 ## Agents: start here
-Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. After setup, reply only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
+Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. If no run or step was given, reply after setup only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. If one was given, do that step. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
 
 | You are | Your card |
 |---|---|
@@ -10,8 +10,6 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 | Claude | [agents/claude.md](agents/claude.md) |
 | Muse/Subhajit | [agents/muse.md](agents/muse.md) |
 | Grok | [agents/grok.md](agents/grok.md) |
-
-> First time on this machine? Follow **Fresh install** (below) for your role before any other work. Skip it if already set up.
 
 Shorts, Clips and Videos produced by five agents with three owner approvals (topic, storyline, final). Grok uploads.
 
@@ -42,7 +40,7 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
 6. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
-Policy: `AGENTS.md` · Workflow: `workflow.json` · Setup: `docs/setup.md` · No checkout: `docs/mcp.md` · Production: `docs/production.md` · Licenses: `LICENSES.md`, `VERSIONS.md`
+Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Setup: [docs/setup.md](docs/setup.md) · No checkout: [docs/mcp.md](docs/mcp.md) · Production: [docs/production.md](docs/production.md) · Licenses: [LICENSES.md](LICENSES.md), [VERSIONS.md](VERSIONS.md)
 
 ## Fresh install
 
@@ -53,7 +51,7 @@ Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
 
 ### Muse (production)
 1. Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
-2. rea-video at the commit in `VERSIONS.md`.
+2. rea-video at the commit in `VERSIONS.md` ([install commands](references/rea-video.md)).
 3. `bash scripts/fetch-assets.sh` (required: downloads fonts, style references, music and SFX into `skills/short/assets/`, and restores the logo; can take several minutes).
 4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
 5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
@@ -83,4 +81,4 @@ Connect a YouTube connector, and GitHub access to this repo.
 ### Clip only
 Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).
 
-Details: `docs/setup.md`, `references/assets-manifest.md`.
+Details: [docs/setup.md](docs/setup.md), [references/assets-manifest.md](references/assets-manifest.md).
