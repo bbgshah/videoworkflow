@@ -1,4 +1,4 @@
-# 07-motion Motion Designer (Muse/Subhajit)
+# 07-motion Motion Designer (Claude)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

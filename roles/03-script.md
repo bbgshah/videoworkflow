@@ -1,4 +1,4 @@
-# 03-script Scriptwriter (Claude)
+# 03-script Scriptwriter (Gemini)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

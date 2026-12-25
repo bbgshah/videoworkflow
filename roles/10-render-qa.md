@@ -1,4 +1,4 @@
-# 10-render-qa Render / QA (Muse/Subhajit)
+# 10-render-qa Render / QA (Muse)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

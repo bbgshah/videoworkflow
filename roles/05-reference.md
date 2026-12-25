@@ -1,4 +1,4 @@
-# 05-reference Reference Analyst (Muse/Subhajit)
+# 05-reference Reference Analyst (Muse)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

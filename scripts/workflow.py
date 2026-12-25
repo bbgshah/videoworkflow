@@ -220,7 +220,12 @@ def main(argv=None):
             elif x.cmd == "block":
                 s = r.step(x.step); check_agent(s, x.agent)
                 if r.st(s["id"])["state"] == "done": raise Err("step already done")
-                if s["id"] == "11-quality-check":  # fail: send back to render
+                if s["id"] == "04-critic" and not r.st("03-script").get("note", "").startswith("Critic fail"):  # one revision
+                    if r.blockers(s): raise Err("; ".join(r.blockers(s)))
+                    r.state["steps"]["03-script"] = {"state": "pending", "updated": stamp, "note": "Critic fail: " + x.reason}
+                    r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}
+                    r.save(); print(handoff(r))
+                elif s["id"] == "11-quality-check":  # fail: send back to render
                     if r.blockers(s): raise Err("; ".join(r.blockers(s)))
                     r.state["steps"]["10-render-qa"] = {"state": "pending", "updated": stamp, "note": "QC fail: " + x.reason}
                     r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp}

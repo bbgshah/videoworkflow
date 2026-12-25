@@ -12,7 +12,7 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 
 Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final). Claude uploads.
 
-Flow: research → [topic] → hook → script → critic → [storyline] → reference, voice (independent) → art → packaging (needs thumbnail), motion (needs real narration) → render/QA → quality check → [final] → upload.
+Flow: research → [topic] → hook → script → critic → [storyline] → voice → reference → art → packaging (needs thumbnail), motion → render/QA → quality check → [final] → upload.
 
 At upload, Claude first shows a video summary with scores and quality checks, then offers Download, Upload or Both. Uploads ask publish now, schedule or private, then "Confirm post?". Download alone leaves the upload step open.
 
@@ -23,10 +23,10 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 
 | Agent | Short / Video | Clip |
 |---|---|---|
-| Gemini | research, voice | none |
-| ChatGPT | hooks, packaging | packaging |
-| Claude | script, critic, quality check, upload | quality check, upload |
-| Muse/Subhajit | reference, art, motion, render/QA | research, clip plan, cut, render/QA |
+| Gemini | research, script, voice | none |
+| ChatGPT | hooks, critic, packaging | packaging |
+| Claude | art, motion, upload | upload |
+| Muse/Subhajit | reference, render/QA, quality check | research, clip plan, cut, render/QA, quality check |
 
 Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
 

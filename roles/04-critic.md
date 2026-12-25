@@ -1,4 +1,4 @@
-# 04-critic Critic (Claude)
+# 04-critic Critic (ChatGPT)
 
 Deliverable: your step's `done` in workflow.json (in the task packet).
 

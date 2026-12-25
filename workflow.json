@@ -44,7 +44,7 @@
   {
    "id": "03-script",
    "role": "Scriptwriter",
-   "agent": "Claude",
+   "agent": "Gemini",
    "deps": [
     "02-hooks"
    ],
@@ -64,7 +64,7 @@
   {
    "id": "04-critic",
    "role": "Critic",
-   "agent": "Claude",
+   "agent": "ChatGPT",
    "deps": [
     "03-script"
    ],
@@ -77,25 +77,8 @@
     "yt_script"
    ],
    "report": "04-critic.md",
-   "done": "pass/fix verdict, ranked issues by beat, exact line changes, final approved script text.",
+   "done": "pass/fix verdict, ranked issues by beat, exact line changes, final approved script text. Score the script out of 100; pass is 80 or more. Below 80: `workflow.py block` with the reasons, which sends it back to the scriptwriter once.",
    "role_file": "roles/04-critic.md"
-  },
-  {
-   "id": "05-reference",
-   "role": "Reference Analyst",
-   "agent": "Muse/Subhajit",
-   "deps": [
-    "04-critic"
-   ],
-   "gate": "storyline",
-   "inputs": [
-    "03-script:full",
-    "04-critic"
-   ],
-   "skills": [],
-   "report": "05-reference.md",
-   "done": "Shot table, pacing/caption/audio notes, match/gap statement. See references/rea-video.md.",
-   "role_file": "roles/05-reference.md"
   },
   {
    "id": "08-voice",
@@ -117,9 +100,27 @@
    "role_file": "roles/08-voice.md"
   },
   {
+   "id": "05-reference",
+   "role": "Reference Analyst",
+   "agent": "Muse/Subhajit",
+   "deps": [
+    "04-critic",
+    "08-voice"
+   ],
+   "gate": "storyline",
+   "inputs": [
+    "03-script:full",
+    "04-critic"
+   ],
+   "skills": [],
+   "report": "05-reference.md",
+   "done": "Shot table, pacing/caption/audio notes, match/gap statement. See references/rea-video.md.",
+   "role_file": "roles/05-reference.md"
+  },
+  {
    "id": "06-art",
    "role": "Art Director",
-   "agent": "Muse/Subhajit",
+   "agent": "Claude",
    "deps": [
     "05-reference"
    ],
@@ -132,7 +133,7 @@
     "short"
    ],
    "report": "06-art.md",
-   "done": "Painted asset set in one style, contact sheet, thumbnail base; register the thumbnail base as artifact type `thumbnail` with its muse.ai temporary link as `--location`, and put that link in the report for ChatGPT.",
+   "done": "Code-drawn art as SVG committed under runs/<run>/art/, including the thumbnail base; register that SVG as artifact `thumbnail` with its repo path as --location. Muse renders it.",
    "produces": [
     "thumbnail"
    ],
@@ -141,7 +142,7 @@
   {
    "id": "07-motion",
    "role": "Motion Designer",
-   "agent": "Muse/Subhajit",
+   "agent": "Claude",
    "deps": [
     "06-art",
     "08-voice"
@@ -155,12 +156,9 @@
     "short"
    ],
    "report": "07-motion.md",
-   "done": "Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.",
+   "done": "Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview.",
    "needs": [
     "narration"
-   ],
-   "produces": [
-    "timestamps"
    ],
    "role_file": "roles/07-motion.md"
   },
@@ -183,7 +181,7 @@
     "vyral_captions_and_ctas"
    ],
    "report": "09-package.md",
-   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render.",
+   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the muse.ai link in 06-art; if it will not open, ask for a fresh link), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.",
    "role_file": "roles/09-package.md"
   },
   {
@@ -205,13 +203,13 @@
     "short"
    ],
    "report": "10-render-qa.md",
-   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive).",
+   "done": "First present references/render-status-card.html (before claim or render). Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Put a fresh muse.ai temporary link for the MP4 and the thumbnail in the report (not Google Drive). Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/.",
    "needs": [
     "narration",
-    "timestamps",
     "thumbnail"
    ],
    "produces": [
+    "timestamps",
     "final_video"
    ],
    "role_file": "roles/10-render-qa.md"
@@ -219,7 +217,7 @@
   {
    "id": "11-quality-check",
    "role": "Quality Check",
-   "agent": "Claude",
+   "agent": "Muse/Subhajit",
    "deps": [
     "10-render-qa"
    ],
@@ -231,7 +229,7 @@
    ],
    "skills": [],
    "report": "11-quality-check.md",
-   "done": "Check the final video from its muse.ai link (frames, audio measurements, transcript); state anything you could not see or hear. PASS/FAIL, issues with timestamps, title/thumbnail match. On FAIL use block to send it back to render.",
+   "done": "Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check.",
    "needs": [
     "final_video"
    ],
