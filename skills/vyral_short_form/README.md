@@ -34,4 +34,4 @@ This free skill works from general patterns. The paid product at [vyralcontent.c
 
 ## License
 
-MIT. See [LICENSE](../../LICENSE).
+MIT. See [LICENSE](LICENSE).

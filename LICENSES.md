@@ -10,7 +10,7 @@ references) and the original skills `short` and `clip` are the owner's.
 | `mkt_social` | coreyhaines31/marketingskills | MIT |
 | `vyral_*` (4) | vyralcontent/content-skills | MIT (promo banner for vyralcontent.com inside skill files) |
 | `ffmpeg_skill` | kajisho5/ffmpeg-skill | MIT |
-| `short` | Owner original (B2 watercolor model) | Owner — audio credits in skill's `audio-credits-*.md` (CC0 tracks) |
+| `short` | Owner original (B2 watercolor model) | Owner — audio is mixed: CC0 and CC BY 4.0 (e.g. Kevin MacLeod; credit required). Check `audio-credits-*.md` per track |
 
 External tools referenced but **not** bundled (install locally, own licenses apply):
 rea-video (JuneYaooo/rea-video),
