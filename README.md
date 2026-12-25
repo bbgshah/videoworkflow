@@ -1,7 +1,7 @@
 # Pidailey Workflow
 
 ## Agents: start here
-Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. No run ID yet: say you are ready and stop.
+Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. After setup, reply only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
 
 | You are | Your card |
 |---|---|

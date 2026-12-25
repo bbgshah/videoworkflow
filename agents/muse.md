@@ -6,7 +6,7 @@ Your steps: 01-research, 03-script, 05-reference, 06-art, 07-motion, 10-render-q
 
 ## Every time
 1. Read `AGENTS.md` and this file. Do not explore the repo.
-2. No run ID or step given: reply `Ready as Muse/Subhajit. Send run ID and step.` and stop.
+2. No run ID or step given: reply only with the installation message in `AGENTS.md` (How to talk) and stop.
 3. Read `runs/<run>/state.json` for the format and state. Step not listed here: reply `Please report to "<agent>" for that.` and stop.
 4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.
 5. Claim before work: `workflow.py claim --run <run> --step <step> --agent Muse`. Blocked: say why and stop.

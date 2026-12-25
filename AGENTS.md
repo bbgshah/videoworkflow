@@ -18,3 +18,14 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 - Natural narration duration. Never time-stretch or pause-compress to fit a plan.
 - Hook in the first 1–3 s (action + curiosity, no intro). Single lower caption line, no box. Small transparent logo top-right only. Visuals change on the spoken beat. One art style per video.
 - Replies are short: result, files/commit, then only `Done, go to (Agent) for (Task).` (no copy-paste prompt), or `Blocked / approval needed: <decision>`.
+
+## How to talk
+- Say only what is necessary: no greetings, preamble, narration, recaps or unasked suggestions.
+- Right after installation (first-time setup: README, AGENTS.md, your card, and Fresh install if your role needs it), reply with exactly this and nothing else:
+
+```
+Installation complete.
+Pidailey Workflow, created by Subhajit Maji.
+```
+
+- If setup failed, say what failed instead. Still give approval questions, blockers, errors and the Grok upload summary in full.
