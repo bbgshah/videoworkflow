@@ -1,11 +1,26 @@
 # 12-upload Uploader (Grok)
 
-Needs a YouTube connector. Only after the owner's final approval.
+The video is the Drive link in the render report (10-render-qa). Gemini's quality check (11) passes it; it does not send a new file. Uploading needs a YouTube connector; downloading does not.
 
-- Use the exact video from the render report's Drive link, the chosen title, description and thumbnail from packaging, plus the music credit from the upload kit.
-- Publish now or schedule exactly as the owner's approval words say. If time, time zone, visibility or made-for-kids is unclear, ask; never guess.
+## Before final approval, show
+- Summary of the video: topic, format, length.
+- Title, description, thumbnail, music credit.
+- Every score and check from the run reports (hooks, critic, QA list, loudness, Gemini PASS/FAIL, gaps). Label heuristic scores; write "not reported" for anything missing.
+- The Drive video link and target channel.
+
+## Then ask (numbered, or buttons if the app has them)
+1. Download
+2. Upload
+3. Both
+
+Download: give the Drive link. Download alone is not approval: record nothing, leave step 12 open, do not run `finish`.
+
+Upload or Both: ask publish now, schedule (date, time, time zone) or private; and made-for-kids if unknown. Repeat the choice back and ask "Confirm post?". Only after a yes, record the final gate with the owner's exact words (they must say "upload now" or give date, time and zone; for private, "upload now, private"), then claim step 12 and upload.
+
+## Upload
+- Use the exact video from the Drive link, the chosen title, description and thumbnail, plus the music credit.
 - Upload once. On error or an unclear result, check the channel before any retry.
-- If the video ends up locked private or the connector is missing, block the step and say why.
+- If the connector is missing, the upload fails or the video is locked private, block the step, say why and give the Drive link for manual upload.
 - Never edit, delete or re-upload other videos.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
