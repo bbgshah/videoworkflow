@@ -1,98 +1,100 @@
 {
- "run": "2026-12-25-first-nuclear-bomb-test",
- "format": "short",
- "brief": "First nuclear bomb test, 10 second shorts",
- "started_by": "Gemini",
- "revision": 28,
- "approvals": {
-  "topic": "approved",
-  "storyline": "approved",
-  "final": "pending"
- },
- "approval_log": [
-  {
-   "gate": "topic",
-   "quote": "1",
-   "at": "2026-12-25T11:54:35+00:00"
+  "run": "2026-12-25-first-nuclear-bomb-test",
+  "format": "short",
+  "brief": "First nuclear bomb test, 10 second shorts",
+  "started_by": "Gemini",
+  "revision": 29,
+  "approvals": {
+    "topic": "approved",
+    "storyline": "approved",
+    "final": "pending"
   },
-  {
-   "gate": "storyline",
-   "quote": "I approve the revised final script.",
-   "at": "2026-12-25T12:15:57.004+00:00"
+  "approval_log": [
+    {
+      "gate": "topic",
+      "quote": "1",
+      "at": "2026-12-25T11:54:35+00:00"
+    },
+    {
+      "gate": "storyline",
+      "quote": "I approve the revised final script.",
+      "at": "2026-12-25T12:15:57.004+00:00"
+    }
+  ],
+  "steps": {
+    "01-research": {
+      "state": "done",
+      "agent": "Gemini",
+      "claimed_at": "2026-12-25T11:53:00+00:00",
+      "completed_at": "2026-12-25T11:53:35+00:00",
+      "report": "01-research.md"
+    },
+    "02-hooks": {
+      "state": "done",
+      "agent": "ChatGPT",
+      "claimed_at": "2026-12-25T12:08:36.530+00:00",
+      "completed_at": "2026-12-25T12:09:07.092+00:00",
+      "report": "02-hooks.md"
+    },
+    "03-script": {
+      "state": "done",
+      "agent": "Gemini",
+      "claimed_at": "2026-12-25T12:11:05+00:00",
+      "completed_at": "2026-12-25T12:11:30+00:00",
+      "report": "03-script.md"
+    },
+    "04-critic": {
+      "state": "done",
+      "agent": "ChatGPT",
+      "claimed_at": "2026-12-25T12:13:58.999+00:00",
+      "completed_at": "2026-12-25T12:14:53.154+00:00",
+      "report": "04-critic.md"
+    },
+    "05-reference": {
+      "state": "done",
+      "agent": "Muse",
+      "claimed_at": "2026-12-25T12:17:00+00:00",
+      "updated": "2026-12-25T12:17:13+00:00",
+      "note": ""
+    },
+    "06-art": {
+      "state": "done",
+      "agent": "Claude",
+      "claimed_at": "2026-12-25T12:37:27+00:00",
+      "updated": "2026-12-25T12:38:25+00:00",
+      "note": ""
+    },
+    "07-voice": {
+      "state": "done",
+      "agent": "Gemini",
+      "claimed_at": "2026-12-25T12:40:25+00:00",
+      "completed_at": "2026-12-25T12:41:25+00:00",
+      "report": "07-voice.md"
+    },
+    "08-motion": {
+      "state": "done",
+      "agent": "Claude",
+      "claimed_at": "2026-12-25T12:59:49+00:00",
+      "updated": "2026-12-25T12:59:49+00:00",
+      "note": ""
+    },
+    "09-render-qa": {
+      "state": "done",
+      "agent": "Muse",
+      "claimed_at": "2026-12-25T13:01:10+00:00",
+      "updated": "2026-12-25T13:03:28+00:00",
+      "note": ""
+    },
+    "10-package": {
+      "state": "claimed",
+      "agent": "ChatGPT",
+      "claimed_at": "2026-12-25T13:15:50.450+00:00"
+    },
+    "11-quality-check": {
+      "state": "pending"
+    },
+    "12-upload": {
+      "state": "pending"
+    }
   }
- ],
- "steps": {
-  "01-research": {
-   "state": "done",
-   "agent": "Gemini",
-   "claimed_at": "2026-12-25T11:53:00+00:00",
-   "completed_at": "2026-12-25T11:53:35+00:00",
-   "report": "01-research.md"
-  },
-  "02-hooks": {
-   "state": "done",
-   "agent": "ChatGPT",
-   "claimed_at": "2026-12-25T12:08:36.530+00:00",
-   "completed_at": "2026-12-25T12:09:07.092+00:00",
-   "report": "02-hooks.md"
-  },
-  "03-script": {
-   "state": "done",
-   "agent": "Gemini",
-   "claimed_at": "2026-12-25T12:11:05+00:00",
-   "completed_at": "2026-12-25T12:11:30+00:00",
-   "report": "03-script.md"
-  },
-  "04-critic": {
-   "state": "done",
-   "agent": "ChatGPT",
-   "claimed_at": "2026-12-25T12:13:58.999+00:00",
-   "completed_at": "2026-12-25T12:14:53.154+00:00",
-   "report": "04-critic.md"
-  },
-  "05-reference": {
-   "state": "done",
-   "agent": "Muse",
-   "claimed_at": "2026-12-25T12:17:00+00:00",
-   "updated": "2026-12-25T12:17:13+00:00",
-   "note": ""
-  },
-  "06-art": {
-   "state": "done",
-   "agent": "Claude",
-   "claimed_at": "2026-12-25T12:37:27+00:00",
-   "updated": "2026-12-25T12:38:25+00:00",
-   "note": ""
-  },
-  "07-voice": {
-   "state": "done",
-   "agent": "Gemini",
-   "claimed_at": "2026-12-25T12:40:25+00:00",
-   "completed_at": "2026-12-25T12:41:25+00:00",
-   "report": "07-voice.md"
-  },
-  "08-motion": {
-   "state": "done",
-   "agent": "Claude",
-   "claimed_at": "2026-12-25T12:59:49+00:00",
-   "updated": "2026-12-25T12:59:49+00:00",
-   "note": ""
-  },
-  "09-render-qa": {
-   "state": "done",
-   "agent": "Muse",
-   "claimed_at": "2026-12-25T13:01:10+00:00",
-   "updated": "2026-12-25T13:03:28+00:00",
-   "note": ""
-  },
-  "10-package": {
-   "state": "pending"
-  },
-  "11-quality-check": {
-   "state": "pending"
-  },
-  "12-upload": {
-   "state": "pending"
-  }
- }
 }
