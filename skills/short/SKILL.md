@@ -5,6 +5,12 @@ description: "Vertical story Shorts on ANY topic (mystery, science, history, tec
 
 # Stickman Shorts
 
+## Role scope (in this repo)
+
+Do only your step. Art (06): painted assets and thumbnail base. Motion (07): timestamps, timeline, scene code.
+Render/QA (10): render, mix, QA, upload kit. The Script, Hook and Voice sections are reference only: never
+rewrite the approved script or generate narration.
+
 Produce a finished vertical Short on any topic in the B2 colorful hand-drawn
 watercolor world, at 1080×1920, 30 fps. This skill is topic-universal: the styling,
 pacing, sync, caption, watermark, and QA rules below apply whether the story
@@ -38,7 +44,7 @@ or bundle is required.
   copy the credit for any track used into the upload description.
 - `assets/Pidailey-logo.png` — watermark logo.
 - `scripts/align_words.py` — faster-whisper word-timestamp helper.
-- Runtime: Node >= 20 + `@napi-rs/canvas` and `sharp` (see
+- Runtime: Node >= 22.19 + `@napi-rs/canvas` and `sharp` (see
   `package.json`; run `npm install` in the skill folder), FFmpeg/ffprobe
   on PATH, Python 3 + `faster-whisper` for alignment. Every frame is
   rendered individually and piped to FFmpeg `image2pipe`, libx264,
@@ -231,7 +237,7 @@ or bundle is required.
 ## Constraints
 
 - **Never publish, post, schedule, or upload** without the user's
-  explicit approval. **Never use paid credits** (image/TTS providers,
+  explicit approval (in this repo, only step 12 uploads). **Never use paid credits** (image/TTS providers,
   billed Gemini) without explicit approval; the host agent's built-in
   image generation and the Gemini free tier are the default routes.
 - Report remaining quality gaps honestly (e.g. pose-interpolated acting

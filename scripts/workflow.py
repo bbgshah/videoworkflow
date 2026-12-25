@@ -117,6 +117,7 @@ def handoff(r):
     if lines: return "\n".join(lines)
     for s in r.steps.values():
         if r.st(s["id"])["state"] == "pending" and s["gate"] and r.state["approvals"].get(s["gate"]) != "approved" and all(r.st(d)["state"] == "done" for d in s["deps"]):
+            if s["id"] == "12-upload": return f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}). Final approval is asked there.'
             return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
     pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.steps.values() if r.st(s["id"])["state"] == "pending"]
     active = [f"{k}: {v['state']}" for k, v in r.state["steps"].items() if v["state"] in ("claimed", "blocked")]
@@ -153,13 +154,13 @@ def main(argv=None):
     p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     sub = p.add_subparsers(dest="cmd", required=True)
     cmds = {}
-    for n in "init status next claim complete block approve validate context handoff release artifact finish".split():
+    for n in "init status next claim complete block approve validate context handoff release artifact finish reject".split():
         c = cmds[n] = sub.add_parser(n)
         if n != "validate": c.add_argument("--run", required=True)
         if n in ("claim", "complete", "block", "context", "release"): c.add_argument("--step", required=True)
         if n in ("claim", "complete", "block"): c.add_argument("--agent", required=True)
         if n in ("claim", "complete", "block", "approve", "release"): c.add_argument("--expect-revision", type=int)
-        if n in ("approve", "release", "finish"): c.add_argument("--owner-authorized", action="store_true")
+        if n in ("approve", "release", "finish", "reject"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default="")
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
@@ -168,7 +169,8 @@ def main(argv=None):
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
     cmds["release"].add_argument("--force", action="store_true")
-    a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--id", required=True)
+    cmds["reject"].add_argument("--reason", required=True)
+    a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--agent", required=True); a.add_argument("--id", required=True)
     a.add_argument("--type"); a.add_argument("--file"); a.add_argument("--location"); a.add_argument("--source", default=""); a.add_argument("--license", default="")
     a.add_argument("--duration", type=float); a.add_argument("--path", help="local copy to verify"); a.add_argument("--by", default="")
     x = p.parse_args(argv)
@@ -188,7 +190,7 @@ def main(argv=None):
         r.load()
         rev = getattr(x, "expect_revision", None)
         lock = r.dir / ".lock"
-        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish")
+        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish", "reject")
         if mutating:
             try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
             except FileExistsError: raise Err("run is locked by another process")
@@ -226,6 +228,15 @@ def main(argv=None):
                     jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
                 else:
                     r.st(s["id"]).update(state="blocked", note=x.reason, updated=stamp); r.save()
+            elif x.cmd == "reject":
+                if not x.owner_authorized: raise Err("reject needs --owner-authorized")
+                if r.st("11-quality-check")["state"] != "done": raise Err("11-quality-check not done")
+                if r.st("12-upload")["state"] not in ("pending", "blocked"): raise Err(f"12-upload is {r.st('12-upload')['state']}")
+                for k in ("10-render-qa", "11-quality-check", "12-upload"): r.state["steps"][k] = {"state": "pending", "updated": stamp}
+                r.state["steps"]["10-render-qa"]["note"] = "Owner rejected: " + x.reason
+                r.state["approvals"]["final"] = "pending"
+                r.arts["artifacts"] = [i for i in r.arts["artifacts"] if i["type"] != "final_video"]
+                jdump(r.dir / "artifacts.json", r.arts); r.save(); print(handoff(r))
             elif x.cmd == "finish":
                 if not x.owner_authorized: raise Err("finish needs --owner-authorized")
                 if r.state["approvals"].get("final") != "approved": raise Err("final approval pending")
@@ -249,6 +260,11 @@ def main(argv=None):
                 r.state["steps"][s["id"]] = {"state": "pending", "updated": stamp, "note": "released by owner"}; r.save()
             elif x.cmd == "artifact":
                 hit = next((i for i in r.arts["artifacts"] if i["id"] == x.id), None)
+                kind = hit["type"] if hit else x.type
+                makers = [s for s in r.steps.values() if kind in s.get("produces", [])]
+                allowed = makers + ([s for s in r.steps.values() if kind in s.get("needs", [])] if x.action == "verify" else [])
+                if allowed and not any(x.agent.strip().lower() in [n.lower() for n in [s["agent"], *s["agent"].split("/")]] for s in allowed): check_agent(allowed[0], x.agent)
+                if x.action == "add" and makers and all(r.st(s["id"])["state"] == "done" for s in makers): raise Err(f"{makers[0]['id']} already done")
                 if x.action == "add":
                     if hit: raise Err("artifact id exists")
                     if not (x.type and x.file and x.location): raise Err("--type --file --location required")

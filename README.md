@@ -26,7 +26,8 @@ Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Fil
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
 3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words"`
 4. Or tell any agent: "Repo bbgshah/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md."
-5. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
+5. To send a quality-checked video back to render: `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized`
+6. After Grok uploads: `python3 scripts/workflow.py finish --run <run> --owner-authorized` clears the run folder. Analytics are yours, in YouTube Studio.
 
 Policy: `AGENTS.md` · Workflow: `workflow.json` · Setup: `docs/setup.md` · No checkout: `docs/mcp.md` · Production: `docs/production.md` · Licenses: `LICENSES.md`, `VERSIONS.md`
 

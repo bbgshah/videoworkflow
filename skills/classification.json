@@ -3,20 +3,16 @@
  "core": [
   "clip",
   "ffmpeg_skill",
-  "mkt_social",
   "short",
   "vyral_captions_and_ctas",
   "vyral_hooks",
   "vyral_short_form",
   "vyral_youtube_shorts",
-  "yt_audit",
   "yt_package",
   "yt_retention",
   "yt_script",
   "yt_viral"
  ],
- "specialist": [
-  "yt_edit"
- ],
+ "specialist": [],
  "archived": []
 }

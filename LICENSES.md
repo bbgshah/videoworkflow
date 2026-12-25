@@ -6,9 +6,8 @@ references) and the original skills `short` and `clip` are the owner's.
 
 | Skills in this repo | Upstream | License |
 |---|---|---|
-| `yt_*` (6) | Jakeschincariol/youtube-agent-skill | MIT |
-| `mkt_social` | coreyhaines31/marketingskills | MIT |
-| `vyral_*` (4) | vyralcontent/content-skills | MIT (promo banner for vyralcontent.com inside skill files) |
+| `yt_*` (4) | Jakeschincariol/youtube-agent-skill | MIT |
+| `vyral_*` (4) | vyralcontent/content-skills | MIT (modified: promotional text removed) |
 | `ffmpeg_skill` | kajisho5/ffmpeg-skill | MIT |
 | `short` | Owner original (B2 watercolor model) | Owner — audio is mixed: CC0 and CC BY 4.0 (e.g. Kevin MacLeod; credit required). Check `audio-credits-*.md` per track |
 

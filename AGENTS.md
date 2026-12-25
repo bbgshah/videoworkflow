@@ -9,6 +9,8 @@ Assignments, dependencies and gates live only in `workflow.json`. Gemini: resear
 - When the owner gives a new topic or brief and no run exists for it, create one with `workflow.py init` before starting (`--format short|clip|video`; ask if the format is unclear). Short: vertical. Clip: any topic; Muse does research, clip plan and cut; ChatGPT packaging; Gemini quality check; no hooks, critic, reference, art, motion or voiceover. Video: landscape, up to 20 min (`--minutes` if the owner gives a length). The packet deliverable and format note override role files and skills.
 - Claim before work. Write only your report, your artifacts and state via `scripts/workflow.py`.
 - Run scripts; do not read their source.
+- Load only your step's skills, and only the parts for your step. `artifact add|verify` need `--agent`.
+- Owner rejects a passed video: `workflow.py reject --run <run> --reason "..." --owner-authorized` (back to render).
 - Never publish, schedule, upload to YouTube or spend paid credits. Only exception: Grok in step `12-upload`, after final approval, as the owner's words say. No secrets in repo or chat. "Stop" means stop. "Delete" means delete, then verify.
 - Never fabricate results, assets or analytics. Label theories and leaks. State gaps before building.
 - Original work only: no copied footage, scripts or characters. A public link is not a reuse right.

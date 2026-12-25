@@ -64,7 +64,7 @@ def main(argv=None):
         out = analyse(rows, a.duration)
         out.update(skipped_rows=skipped, swiped_away_pct=None if a.viewed_pct is None else round(100 - a.viewed_pct, 1))
         if a.transcript:
-            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "yt_edit"))
+            sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
             from deadair import load
             cues = load(a.transcript)
             for c in out["cliffs"]:

@@ -1,5 +1,5 @@
 # 04-critic Critic (Claude)
 
-pass/fix verdict, ranked issues by beat, exact line changes, final approved script text.
+Deliverable: your step's `done` in workflow.json (in the task packet).
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).

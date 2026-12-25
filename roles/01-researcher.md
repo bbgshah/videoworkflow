@@ -1,5 +1,5 @@
 # 01-research Researcher (Gemini)
 
-≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick.
+Deliverable: your step's `done` in workflow.json (in the task packet).
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).

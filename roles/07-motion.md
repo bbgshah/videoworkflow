@@ -1,6 +1,6 @@
 # 07-motion Motion Designer (Muse/Subhajit)
 
-Word timestamps (Whisper) from real narration, timeline fitted to its duration, scene files.
+Deliverable: your step's `done` in workflow.json (in the task packet).
 
 Shorts follow the `short` skill (Node canvas frames piped to FFmpeg, its caption and logo style); no HyperFrames, GSAP or animation plugins.
 
