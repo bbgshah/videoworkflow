@@ -32,10 +32,9 @@ Delivery: do not push audio to GitHub. Upload it to Google Drive and register th
   1. Charon may read the direction notes aloud despite the format.
      Transcribe the take, extract only the clean transcript portion.
   2. A full-scale **static burst** often sits right after the final word.
-     Trim to just after the last word + ~90 ms cosine fade. Verify the
+     Trim to the last word's end + ~40 ms, then a 90 ms cosine fade. Verify the
      waveform (peak, sample jumps) in the final mix, not just the take.
 - Quota: budget 1–2 generations per Short. If a limit is hit, stop and
   report; do not retry in a loop.
-- Trim: last word's end + ~40 ms, then a 90 ms cosine fade.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
