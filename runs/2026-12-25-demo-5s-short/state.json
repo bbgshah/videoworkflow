@@ -1,0 +1,53 @@
+{
+ "started_by": "Gemini",
+ "format": "short",
+ "minutes": null,
+ "version": 2,
+ "run": "2026-12-25-demo-5s-short",
+ "topic": "",
+ "brief": "Demo 5-second Short (topic TBD by owner)",
+ "revision": 1,
+ "approvals": {
+  "topic": "pending",
+  "storyline": "pending",
+  "final": "pending"
+ },
+ "steps": {
+  "01-research": {
+   "state": "pending"
+  },
+  "02-hooks": {
+   "state": "pending"
+  },
+  "03-script": {
+   "state": "pending"
+  },
+  "04-critic": {
+   "state": "pending"
+  },
+  "05-reference": {
+   "state": "pending"
+  },
+  "06-art": {
+   "state": "pending"
+  },
+  "07-voice": {
+   "state": "pending"
+  },
+  "08-motion": {
+   "state": "pending"
+  },
+  "09-render-qa": {
+   "state": "pending"
+  },
+  "10-package": {
+   "state": "pending"
+  },
+  "11-quality-check": {
+   "state": "pending"
+  },
+  "12-upload": {
+   "state": "pending"
+  }
+ }
+}
