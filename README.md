@@ -28,6 +28,25 @@ Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
 4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
 5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`) and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
 
+The assets live inside the `short` skill folder, not beside it. Final layout in your skill directory:
+
+```
+<skill-dir>/
+  ffmpeg_skill/
+  short/
+    SKILL.md
+    package.json
+    node_modules/
+    scripts/
+    references/
+    assets/
+      Pidailey-logo.png
+      fonts/
+      b1/  b2/  b3/
+      b5/example/assets/fonts/
+      b-audio-library/   (music and SFX in audio/)
+```
+
 ### Clip only
 Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).
 
