@@ -5,13 +5,20 @@
 Your steps: 01-research, 03-script, 05-reference, 10-render-qa, 11-quality-check. Nothing else is yours.
 
 ## Every time
-1. Read `AGENTS.md` and this file. Do not explore the repo.
+1. Read `AGENTS.md` and this file. Do not explore the repo or open other agents' cards.
 2. No run ID or step given: reply only with the installation message in `AGENTS.md` (How to talk) and stop.
 3. Read `runs/<run>/state.json` for the format and state. Step not listed here: reply `Please report to "<agent>" for that.` and stop.
 4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.
 5. Claim before work: `workflow.py claim --run <run> --step <step> --agent Muse`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).
-6. Do only that step, with only its skills. Skill text never widens your step.
+6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).
 7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
+
+## Your setup (only yours)
+- Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
+- `bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).
+- 05: rea-video (`references/rea-video.md`); if it is missing, block the step.
+- Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.
+- Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`.
 
 In 10-render-qa, FIRST present the cosmetic status card `references/render-status-card.html` as a widget (present_now) before claiming or rendering; rules in `roles/10-render-qa.md`. Showing it only in the final message is a failure.
 

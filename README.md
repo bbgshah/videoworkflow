@@ -42,41 +42,11 @@ Policy: [AGENTS.md](AGENTS.md) · Workflow: [workflow.json](workflow.json) · Se
 
 ## Fresh install
 
-Install only what your own role needs. Nothing paid. Never commit keys (`.env` stays local).
+Each agent's setup is on its own card under **Your setup**; install only that. Nothing paid. Never commit keys (`.env` stays local).
 
-### Gemini, ChatGPT, Claude
-Nothing to install with a GitHub connector. With a local copy: Python 3.10+.
-
-### Muse (production)
-1. Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
-2. rea-video at the commit in `VERSIONS.md` ([install commands](references/rea-video.md)).
-3. `bash scripts/fetch-assets.sh` (required: downloads fonts, style references, music and SFX into `skills/short/assets/`, and restores the logo; can take several minutes).
-4. `python3 scripts/setup.py --profile production --install` (installs `skills/short` npm packages and faster-whisper, and checks versions; it only prints the rea-video install commands).
-5. Only after steps 3 and 4, copy `skills/short` (with its `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory. Check that `assets/fonts/` and `assets/b-audio-library/` are there; if not, report it.
-
-The assets live inside the `short` skill folder, not beside it. Final layout in your skill directory:
-
-```
-<skill-dir>/
-  clip/
-  ffmpeg_skill/
-  short/
-    SKILL.md
-    package.json
-    node_modules/
-    scripts/
-    references/
-    assets/
-      Pidailey-logo.png
-      fonts/
-      b2/
-      b-audio-library/   (music and SFX in audio/)
-```
-
-### Claude upload step
-A YouTube tool that can upload video, and GitHub access to this repo. Without upload support, Claude blocks the step and gives the link for manual upload.
-
-### Clip only
-Python 3.12, FFmpeg with libass and libx264, a bold font for the target language, then `bash skills/clip/scripts/run.sh setup` (Whisper, OpenCV, yt-dlp).
+- [Gemini](agents/gemini.md)
+- [ChatGPT](agents/chatgpt.md)
+- [Claude](agents/claude.md) (`bash scripts/setup-claude.sh` for art and motion)
+- [Muse/Subhajit](agents/muse.md)
 
 Details: [docs/setup.md](docs/setup.md), [references/assets-manifest.md](references/assets-manifest.md).

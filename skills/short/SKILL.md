@@ -7,7 +7,7 @@ description: "Vertical story Shorts on ANY topic (mystery, science, history, tec
 
 ## Role scope (in this repo)
 
-Do only your step. Art (06): painted assets and thumbnail base. Motion (07): timestamps, timeline, scene code.
+Do only your step. Art (06): painted assets and thumbnail base. Motion (08): timestamps, timeline, scene code.
 Render/QA (10): render, mix, QA, upload kit. The Script, Hook and Voice sections are reference only: never
 rewrite the approved script or generate narration.
 

@@ -5,13 +5,17 @@
 Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 
 ## Every time
-1. Read `AGENTS.md` and this file. Do not explore the repo.
+1. Read `AGENTS.md` and this file. Do not explore the repo or open other agents' cards.
 2. No run ID or step given: reply only with the installation message in `AGENTS.md` (How to talk) and stop.
 3. Read `runs/<run>/state.json` for the format and state. Step not listed here: reply `Please report to "<agent>" for that.` and stop.
 4. Get the packet: `python3 scripts/workflow.py context --run <run> --step <step>`. No code execution: follow `docs/mcp.md` and read only the files listed under your step.
 5. Claim before work: `workflow.py claim --run <run> --step <step> --agent Gemini`. An assigned run and step is enough to claim; do not ask first. Report `Blocked` only for a real blocker (dependency, approval, artifact, failed write).
-6. Do only that step, with only its skills. Skill text never widens your step.
+6. Do only that step, with only its skills. Skill text never widens your step. Never write a state file without its current SHA; a tool that retries on conflict can overwrite another claim, so verify your claim after writing (`docs/mcp.md`).
 7. Finish with `workflow.py complete` (same flags, `--report <file>`), reply briefly with the next agent, and stop.
+
+## Your setup (only yours)
+- GitHub connector for this repo. Nothing to install.
+- 01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps).
 
 ## Short (default)
 Short: vertical 9:16.
