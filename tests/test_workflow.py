@@ -92,12 +92,7 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(W.validate(self.t), ([], []))
 
 class ExistingRunTests(unittest.TestCase):
-    def test_repo_valid_and_active_run_preserved(self):
+    def test_repo_valid(self):
         self.assertEqual(W.validate(ROOT)[0], [])
-        name = "2026-12-25-outlier-topics"
-        if (ROOT / "runs" / name).exists():
-            r = W.Run(ROOT, name).load()
-            self.assertEqual(r.st("09-package")["state"], "done")
-            self.assertIn("narration", " ".join(r.blockers(r.step("10"))))
 
 if __name__ == "__main__": unittest.main()

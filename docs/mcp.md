@@ -1,6 +1,6 @@
 # Running without a persistent checkout (GitHub MCP)
 
-**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (Muse motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
+**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
 
 **Claim safely:** fetch `runs/<run>/state.json` fresh, change only your own step entry and `revision`, and write it with the single-file "create or update file" call, passing the fetched blob `sha`. Never claim with a multi-file commit tool that auto-rebases.
 

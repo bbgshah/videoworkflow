@@ -1,6 +1,6 @@
 # Benchmarks — Shorts test-batch diagnosis
 
-Use these to score hooks (step 02) and diagnose analytics (step 11).
+Use these to score hooks (step 02) and for the owner's analytics review.
 They are heuristics from creator data and skill research, not YouTube-published thresholds.
 Treat as guides; niche and channel size shift them.
 
