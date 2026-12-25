@@ -3,7 +3,7 @@
   "format": "short",
   "brief": "test demo 5sec",
   "created_at": "2026-12-25T02:39:00+00:00",
-  "revision": 23,
+  "revision": 24,
   "approvals": {
     "topic": "approved",
     "storyline": "approved",
@@ -85,7 +85,9 @@
       "report": "runs/2026-12-25-test-demo-5sec/08-voice.md"
     },
     "09-package": {
-      "state": "pending"
+      "state": "claimed",
+      "agent": "ChatGPT",
+      "claimed_at": "2026-12-25T03:06:03.536+00:00"
     },
     "10-render-qa": {
       "state": "pending"
