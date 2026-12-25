@@ -6,10 +6,10 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 10,
+ "revision": 11,
  "approvals": {
   "topic": "approved",
-  "storyline": "pending",
+  "storyline": "approved",
   "final": "pending"
  },
  "approval_log": [
@@ -17,6 +17,11 @@
    "gate": "topic",
    "quote": "Approve and send to ChatGPT for 02-hooks (#2 Sharks Are Older Than Trees (Low risk))",
    "at": "2026-12-25T18:16:59+00:00"
+  },
+  {
+   "gate": "storyline",
+   "quote": "হুম",
+   "at": "2026-12-25T18:48:49+00:00"
   }
  ],
  "steps": {
