@@ -1,0 +1,9 @@
+final.mp4 sha256 29b56238a82dfafbafd935697815a5243ccbf530b84d4d0f634980495f4c5679
+size 1690598 bytes, duration 10.400s, 1080x1920, h264 yuv420p, 30/1 fps, 312 frames
+audio AAC 48kHz stereo 160k, integrated -14.0 LUFS, true peak -1.8 dBFS
+narration sha256 23af5a8cffe796eab35b22a977a5fe4ba5b4823d8fdf1e637dcc209b3cd9a00e (matches artifacts.json), 10.410s, trimmed to 10.400s frame grid, no time-stretch
+transcript (faster-whisper word alignment): How did paper scraps reveal the power of Trinity? Physicist Enrico Fermi used them to make an early estimate of the explosion's power.
+word timings: Trinity 3.46-3.88, pause, Physicist 5.00, Fermi 6.06-6.52, power. 9.74-10.08
+seam check: MAD frame0 vs frame311 = 3.1 (vs frame0 vs frame150 = 15.59); opening hand framing returns, caption changes power. -> How did paper scraps
+audio tail last 0.15s: mean -38.5 dB, max -23.8 dB (BGM fade-out, no click/static)
+music: Investigations, Kevin MacLeod, CC BY 4.0, ducked under voice (volume 0.10, fades in/out)

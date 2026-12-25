@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "First nuclear bomb test, 10 second shorts",
  "started_by": "Gemini",
- "revision": 22,
+ "revision": 28,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -79,7 +79,11 @@
    "note": ""
   },
   "09-render-qa": {
-   "state": "pending"
+   "state": "done",
+   "agent": "Muse",
+   "claimed_at": "2026-12-25T13:01:10+00:00",
+   "updated": "2026-12-25T13:03:28+00:00",
+   "note": ""
   },
   "10-package": {
    "state": "pending"
