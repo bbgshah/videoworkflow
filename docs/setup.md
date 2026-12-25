@@ -9,3 +9,5 @@ Install only the skills your step lists in `workflow.json` (copy the `skills/<na
 
 ## Media storage
 Binaries (audio, video) stay out of Git (`.gitignore`). Keep them in `runs/<run>/assets/` locally and share them as Google Drive links (upload to Google Drive with the Composio Drive connector, share as "Anyone with the link: Viewer"), and record them in `runs/<run>/artifacts.json`. A link is "stored", not "verified": whoever downloads the file runs `workflow.py artifact verify`.
+
+Optional: render on Google Colab, see [colab.md](colab.md).

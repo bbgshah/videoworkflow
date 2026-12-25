@@ -8,4 +8,15 @@ Status card (cosmetic): before claiming or rendering, present `references/render
 
 Delivery: do not push media to GitHub. Upload the final MP4 and thumbnail to Google Drive with the Composio Drive connector, share as "Anyone with the link: Viewer", register the Drive links as artifact `--location` and put them in your report.
 
+## Where to render
+Shorts and Videos: before rendering, ask the owner to choose 1. Muse sandbox or 2. Google Colab. Clips always render in the sandbox.
+
+Colab (after the owner picks it):
+1. Commit `runs/<run>/music.txt` holding the direct URL of the licensed music track (skip for no music).
+2. Copy `notebooks/colab_render.ipynb`, set `RUN` to this run, upload it with the Composio Drive connector as `render-<run>.ipynb`, and give the owner `https://colab.research.google.com/drive/<file id>`.
+3. Owner opens it with the same Google account as the connector, chooses Runtime > Run all, allows Drive, then says done.
+4. With the Drive connector, find `videoworkflow/<run>/` and download `final.mp4`, `thumbnail.png` and `evidence.txt` (written last; if missing or older than this request, the render did not finish). Check the MP4 SHA-256 against `evidence.txt`.
+5. Share the MP4 and thumbnail, then do QA, register and report as usual.
+
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
+
