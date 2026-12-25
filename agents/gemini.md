@@ -43,7 +43,7 @@ Short: vertical 9:16.
 - Read: `roles/07-voice.md`
 - Skills: none
 - Inputs: 04-critic
-- Do and deliver: Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript.
+- Do and deliver: Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner.
 - Save as: `runs/<run>/07-voice.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): narration
@@ -69,7 +69,7 @@ Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical word
 - Read: `roles/07-voice.md`
 - Skills: none
 - Inputs: 04-critic
-- Do and deliver: Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript.
+- Do and deliver: Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner.
 - Save as: `runs/<run>/07-voice.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): narration

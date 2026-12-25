@@ -186,6 +186,12 @@ def main(argv=None):
     try:
         if x.cmd == "validate":
             e, w = validate(x.root)
+            for d in sorted(Path(x.root).glob("runs/*/")):
+                if not (d / "state.json").is_file(): continue
+                st = json.loads((d / "state.json").read_text(encoding="utf-8")); q = Run(x.root, d.name); q.use(st.get("format", "short"))
+                f = d / "artifacts.json"
+                ok = {a["type"] for a in (json.loads(f.read_text(encoding="utf-8"))["artifacts"] if f.is_file() else []) if a.get("verified")}
+                e += [f"{d.name}: {i} done but '{k}' not verified" for i, s in q.steps.items() if st["steps"].get(i, {}).get("state") == "done" for k in s.get("produces", []) if k not in ok]
             for m in w: print("WARN", m)
             for m in e: print("ERROR", m)
             print(f"{len(e)} errors, {len(w)} warnings"); return 1 if e else 0
