@@ -16,6 +16,23 @@
    "verified": true,
    "verified_by": "",
    "verified_at": "2026-12-25T14:16:44+00:00"
+  },
+  {
+   "id": "narration",
+   "type": "narration",
+   "file": "voyager1_07_voice_charon.wav",
+   "location": "https://drive.google.com/file/d/1_5AAfyggfzSixZAydT1BaYv_2pBZ28ZO/view?usp=drivesdk",
+   "size": 1872524,
+   "sha256": "4ff8509d5d5d4a17f3358ab617e5494e30efac6df1dc96ea59aaa46fda266737",
+   "duration": 39.01,
+   "source": "",
+   "license": "",
+   "generated": true,
+   "stored": true,
+   "accessible": true,
+   "verified": true,
+   "verified_by": "",
+   "verified_at": "2026-12-25T14:32:05+00:00"
   }
  ]
 }
