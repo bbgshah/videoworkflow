@@ -3,13 +3,19 @@
   "format": "short",
   "brief": "First nuclear bomb test, 10 second shorts",
   "started_by": "Gemini",
-  "revision": 2,
+  "revision": 3,
   "approvals": {
-    "topic": "pending",
+    "topic": "approved",
     "storyline": "pending",
     "final": "pending"
   },
-  "approval_log": [],
+  "approval_log": [
+    {
+      "gate": "topic",
+      "quote": "1",
+      "at": "2026-12-25T11:54:35+00:00"
+    }
+  ],
   "steps": {
     "01-research": {
       "state": "done",
