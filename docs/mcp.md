@@ -1,4 +1,6 @@
-# Running without a persistent checkout (GitHub MCP)
+# Running without a persistent checkout (Composio MCP)
+
+**Fresh state:** use the Composio MCP GitHub tools. On every reply that depends on or changes run state, including approvals and "check again", re-fetch `runs/<run>/state.json`; at the start of a step, also fetch the context packet. Reuse cached static files unless their SHA changed.
 
 **With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
 
