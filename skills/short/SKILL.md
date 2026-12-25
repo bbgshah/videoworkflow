@@ -22,8 +22,7 @@ or bundle is required.
   image reference input for every generated asset.
 - `assets/b2/public-showcases/` + `assets/b2/portrait-approved-2026-11-13.mp4`
   — approved reference clips; study them before authoring.
-- `references/b2-colorful-handdrawn.md` and
-  `references/b1-b2-b3-native-portrait.md` — read before authoring.
+- `references/b2-colorful-handdrawn.md` — read before authoring.
   `references/production-parameters.md` — measured numbers from the
   approved render; reuse them.
 - `scripts/b-code-motion-kit.mjs` — `drawB2Stickman`, `drawB2Heading`,
