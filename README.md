@@ -1,5 +1,16 @@
 # Pidailey Workflow
 
+## Agents: start here
+Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. No run ID yet: say you are ready and stop.
+
+| You are | Your card |
+|---|---|
+| Gemini | [agents/gemini.md](agents/gemini.md) |
+| ChatGPT | [agents/chatgpt.md](agents/chatgpt.md) |
+| Claude | [agents/claude.md](agents/claude.md) |
+| Muse/Subhajit | [agents/muse.md](agents/muse.md) |
+| Grok | [agents/grok.md](agents/grok.md) |
+
 > First time on this machine? Follow **Fresh install** (below) for your role before any other work. Skip it if already set up.
 
 Shorts, Clips and Videos produced by five agents with three owner approvals (topic, storyline, final). Grok uploads.
