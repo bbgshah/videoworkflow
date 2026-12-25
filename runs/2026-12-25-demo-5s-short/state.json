@@ -6,7 +6,7 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 24,
+ "revision": 26,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -75,7 +75,11 @@
    "note": ""
   },
   "08-motion": {
-   "state": "pending"
+   "state": "done",
+   "agent": "Muse",
+   "claimed_at": "2026-12-25T19:33:04+00:00",
+   "updated": "2026-12-25T19:33:54+00:00",
+   "note": ""
   },
   "09-render-qa": {
    "state": "pending"
