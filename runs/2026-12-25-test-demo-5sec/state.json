@@ -3,7 +3,7 @@
  "format": "short",
  "brief": "test demo 5sec",
  "created_at": "2026-12-25T02:39:00+00:00",
- "revision": 16,
+ "revision": 17,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -69,7 +69,11 @@
    "state": "pending"
   },
   "08-voice": {
-   "state": "pending"
+   "state": "done",
+   "agent": "Gemini",
+   "claimed_at": "2026-12-25T02:55:20+00:00",
+   "completed_at": "2026-12-25T02:56:40+00:00",
+   "report": "runs/2026-12-25-test-demo-5sec/08-voice.md"
   },
   "09-package": {
    "state": "pending"
