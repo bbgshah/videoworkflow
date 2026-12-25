@@ -1,5 +1,0 @@
-final.mp4 SHA-256 7abd41ea2ed7cec1f5663cebc9f083a67e8aececf3d658790e072d2b5b966557
-1080x1920 h264 yuv420p 30fps 1170 frames 39.000s AAC 48kHz stereo 160k faststart 3581721 bytes
-Loudness -14.3 LUFS integrated, true peak -0.7 dBFS
-Narration SHA-256 matches artifacts.json; faster-whisper transcript exact vs approved script
-Contact sheet 0/7/11.5/16/23/29/33.5/38.5s inspected; loop returns to opening composition
