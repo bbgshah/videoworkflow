@@ -6,7 +6,7 @@
  "run": "2026-12-25-demo-5s-short",
  "topic": "Sharks Are Older Than Trees",
  "brief": "Demo 5-second Short (topic TBD by owner)",
- "revision": 32,
+ "revision": 33,
  "approvals": {
   "topic": "approved",
   "storyline": "approved",
@@ -89,7 +89,10 @@
    "note": ""
   },
   "10-package": {
-   "state": "pending"
+   "state": "claimed",
+   "agent": "ChatGPT",
+   "claimed_at": "2026-12-25T19:38:43+00:00",
+   "updated": "2026-12-25T19:38:43+00:00"
   },
   "11-quality-check": {
    "state": "pending"
