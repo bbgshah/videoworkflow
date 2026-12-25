@@ -3,10 +3,10 @@
   "format": "short",
   "brief": "First nuclear bomb test, 10 second shorts",
   "started_by": "Gemini",
-  "revision": 9,
+  "revision": 10,
   "approvals": {
     "topic": "approved",
-    "storyline": "pending",
+    "storyline": "approved",
     "final": "pending"
   },
   "approval_log": [
@@ -14,6 +14,11 @@
       "gate": "topic",
       "quote": "1",
       "at": "2026-12-25T11:54:35+00:00"
+    },
+    {
+      "gate": "storyline",
+      "quote": "I approve the revised final script.",
+      "at": "2026-12-25T12:15:57.004+00:00"
     }
   ],
   "steps": {
