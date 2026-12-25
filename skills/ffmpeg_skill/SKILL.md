@@ -171,6 +171,6 @@ One line each; open the linked `references/gotchas.md` section when the job is i
 | `references/workflow.md` | a step, an ask/assume case, an audio-only job or the decide line needs the full rule |
 | `references/report.md` | a Japanese, failed, refused or partial report |
 | `references/requests.md` | a request is not in the table above, or needs a variant, caveat or flag it does not show |
-| `references/scripts.md` | `--help` is not enough; search for that tool's section, never read the whole file |
+| `references/scripts.md` | Shared rules (time grammar, thresholds) and the script index |
 | `references/devices.md` | iPhone HDR, GoPro, DJI, screen recordings, Zoom |
 | `references/gotchas.md` | the long form of the one-line rules above |

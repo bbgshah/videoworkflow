@@ -32,3 +32,5 @@ Thumbs.db
 
 # Fetched by scripts/fetch-assets.sh
 skills/short/assets/
+assets/*.png
+skills/clip/assets/

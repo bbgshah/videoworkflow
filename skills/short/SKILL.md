@@ -1,13 +1,13 @@
 ---
 name: stickman-shorts
-description: "Vertical story Shorts on ANY topic (mystery, science, history, tech, philosophy, explainer) in the B2 colorful hand-drawn watercolor style: generated painted plates + painted sprites in one consistent style pass, continuously animated stickman, Gemini Charon narration at natural pace with duration following the voice, word-synced visual beats, single lower no-background captions, small transparent Pidailey watermark top-right."
+description: "Vertical story Shorts on ANY topic (mystery, science, history, tech, philosophy, explainer) in the B2 colorful hand-drawn watercolor style: code-drawn SVG backgrounds and props in one consistent style, continuously animated stickman, Gemini Charon narration at natural pace with duration following the voice, word-synced visual beats, single lower no-background captions, small transparent Pidailey watermark top-right."
 ---
 
 # Stickman Shorts
 
 ## Role scope (in this repo)
 
-Do only your step. Art (06): painted assets and thumbnail base. Motion (08): timestamps, timeline, scene code.
+Do only your step. Art (06): SVG art and thumbnail base. Motion (08): timestamps, timeline, scene code.
 Render/QA (09): render, mix, QA, upload kit. The Script, Hook and Voice sections are reference only: never
 rewrite the approved script or generate narration.
 
@@ -48,7 +48,7 @@ or bundle is required.
   rendered individually and piped to FFmpeg `image2pipe`, libx264,
   yuv420p, faststart, AAC 160k.
 - Image generation: the host agent's built-in image tool, with the style
-  board as reference for every plate/sprite.
+  board as reference for the look; all art is code-drawn SVG.
 
 ## Hard rules (user-approved, do not regress)
 
@@ -85,26 +85,19 @@ Step 07 only; format and checks are in `roles/07-voice.md`.
 Trim to the last word's end + ~40 ms, then fade out over 90 ms; verify the
 waveform (peak, sample jumps) in the final mix.
 
-### Visuals — one consistent painted world
+### Visuals — one consistent hand-drawn world
 - B2 look: watercolor washes, paper texture, fine irregular ink contours
   (`#2B2622`), warm matte paper (`#EFE9DC`/`#F4EFE4`), muted
   sage/terracotta/slate palette. Study the approved style board and
-  reference clips before generating; pass the style board as an image
-  reference input for every generated asset.
-- **Generated painted plates + painted sprites, in ONE consistent style
-  pass.** Backgrounds are person-free native 9:16 plates; the character,
-  props, and particles (chunks, stones, embers, whatever the story
-  needs) are painted sprites from the same pass, keyed to transparency.
-- **Code vs painted art.** Code draws only the stickman, headings,
-  captions, arrows, checkmarks, stars, steam/rain and light pulses, using
-  the motion kit. Backgrounds, props and objects (including breakable
-  pieces) are painted. No code-drawn props or polygon shapes over plates.
-- **No white/cream bars, ever.** Generated plates often have a ~20 px
-  cream paper border baked in. Crop it at source (~26 px) and draw
-  plates cover-fit with a minimum zoom that guarantees full-bleed
-  1080×1920 at any camera pan/zoom extreme. Verify numerically:
-  0% cream pixels on frame edges.
-- **Measure subject positions in plate coordinates** (e.g. a subject disc
+  reference clips before drawing.
+- **All art is code-drawn SVG** (art step, `runs/<run>/art/`), in one
+  consistent style. Backgrounds are person-free 9:16 scenes; props,
+  particles and breakable pieces are separate SVG layers. Code also draws
+  the stickman, headings, captions and effects with the motion kit.
+- **No white/cream bars, ever.** Draw scenes cover-fit with a minimum zoom
+  that guarantees full-bleed 1080×1920 at any camera pan/zoom extreme.
+  Verify numerically: 0% cream pixels on frame edges.
+- **Measure subject positions in scene coordinates** (e.g. a subject disc
   center/radius in image pixels), transform them through the exact
   camera/crop mapping per frame, and **clip glows/highlights inside the
   subject's disc** so a highlight can never extend beyond the object.
@@ -132,7 +125,7 @@ waveform (peak, sample jumps) in the final mix.
 - Breaking/tearing objects (when the story needs them): crack in place
   first (fracture lines with glowing cores, shake, grow), then detach
   with ease-out burst, tangential drift, gravity sag, decelerating
-  rotation, depth scaling, motion trails, debris dust. Painted sprites
+  rotation, depth scaling, motion trails, debris dust. SVG sprites
   only. Do not put destruction animation in the opening scene unless
   the hook line calls for it — opening subjects stay whole.
 

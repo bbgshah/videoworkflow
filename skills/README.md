@@ -13,5 +13,3 @@ Load only skills listed for your step in `workflow.json`. Each skill: `skills/<n
 - `yt_retention`
 - `yt_script`
 - `yt_viral`
-
-Skill tiers: `skills/classification.json`.

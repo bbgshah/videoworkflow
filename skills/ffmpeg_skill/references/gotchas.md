@@ -108,7 +108,7 @@ for each slot; `-fps_mode cfr` alone let a frame run up to two frames late again
 filter. `reverse.py` is not changed: its `fps` filter comes after `reverse`, which hands the frames
 the forward timestamps in order, so a reversed VFR picture keeps its gaps where they were in
 forward time (each flash 0.19 s late on
-a 27 fps average clip; see docs/design-decisions.md). The rate is `cfr_args()`'s: the probed
+a 27 fps average clip). The rate is `cfr_args()`'s: the probed
 average, written as the nearest whole number when it is within 0.02 of one (29.98 is
 conformed to 30, 29.97 stays 29.97), and 30 when no average was probed. That flag is a
 whole-file average, and a phone clip at 29.98 against a nominal 30 trips it, so
