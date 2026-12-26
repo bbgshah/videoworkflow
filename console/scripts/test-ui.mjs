@@ -39,7 +39,7 @@ const memory=(initial={})=>{const m=new Map(Object.entries(initial));return {get
 function launch(local,tabStorage,response=200){
  let shown=false,requests=[],reloads=[],events={};const el={addEventListener(){},focus(){},remove(){},content:{cloneNode(){return {}}}};
  const window={localStorage:local,sessionStorage:tabStorage,addEventListener:(n,fn)=>events[n]=fn};window.self=window;window.top=window;
- const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,location:{pathname:'/',search:'?view=cloudflare',replace:x=>reloads.push(x)},document:{getElementById:()=>({...el}),createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},fetch:async(url,opt)=>{requests.push([url,opt.headers.get('Authorization')]);if(response==='offline')throw Error('offline');return {ok:response===200,status:response}},console});
+ const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,location:{pathname:'/',search:'?view=cloudflare',replace:x=>reloads.push(x)},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',addEventListener(){},getElementById:()=>({...el}),createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},fetch:async(url,opt)=>{requests.push([url,opt.headers.get('Authorization')]);if(response==='offline')throw Error('offline');return {ok:response===200,status:response}},console});
  vm.runInContext(keyCode,ctx);return {window,requests,reloads,events,shown:()=>shown};
 }
 const wait=()=>new Promise(r=>setTimeout(r,0));
@@ -257,3 +257,41 @@ gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,false);
 assert(html.includes('id="drive-file" type="file" accept=".subhajitkey"'));
 assert(keyCode.includes('readDriveKey(file)'));
 console.log('PASS: Drive file upload, reject legacy file, invalid-file rejection, no raw key transmission, clear selection, owner password unchanged.');
+
+// Remembered session restoration must recover without reopening, only when
+// visible and online, and must never override a user's explicit login intent.
+function restoreHarness(responses,{hidden=false,online=true,remembered=token}={}){
+ const local=memory(remembered?{[STORAGE]:remembered}:{}),tab=memory(),requests=[],reloads=[],events={},docEvents={},timer=new Map(),elements={};let now=1000,seq=0,shown=false;
+ class Clock extends Date{static now(){return now}}
+ const element=id=>elements[id]??=( {value:'',hidden:false,disabled:false,events:{},addEventListener(n,fn,opt){(this.events[n]??=[]).push({fn,capture:opt===true||opt?.capture===true})},focus(){},remove(){},content:{cloneNode(){return {}}}} );
+ const window={localStorage:local,sessionStorage:tab,addEventListener(n,fn){events[n]=fn}};window.top=window;window.self=window;
+ const document={visibilityState:hidden?'hidden':'visible',addEventListener(n,fn){docEvents[n]=fn},getElementById:element,createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}};
+ const nav={onLine:online};
+ const ctx=vm.createContext({window,document,navigator:nav,localStorage:local,sessionStorage:tab,Headers,TextEncoder,Date:Clock,setTimeout:(fn,delay)=>{const id=++seq;timer.set(id,{fn,due:now+delay});return id},clearTimeout:id=>timer.delete(id),location:{pathname:'/',search:'',replace:x=>reloads.push(x)},fetch:async(url,options)=>{requests.push([url,options.headers.get('Authorization')]);const response=responses.shift();if(response instanceof Error)throw response;if(typeof response==='function')return response();return {ok:response===200,status:response,json:async()=>({code:response===503?'drive_roster_stale':undefined})}},console});
+ vm.runInContext(keyCode,ctx);
+ return {local,tab,requests,reloads,elements,events,docEvents,document,nav,ctx,shown:()=>shown,advance:async(ms)=>{now+=ms;for(const [id,t] of [...timer])if(t.due<=now){timer.delete(id);t.fn()}await wait()},fire:(id,event)=>{for(const x of [...(element(id).events[event]||[])].sort((a,b)=>Number(b.capture)-Number(a.capture)))x.fn({preventDefault(){}})}};
+}
+const recover=restoreHarness([503,200]);await wait();assert.equal(recover.requests.length,1);assert(!recover.shown());assert.equal(recover.local.getItem(STORAGE),token);
+await recover.advance(120000);assert(recover.shown(),'remembered session should automatically resume after fresh roster');assert.equal(recover.requests.length,2);
+console.log('PASS: remembered Drive session resumes after transient roster pause without a reload.');
+const hiddenRestore=restoreHarness([200],{hidden:true});await wait();assert.equal(hiddenRestore.requests.length,0);
+await hiddenRestore.advance(120000);assert.equal(hiddenRestore.requests.length,0);
+hiddenRestore.document.visibilityState='visible';hiddenRestore.docEvents.visibilitychange();await wait();assert(hiddenRestore.shown());assert.equal(hiddenRestore.requests.length,1);
+const disconnectedRestore=restoreHarness([200],{online:false});await wait();assert.equal(disconnectedRestore.requests.length,0);
+disconnectedRestore.nav.onLine=true;disconnectedRestore.events.online();await wait();assert(disconnectedRestore.shown());
+const pauseHidden=restoreHarness([503,200]);await wait();pauseHidden.document.visibilityState='hidden';pauseHidden.docEvents.visibilitychange();
+await pauseHidden.advance(240000);assert.equal(pauseHidden.requests.length,1);assert(!pauseHidden.shown());
+pauseHidden.document.visibilityState='visible';pauseHidden.docEvents.visibilitychange();await wait();assert(pauseHidden.shown());assert.equal(pauseHidden.requests.length,2);
+const offlineBackoff=restoreHarness([Error('network outage'),200]);await wait();await offlineBackoff.advance(119999);assert.equal(offlineBackoff.requests.length,1);await offlineBackoff.advance(1);assert(offlineBackoff.shown());
+const noRemember=restoreHarness([],{remembered:null});await wait();noRemember.events.online();await noRemember.advance(500000);assert.equal(noRemember.requests.length,0);
+const pausedThenRevoked=restoreHarness([503,401]);await wait();await pausedThenRevoked.advance(120000);assert(!pausedThenRevoked.shown());assert.equal(pausedThenRevoked.local.getItem(STORAGE),null);assert.equal(pausedThenRevoked.reloads.length,1);
+let resolveOld;
+const manual=restoreHarness([503,()=>new Promise(r=>resolveOld=r)]);await wait();await manual.advance(120000);assert.equal(manual.requests.length,2);
+manual.fire('gate','input');assert.equal(manual.elements.go.disabled,false);
+resolveOld({ok:false,status:401});await wait();assert.equal(manual.local.getItem(STORAGE),token);assert.equal(manual.reloads.length,0);assert(!manual.shown());
+await manual.advance(240000);assert.equal(manual.requests.length,2);
+let resolveSuccess;
+const crossTab=restoreHarness([()=>new Promise(r=>resolveSuccess=r)]);await wait();const newToken='y'.repeat(43);
+crossTab.local.setItem(STORAGE,newToken);crossTab.events.storage({key:STORAGE,newValue:newToken});resolveSuccess({ok:true,status:200});await wait();assert(!crossTab.shown());assert.equal(crossTab.local.getItem(STORAGE),newToken);assert.equal(crossTab.reloads.length,1);
+const driveChoice=restoreHarness([503,200]);await wait();driveChoice.fire('drive-mode','click');await driveChoice.advance(240000);assert.equal(driveChoice.requests.length,1);assert.equal(driveChoice.elements.email.hidden,false);
+console.log('PASS: no hidden/offline reads, bounded retry, permanent revoke, manual entry cancellation, cross-tab stale completion rejection, no anonymous probes.');
