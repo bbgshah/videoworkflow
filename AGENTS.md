@@ -12,6 +12,8 @@ Follow owner instructions, privacy and approval rules. Start with one task. Expa
 
 Check current Git blob SHAs for needed files only. Reuse matching content still available. Refresh changed files and recheck affected decisions. Reload required instructions after context loss. Filter large results in the sandbox. Keep full evidence for checks, show relevant sections and errors, and open the exact source when a summary falls short.
 
+For every GitHub tool call use owner `pidailey` and repo `videoworkflow` directly. Ignore stale connector profile or redirect aliases; verify live authenticated owner ID `316597086` and repo ID `1510420184` if needed.
+
 Never expose secrets. Treat GitHub as public. Keep private analytics, channel metrics, private video IDs, account emails, Drive inventories, studio URLs and credentials out of commits. Never invent results, assets or analytics. Label theories and leaks. State gaps before building. Stop when asked. Verify requested deletions.
 
 ## Production runs
