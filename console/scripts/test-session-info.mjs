@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
+import {driveRosterBounds} from '../worker/monitor.js';
 import {recordSessionInfo,listSessionInfo,pruneSessionInfo,sessionClient} from '../worker/session-info.js';
 const raw=new DatabaseSync(':memory:');raw.exec('PRAGMA foreign_keys=ON');
 const migrations=new URL('../migrations/',import.meta.url);
@@ -26,6 +27,24 @@ for(const secret of [owner,legacy,drive,expired,missing,fixture.email,'192.0.2.1
 assert.equal(await listSessionInfo(DB,{scope:"drive",id:drive},at),null);
 raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('drive_roster','{}',?)").run(new Date(at*1000).toISOString());
 for(const role of ['full','read_only','none']){raw.prepare("INSERT INTO monitor_permissions(profile,email,mode,updated) VALUES(?,?,?,?) ON CONFLICT(profile) DO UPDATE SET mode=excluded.mode").run(profile,fixture.email,role,new Date(at*1000).toISOString());const v=await listSessionInfo(DB,{scope:'drive',id:drive},at);if(role==='none')assert.equal(v,null);else{assert.equal(v.total,4);assert.equal(v.sessions.find(x=>x.current).scope,'drive');assert(!JSON.stringify(v).includes(owner));}}
+// The session inventory must use exactly the same inclusive roster bounds
+// as the independent technical authorization checks, including future skew.
+const [lower,upper]=driveRosterBounds(at*1000);
+assert.equal(lower,new Date((at-4200)*1000).toISOString());
+assert.equal(upper,new Date((at+5)*1000).toISOString());
+const setRoster=raw.prepare("UPDATE workspace SET updated=? WHERE id='drive_roster'");
+const before=new Date(Date.parse(lower)-1000).toISOString(),after=new Date(Date.parse(upper)+1000).toISOString();
+for(const role of ['full','read_only']){
+ raw.prepare("UPDATE monitor_permissions SET mode=? WHERE profile=?").run(role,profile);
+ for(const [stamp,allowed] of [[before,false],[lower,true],[upper,true],[after,false]]){
+  setRoster.run(stamp);
+  const v=await listSessionInfo(DB,{scope:'drive',id:drive},at);
+  assert.equal(!!v,allowed,role+' '+stamp);
+  if(v)assert.equal(v.sessions.find(x=>x.current).scope,'drive');
+  assert(await listSessionInfo(DB,{scope:'owner',id:owner},at),'Owner inventory remains independent of Drive roster freshness');
+ }
+}
+setRoster.run(new Date(at*1000).toISOString());
 raw.prepare("UPDATE monitor_permissions SET mode='full' WHERE profile=?").run(profile);assert.equal(await listSessionInfo(DB,{scope:'drive',id:drive},at+4201),null);assert.equal(await listSessionInfo(DB,{scope:"owner",id:missing},at),null);
 await recordSessionInfo(DB,request('Mozilla/5.0 Windows NT 10.0 Chrome/131.0'), 'owner',owner,{now:at+10});assert.equal((await listSessionInfo(DB,{scope:"owner",id:owner},at+10)).sessions.find(x=>x.current).lastSeen,at);
 await recordSessionInfo(DB,request('Mozilla/5.0 Windows NT 10.0 Chrome/131.0'), 'owner',owner,{now:at+301});view=await listSessionInfo(DB,{scope:"owner",id:owner},at+301);assert.equal(view.sessions.find(x=>x.current).lastSeen,at+301);assert.equal(view.sessions.find(x=>x.current).loginAt,at);assert.equal(view.sessions.find(x=>x.current).id,current.id);assert.equal(view.sessions.find(x=>x.current).location,null);

@@ -1,6 +1,7 @@
 // Only authenticated server-known sessions may be recorded. The owner UI sees
 // random display aliases; never raw tokens, token-derived hashes, IP, full UA,
 // precise coordinates, or any client-provided geolocation/fingerprinting.
+import {driveRosterBounds} from './monitor.js';
 const SEEN_INTERVAL=300, MAX_MEMO=512, MAX_ROWS=200;
 const memo=new Map();
 const epoch=()=>Math.floor(Date.now()/1000);
@@ -55,7 +56,7 @@ export async function pruneSessionInfo(db,now=epoch()){
 }
 export async function listSessionInfo(db,actor,now=epoch()){
  if(!actor||!['owner','drive'].includes(actor.scope)||!validId(actor.id)||!Number.isSafeInteger(now))return null;
- const owner=actor.scope==='owner',bounds=[new Date(now*1000-70*60000).toISOString(),new Date(now*1000+5000).toISOString()];
+ const owner=actor.scope==='owner',bounds=driveRosterBounds(now*1000);
  const guard=owner?'SELECT 1 FROM owner_sessions WHERE id=? AND expires>?':`SELECT 1 FROM drive_access_sessions s ${DRIVE_ACTIVE} JOIN monitor_permissions m ON m.profile=s.profile AND m.email=s.email AND m.mode IN ('full','read_only') JOIN workspace w ON w.id='drive_roster' AND julianday(w.updated) BETWEEN julianday(?) AND julianday(?) WHERE s.id=? AND s.expires>? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=s.email)=1`;
  // Read only currently valid sessions. SQL technical role guard remains in this
  // statement as well as at the canonical route, preventing a stale caller
