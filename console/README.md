@@ -71,46 +71,63 @@ projected and validated only through owner reliability routes. Never store
 emails, selectors, OAuth tokens, or provider data in that record. A connected
 toolkit is not proof of live API health, remaining quota or provider cost.
 
-## Monitor access policy
+## Technical access policy
 
-On the canonical Worker only, the owner manages per-registered-Drive-identity
-access to the shared Resource Monitor and API Monitor. This does not grant
-owner access elsewhere, workflow approvals, other Drive inventories, key
-rotation, reliability, security or account administration.
+On the canonical cookie-authenticated Worker only, the actual owner always
+has Full technical access. Existing registered Drive roles now govern
+technical administration, without granting the master owner credential,
+owner session revocation, recovery/checkpoint export, workflow approvals,
+global GitHub/Drive workflow sync or access to another profile's workflow
+files or private inventory.
 
-- **Full** (`full`): read both monitors and request only a Cloudflare metadata
-  provider refresh, under existing deduplication, cooldown and quota guard.
-  Native status reads return only safe Cloudflare status, not other sources.
-- **Read-only** (`read_only`): read both monitors and refresh the saved
-  observations; no provider sync request or native-source status access.
-- **None** (`none`): no monitor access. Missing grants default to None,
-  including newly registered accounts.
+- **Full** (`full`): read Resource Monitor, API Monitor and safe technical
+  Users/session status. Request a Cloudflare-only metadata refresh/retry
+  subject to the existing cooldown, deduplication and quota guard. Explicitly
+  manage a selected verified Drive account's technical role, key rotation,
+  revoke/generate lifecycle and sessions (never bulk or owner-session revoke).
+- **Read-only** (`read_only`): the same technical saved views, including
+  Cloudflare status, but no technical mutation or provider refresh.
+- **None** (`none`): own workflow view only; no technical read or write.
+  Missing grants, including newly registered accounts, default to None.
 
-Both the owner and monitor-enabled viewers receive the same strictly projected
+| Canonical route | Full Drive | Read-only Drive | Actual owner |
+| --- | --- | --- | --- |
+| GET /api/cloudflare-stats, /api/native-sync | Yes, Cloudflare-only status | Yes, Cloudflare-only status | Yes |
+| POST /api/native-sync, /api/reliability/retry | Cloudflare only | No | Yes |
+| GET /api/monitor-permissions, /api/drive-key/rotations, /api/drive-key/lifecycle | Yes | Yes | Yes |
+| GET /api/reliability | Safe technical projection | Safe technical projection | Full owner status |
+| POST /api/monitor-permissions, /api/drive-key/rotate, /api/drive-key/lifecycle | Exact selected account | No | Yes |
+| POST /api/security/revoke | Exact selected Drive profile only | No | Yes |
+| Owner key replacement, owner or bulk session revoke, checkpoint export, other-profile workflow, global GitHub/Drive sync, workflow approvals | No | No | Actual owner only |
+
+Both the owner and technical viewers receive the same strictly projected
 aggregate Cloudflare/Composio response. Provider data is measured or explicitly
-unknown. The projection excludes credential and identity fields, raw provider
-responses, deployment notes and raw version IDs; resource names/URLs are bounded
-and sanitized. Composio observations use only nonpersonal account/connection
-aliases. Monitor visibility deliberately shares these global usage, billing and
-wallet observations; monitor roles do not change ordinary profile isolation.
+unknown. The projection excludes credentials, raw provider responses,
+deployment notes and raw version IDs; resource names/URLs are bounded and
+sanitized. Composio observations use nonpersonal account/connection aliases.
+Technical status deliberately shares global measured usage, billing and wallet
+observations but not private run checkpoints, raw queue records, GitHub
+observations, or other Drive inventory.
 
-Migration `0011_monitor_permissions.sql` creates a private role table and
-identity invalidation triggers without assigning any grants. The owner can
-explicitly assign current verified accounts through canonical same-origin
-`GET /api/monitor-permissions` and confirmed
+Migration `0011_monitor_permissions.sql` creates the private role table and
+identity invalidation triggers without assigning grants. The existing stored
+roles continue to apply; no additional grants are seeded for this release.
+A Full technical actor (including the actual owner) can explicitly change a
+verified registered account through the same-origin
 `POST /api/monitor-permissions` with
-`{profile, mode, revision, confirmed:true}`. The list returns active registered
-profiles, their modes and opaque revision tokens; updates compare the exact
-current role/identity/key registration and revalidate the owner session, active
-registration and authoritative roster in the write. No raw verifier or email
-is returned by this endpoint. A changed role or registration requires reloading.
-Role updates do not send email. Revocation/disconnection or identity
-reassociation resets the grant to None; an ordinary key rotation for the same
-still-active identity retains the role, but invalidates old key sessions.
-Every viewer request revalidates the exact live session, key generation,
-active identity and fresh roster (70 minutes). The private provider queue also
-checks Full permission at insertion, so a concurrently revoked role cannot
-mint a new job.
+`{profile, mode, revision, confirmed:true}`. GET returns only active technical
+account selectors, bounded labels, modes and opaque revision tokens. Writes
+compare-and-swap the exact current role, identity and key generation and
+revalidate the authenticated actor's session and current Full role in the
+same SQL operation. A changed role or registration requires reload. No raw
+verifier or email is returned, and role changes send no email.
+Disconnection or identity reassociation resets the grant to None; ordinary
+key rotation and explicit revoke/generate for the same active identity retain
+the role but invalidate old key sessions. Every technical Drive request
+revalidates exact live session, key generation, unique active identity and
+fresh authoritative roster (70 minutes). Self-demotion/revocation takes
+effect immediately; technical controls can never modify or revoke the actual
+owner root credential/session.
 
 For an explicitly authorized initial deployment, an existing trusted D1
 operator may seed only individually verified active registered identities.
@@ -202,3 +219,77 @@ Project email templates and account-safe delivery journal are documented in
 only event kinds and recipients explicitly authorized by the owner, from the
 verified configured Gmail account. No separate provider charge or automatic
 connection is authorized.
+
+### Confirmed Drive key lifecycle
+
+In Users, the actual owner or a Full technical actor may explicitly confirm
+**Revoke Key** for one verified active Drive account. The canonical
+cookie-authenticated technical API
+atomically removes that exact registration and its sessions, records a durable
+email-identity tombstone, and queues a private managed-key cleanup. No owner
+key or unrelated account is changed. The existing Users maintenance refresh
+reports saved lifecycle status; it does not contact Drive. The endpoint
+`GET /api/drive-key/lifecycle` returns only account status and an opaque
+revision. The Full technical actor submits a same-origin
+`POST /api/drive-key/lifecycle` with exactly
+`{profile,action:"revoke"|"generate",revision,confirmed:true}`.
+Stale roster or revision, concurrent rotation, disconnection, lost session or
+changed technical permission blocks a new request. Read-only can view status
+but cannot submit either action. None cannot read status.
+
+Migration `0012_drive_key_lifecycle.sql` is additive and does not revoke or
+generate any current key. Apply the migration and install the updated
+coordinator/onboarding source before enabling the owner UI (pause the
+coordinator during the cutover). Under its existing exclusive sync lease,
+after successful authoritative D1 roster reconciliation, fetch the exact
+trusted `scripts/drive_onboarding.py` and `scripts/drive_key_lifecycle.py`
+source. Load onboarding as a separate Python module named
+`drive_onboarding` (for example, a ModuleType in sys.modules populated with
+the verified source), then load lifecycle in a separate namespace. Call
+`process_key_lifecycle(roster,invoke,cf_account,account_id,database_id)`
+before ordinary onboarding and rotation, passing only the freshly verified
+complete active PRIVATE Composio Google Drive roster with
+`active:true,private:true` and the existing exact-account sanitized invoker.
+The executor checks the current D1 roster/identity/job again before provider
+writes and registration. It may use only
+`GOOGLEDRIVE_TRASH_FILE` for the exact recorded owner-only
+`auth.subhajitkey` file ID in the exact owner-only
+`subhajit-workflow` root; never permanently delete or trash folders.
+Verify metadata and permission identity before mutation, and read back
+the trashed state. Never download key content or disclose key material.
+
+The tombstone blocks automatic onboarding even after reconnect. After the
+exact trash is verified, **Generate Key** explicitly queues a new unique
+key in that account's verified private root. The generation journal stores
+only verifier, MD5, size and generation; registration and job completion
+are atomic, and old sessions remain invalid. The raw secret exists only
+in memory until the private file-create request. Same still-active
+identity retains its prior monitor role but cannot use it without a valid
+registration/session; existing disconnection/reassociation triggers remove
+the role. No access is silently granted. No mail is sent for key lifecycle
+requests. Pending/error states mean the Console is still locked for that
+account. Reconnection with a new private connection ID supports an explicit
+retry of pending revoke; generate after verified revoke checks the same
+email/root. If a generation is interrupted after journaling but before an
+observable file appears, it stays pending rather than blindly create a
+second file. The coordinator may verify a matching file on a later sync;
+manual owner-authorized recovery is required if none can be verified.
+
+### Device/session information
+
+Migration `0013_session_info.sql` adds bounded metadata subordinate to existing
+sessions. Successful explicit owner and Drive authentication records login time
+and coarse browser/device/OS classification; later successful browser access
+updates last-seen at most once per five minutes per session. Existing sessions
+may have unknown login or device information until observed; no history is
+invented. Approximate city/region/country, when provided by the authenticated
+request's Cloudflare edge metadata, describe the network connection, not GPS.
+No raw user-agent, IP, coordinates, credentials, token-derived hash or browser
+fingerprint is stored or exposed. Session IDs shown are unrelated random
+display aliases. Metadata collection is best-effort and cannot block a valid
+login. The existing technical reliability response carries a bounded list of
+active sessions, including the owner, with an exact current-session indicator;
+None and unauthenticated users cannot read it. Only the actual owner may
+revoke owner sessions. Metadata cascades away on session deletion and is
+pruned daily at UTC midnight for expired or invalid registrations; no session
+history is maintained.

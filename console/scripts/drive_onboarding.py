@@ -84,12 +84,16 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
     require(len(set(ids))==len(ids),"duplicate connection IDs")
     emails = collections.Counter(str(x.get("email","")).strip().lower() for x in roster)
     known = sql("SELECT profile,email,folder_id,key_file_id FROM drive_access_keys")
+    tombstones = {x["email"] for x in sql("SELECT email FROM drive_key_lifecycle WHERE status!='generated'")}
     statuses = []
     for item in roster:
         pid,email=item["id"],str(item.get("email","")).strip().lower()
         try:
             require(re.fullmatch(r"[^\s@]+@[^\s@]+\.[^\s@]+",email) and len(email)<=254 and emails[email]==1,
                     "missing or duplicate verified email")
+            if email in tombstones:
+                statuses.append({"profile":pid,"status":"owner-revoked"})
+                continue
             same=[k for k in known if k["profile"]==pid]
             if same:
                 require(same[0]["email"]==email,"connection identity changed")
@@ -139,6 +143,7 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                     journal=sql("SELECT content_md5,content_size FROM drive_onboarding WHERE profile=? AND email=? AND folder_id=?",(pid,email,fid))
                     require(len(journal)==1 and journal[0]["content_md5"]==md5,"journal write not verified")
                     no_regular_files(pid,fid)
+                    require(not sql("SELECT 1 FROM drive_key_lifecycle WHERE email=? AND status!='generated'",(email,)),"owner revoked key")
                     invoke("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":KEY,"text_content":raw,"mime_type":KEY_MIME,"parent_id":fid},pid)
                 finally:
                     del raw,verifier

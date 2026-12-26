@@ -62,6 +62,31 @@ assert.equal((await canonical('/unlock')).status,200);
 assert.equal((await canonical('/api/dashboard')).status,401);
 assert.equal((await canonical('/api/dashboard','GET',undefined,{cookie})).status,200);
 assert.equal((await canonical('/auth/challenge')).status,200);
+// Simulate a cross-site initial navigation where a Strict cookie was omitted,
+// followed by a first-party same-origin resume POST with the same cookie.
+const lockFirst=await canonical('/?app=pidailey&view=cloudflare','GET',undefined,{'sec-fetch-site':'cross-site'});
+assert.equal(lockFirst.status,200);assert((await lockFirst.text()).includes('Ask Subhajit for an Encryption Key.'));
+const beforeResume=raw.prepare('SELECT id,expires FROM owner_sessions ORDER BY id').all();
+const resumed=await canonical('/auth/session','POST',undefined,{cookie});
+assert.equal(resumed.status,204);assert.equal(await resumed.text(),'');assert.equal(resumed.headers.get('set-cookie'),null);assert.match(resumed.headers.get('cache-control'),/no-store/);
+assert.deepEqual(raw.prepare('SELECT id,expires FROM owner_sessions ORDER BY id').all(),beforeResume);
+assert.equal((await canonical('/?app=pidailey&view=cloudflare&_resume=1','GET',undefined,{cookie})).status,200);
+assert.equal((await canonical('/auth/session','POST')).status,401);
+assert.equal((await canonical('/auth/session','POST',undefined,{authorization:'Bearer '+proof})).status,401);
+assert.equal((await canonical('/auth/session','POST',undefined,{cookie,origin:'https://evil.test'})).status,403);
+assert.equal((await canonical('/auth/session','GET',undefined,{cookie})).status,403);
+assert.equal((await canonical('/auth/session','POST',undefined,{cookie,origin:''})).status,403);
+assert.equal((await call('/auth/session','POST',undefined,{cookie})).status,403);
+const tempToken=Buffer.alloc(32,31).toString('base64url'),tempCookie='__Host-pidailey_key='+tempToken,tempId=await hash(tempToken),tempNow=Math.floor(Date.now()/1000);
+raw.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').run(tempId,tempNow-1);
+assert.equal((await canonical('/auth/session','POST',undefined,{cookie:tempCookie})).status,401);
+raw.prepare('UPDATE owner_sessions SET expires=? WHERE id=?').run(tempNow+300,tempId);
+assert.equal((await canonical('/auth/session','POST',undefined,{cookie:tempCookie})).status,204);
+assert.equal((await canonical('/auth/lock','POST',undefined,{cookie:tempCookie})).status,200);
+assert.equal((await canonical('/auth/session','POST',undefined,{cookie:tempCookie})).status,401);
+assert.equal(raw.prepare('SELECT id FROM owner_sessions WHERE id=?').get(tempId),undefined);
+console.log('PASS: Strict-cookie initial cross-site lock then first-party resume, empty response, unchanged session expiry/count, origin-bound and no bearer, expired/revoked sessions denied.');
+
 for(const origin of [primary,oldAlias,'https://bbgshah.github.io']){
  const deniedGet=await canonical('/api/dashboard','GET',undefined,{origin,cookie});assert.equal(deniedGet.status,401);assert.equal(deniedGet.headers.get('access-control-allow-origin'),null);
  const deniedPost=await canonical('/auth/unlock','POST',{proof},{origin});assert.equal(deniedPost.status,403);
@@ -309,13 +334,13 @@ raw.prepare('UPDATE drive_access_keys SET created=? WHERE profile=?').run('rotat
 assert.equal((await call('/api/dashboard','GET',undefined,dHead)).status,401);
 const rotatedChallenge=await challenge(driveEmail);assert.equal(rotatedChallenge.status,200);assert.deepEqual(await rotatedChallenge.json(),{eligible:true,salt:saltA});
 const directLogin=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof});
-assert.equal(directLogin.status,200);const dCookie=directLogin.headers.get('set-cookie').split(';')[0];assert(dCookie.startsWith('__Host-pidailey_drive='));
+assert.equal(directLogin.status,200);const dCookie=directLogin.headers.get('set-cookie').split(';')[0];assert(dCookie.startsWith('__Host-pidailey_drive='));const driveBeforeResume=raw.prepare('SELECT id,expires FROM drive_access_sessions ORDER BY id').all();assert.equal((await canonical('/auth/session','POST',undefined,{cookie:dCookie})).status,204);assert.deepEqual(raw.prepare('SELECT id,expires FROM drive_access_sessions ORDER BY id').all(),driveBeforeResume);
 assert.equal((await call('/','GET',undefined,{cookie:dCookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).status,200);
 for(const response of [await call('/api/cloudflare-stats','GET',undefined,{cookie:dCookie}),await pagesAlias.fetch(new Request(primary+'/api/cloudflare-stats',{headers:{cookie:dCookie}}),aliasEnv)]){assert.equal(response.status,403);assert(!JSON.stringify(await response.json()).includes('walletBalanceUsdCents'))}
 
 assert.equal((await call('/api/request','POST',req,{cookie:dCookie})).status,403);
-assert.equal((await call('/auth/lock','POST',undefined,{cookie:dCookie})).status,200);
+assert.equal((await call('/auth/lock','POST',undefined,{cookie:dCookie})).status,200);assert.equal((await canonical('/auth/session','POST',undefined,{cookie:dCookie})).status,401);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).status,401);
 console.log('PASS: bounded binary Drive email eligibility, key proof, exact profile isolation, owner API denial, revoked identity and rotation, direct cookie and lock.');
 raw.exec('DELETE FROM auth_rate');

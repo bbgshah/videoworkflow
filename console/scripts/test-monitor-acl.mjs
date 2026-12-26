@@ -54,7 +54,7 @@ try{
 
  assert.equal(raw.prepare("SELECT COUNT(*) n FROM project_mail_events").get().n,mailCount);
  // Fails closed for stale confirmation, extra payload, non-owner, and other origins.
- assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},a)).status,403);
+ assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},a)).status,409);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},ownerCookie,{origin:'https://evil.test'})).status,403);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'admin',revision:initial[0].revision,confirmed:true},ownerCookie)).status,400);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'full',revision:initial[0].revision,confirmed:false},ownerCookie)).status,400);
@@ -74,9 +74,9 @@ try{
  assert.equal((await cloudSync(b)).status,403);assert.equal((await cloudSync(c)).status,403);assert.equal(count(),0);
  const job=await cloudSync(a);assert.equal(job.status,202);assert.equal((await job.json()).jobs[0].source,'cloudflare');assert.equal(count(),1);
  assert.equal((await cloudSync(a)).status,202);assert.equal(count(),1);
- const status=await(await call('/api/native-sync','GET',undefined,a)).json();assert.deepEqual(status.sources.map(x=>x.source),['cloudflare']);assert.equal((await call('/api/native-sync','GET',undefined,b)).status,403);
+ const status=await(await call('/api/native-sync','GET',undefined,a)).json();assert.deepEqual(status.sources.map(x=>x.source),['cloudflare']);assert.equal((await call('/api/native-sync','GET',undefined,b)).status,200);
  assert.equal((await(await call('/api/native-sync','GET',undefined,ownerCookie)).json()).sources.length,3);
- for(const [path,method,body] of [['/api/request','POST',{}],['/api/reliability','GET'],['/api/security/revoke','POST',{}],['/api/drive-key/rotate','POST',{}],['/api/planner-drafts','GET'],['/api/push/config','GET']])assert.equal((await call(path,method,body,a)).status,403,path);
+ for(const [path,method,body] of [['/api/request','POST',{}],['/api/reliability/checkpoint','GET'],['/api/security/rotate-owner','POST',{}],['/api/planner-drafts','GET'],['/api/push/config','GET']])assert.equal((await call(path,method,body,a)).status,403,path);
  assert.equal((await call('/api/cloudflare-stats','GET',undefined,a,{origin:'https://evil.test'})).status,401);
  assert.equal((await call('/api/native-sync','POST',{source:'cloudflare'},a,{origin:'https://evil.test'})).status,403);
  // Quota guard still applies to Full users.

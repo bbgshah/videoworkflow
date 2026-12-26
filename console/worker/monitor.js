@@ -2,12 +2,28 @@
 // active same identity and fresh authoritative roster, never client identity.
 export const MONITOR_MODES=new Set(['full','read_only','none']);
 export const MONITOR_SESSION_FROM="FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND lower(p.email)=s.email AND p.active=1 JOIN workspace roster ON roster.id='drive_roster' AND julianday(roster.updated) BETWEEN julianday(?) AND julianday(?) LEFT JOIN monitor_permissions m ON m.profile=s.profile AND m.email=s.email";
-export const MONITOR_SESSION_WHERE="WHERE s.id=? AND s.expires>?";
+export const MONITOR_SESSION_WHERE="WHERE s.id=? AND s.expires>? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=s.email)=1";
 export function monitorSessionBindings(id,bounds){return [...bounds,id,Math.floor(Date.now()/1000)]}
 export async function monitorSession(db,id,bounds){
  return await db.prepare("SELECT COALESCE(m.mode,'none') AS mode "+MONITOR_SESSION_FROM+' '+MONITOR_SESSION_WHERE).bind(...monitorSessionBindings(id,bounds)).first()||null
 }
 export const MONITOR_QUEUE_GUARD="EXISTS(SELECT 1 "+MONITOR_SESSION_FROM+' '+MONITOR_SESSION_WHERE+" AND m.mode='full')";
+// Internal actors are constructed only after cookie/bearer authentication.
+export function technicalGuard(actor,write=false){
+ if(actor?.scope==='owner')return "EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?)";
+ if(actor?.scope==='drive')return write?MONITOR_QUEUE_GUARD:"EXISTS(SELECT 1 "+MONITOR_SESSION_FROM+' '+MONITOR_SESSION_WHERE+" AND m.mode IN ('full','read_only'))";
+ throw Error('Technical actor required');
+}
+export function technicalBindings(actor,bounds){
+ if(actor?.scope==='owner')return [actor.id,Math.floor(Date.now()/1000)];
+ if(actor?.scope==='drive')return monitorSessionBindings(actor.id,bounds);
+ throw Error('Technical actor required');
+}
+export async function technicalAllowed(db,actor,bounds,write=false){
+ return !!await db.prepare('SELECT 1 WHERE '+technicalGuard(actor,write)).bind(...technicalBindings(actor,bounds)).first()
+}
+// Bounded display labels for technical account selectors, not credential/identity dumps.
+export const technicalLabel=(v)=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/.test(v)?v:'Connected account';
 export async function monitorSnapshotRows(db,id,bounds){
  // Both metrics rows and authorization come from one SQLite read snapshot;
  // use LEFT JOIN so a valid session without metrics still returns unknown.
