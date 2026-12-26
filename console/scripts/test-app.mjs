@@ -7,7 +7,7 @@ const DB={prepare(sql){const prep=raw.prepare(sql);const bind=(...a)=>({first:as
 const base='https://pidailey-studio.test';
 const call=async(path,method='GET',payload,actor='owner',origin=base)=>{let headers={};if(actor)headers['oai-authenticated-user-id']=actor;if(method==='POST')headers.origin=origin;return worker.fetch(new Request(base+path,{method,headers,body:payload===undefined?undefined:JSON.stringify(payload)}),{DB})};
 const s={run:'r',revision:1,topic:'Example',format:'short',steps:{'08-motion':{state:'done'},'09-render-qa':{state:'pending'},'10-package':{state:'pending'}},approvals:{render:'pending'}};
-const roster=[{id:'googledrive_a',email:'first@example.com',label:'First'},{id:'googledrive_b',email:'second@example.com',label:'Second'}]; const data={runs:[s],roster,drives:[{...roster[0],files:[{name:'personal only'},{name:'key.txt'},{name:'key.subhajitkey'}]},{...roster[1],files:[{name:'production only'}]}],qa:{r:{checks:[]}},analytics:{status:'quota_exceeded',videos:[]}};
+const roster=[{id:'googledrive_a',email:'first@example.com',label:'First'},{id:'googledrive_b',email:'second@example.com',label:'Second'}]; const data={runs:[s],roster,drives:[{...roster[0],files:[{name:'personal only'},{name:'key.txt'},{name:'key.subhajitkey'},{name:'auth.subhajitkey'},{name:'AUTH (1).SUBHAJITKEY'}]},{...roster[1],files:[{name:'production only'}]}],qa:{r:{checks:[]}},analytics:{status:'quota_exceeded',videos:[]}};
 assert.equal(statusFor(s).waiting,'Choose rendering backend');assert.throws(()=>validateSnapshot({...data,drives:[{id:'evil',email:'x',files:[]}]}));
 assert.equal((await call('/api/dashboard?profile=googledrive_a','GET',undefined,null)).status,401);
 assert.equal((await call('/api/sync','POST',data)).status,403);

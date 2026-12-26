@@ -60,7 +60,7 @@ class Test(unittest.TestCase):
         for key in keys:
             m=f.files[key["profile"]][key["key_file_id"]]
             raw=m["raw"];raw_keys.append(raw)
-            self.assertEqual(m["name"],"key.subhajitkey")
+            self.assertEqual(m["name"],"auth.subhajitkey")
             self.assertEqual(m["mimeType"],"application/octet-stream")
             salt=hashlib.sha256(("Pidailey Drive key v1:"+key["email"]).encode()).hexdigest()
             proof=base64.urlsafe_b64encode(hashlib.pbkdf2_hmac("sha256",raw.encode(),("Pidailey Studio key v1:"+salt).encode(),600000,32)).decode().rstrip("=")
@@ -79,9 +79,17 @@ class Test(unittest.TestCase):
     def test_unregistered_existing_key_is_preserved(self):
         f=Fake();f.roster=f.roster[:1]
         root=f.call("GOOGLEDRIVE_CREATE_FOLDER",{"name":"subhajit-workflow"},"drive-a")["id"]
-        f.call("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":"key.subhajitkey","text_content":"existing","parent_id":root},"drive-a")
+        f.call("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":"auth.subhajitkey","text_content":"existing","parent_id":root},"drive-a")
         self.assertEqual(f.run()[0]["status"],"pending")
         self.assertEqual(f.count,2)
+    def test_previous_canonical_name_blocks_second_key(self):
+        f=Fake();f.roster=f.roster[:1]
+        root=f.call("GOOGLEDRIVE_CREATE_FOLDER",{"name":"subhajit-workflow"},"drive-a")["id"]
+        old=f.call("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":"key.subhajitkey","text_content":"fixture-old","parent_id":root},"drive-a")["id"]
+        self.assertEqual(f.run()[0]["status"],"pending")
+        self.assertEqual(f.count,2)
+        self.assertEqual(f.files["drive-a"][old]["name"],"key.subhajitkey")
+        self.assertEqual(f.db.execute("SELECT COUNT(*) FROM drive_access_keys").fetchone()[0],0)
     def test_noncanonical_root_file_blocks_second_key(self):
         f=Fake();f.roster=f.roster[:1]
         root=f.call("GOOGLEDRIVE_CREATE_FOLDER",{"name":"subhajit-workflow"},"drive-a")["id"]
@@ -103,6 +111,12 @@ class Test(unittest.TestCase):
         key=f.db.execute("SELECT key_file_id FROM drive_access_keys").fetchone()[0]
         f.files["drive-a"][key]["mimeType"]="text/plain" # Existing canonical file, no rewrite.
         f.roster[0]["id"]="drive-new";f.files["drive-new"]=f.files.pop("drive-a")
+        f.files["drive-new"][key]["name"]="key.subhajitkey"
+        self.assertEqual(f.run()[0]["status"],"pending")
+        self.assertEqual(f.count,2)
+        self.assertEqual(f.db.execute("SELECT profile FROM drive_access_keys").fetchone()[0],"drive-a")
+        # Simulated separate metadata-only rename preserves ID and contents.
+        f.files["drive-new"][key]["name"]="auth.subhajitkey"
         self.assertEqual(f.run()[0]["status"],"reconnected")
         self.assertEqual(f.count,2)
         self.assertEqual(f.db.execute("SELECT profile FROM drive_access_keys").fetchone()[0],"drive-new")

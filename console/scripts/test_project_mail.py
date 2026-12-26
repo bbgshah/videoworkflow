@@ -6,7 +6,7 @@ class MailTests(unittest.TestCase):
         m=render("welcome","owner@example.test",{},"event-123456")
         self.assertIn("Your workspace is ready",m["html"])
         self.assertIn("subhajit-workflow",m["html"])
-        self.assertIn("key.subhajitkey",m["html"])
+        self.assertIn("auth.subhajitkey",m["html"])
         self.assertIn("<table",m["html"])
         self.assertIn("https://bbgshah.github.io/",m["html"])
         self.assertNotIn("<script",m["html"])
@@ -36,7 +36,7 @@ class MailTests(unittest.TestCase):
         self.assertIn("26 December 2026, 10:43:09 UTC",m["html"])
         self.assertIn("26 December 2026, 10:43:09 UTC",m["plain"])
         self.assertIn("<table",m["html"]);self.assertIn("If you did not sign in",m["plain"])
-        self.assertNotIn("key.subhajitkey",m["html"])
+        self.assertNotIn("auth.subhajitkey",m["html"])
         with self.assertRaises(ValueError):render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09","token":"secret"},"event-123456")
         with self.assertRaises(ValueError):render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09"},"event-123456")
     def test_digest_measurement_inputs(self):

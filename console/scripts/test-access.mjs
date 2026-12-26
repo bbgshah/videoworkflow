@@ -124,7 +124,7 @@ assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:dri
 const dLogin=await call('/auth/drive-unlock','POST',{email:driveEmail.toUpperCase(),proof:driveProof},originHead);
 assert.equal(dLogin.status,200);const dSession=await dLogin.json();assert.equal(dSession.access,'drive');
 const dHead={...originHead,authorization:'Bearer '+dSession.token};
-raw.prepare('UPDATE drive_profiles SET payload=? WHERE id=?').run(JSON.stringify({files:[{name:'private report'},{name:'key.txt'},{name:'key.subhajitkey'}]}),profileA);
+raw.prepare('UPDATE drive_profiles SET payload=? WHERE id=?').run(JSON.stringify({files:[{name:'private report'},{name:'key.txt'},{name:'key.subhajitkey'},{name:'auth.subhajitkey'},{name:'AUTH (1).SUBHAJITKEY'}]}),profileA);
 const dDash=await(await call('/api/dashboard?profile='+profileB,'GET',undefined,dHead)).json();
 assert.equal(dDash.access,'drive');assert.equal(dDash.account,profileA);assert.equal(dDash.profiles.length,1);assert.deepEqual(dDash.drive.files,[{name:'private report'}]);assert(!JSON.stringify(dDash).includes('other private report'));assert(!JSON.stringify(dDash).includes(otherEmail));assert(!JSON.stringify(dDash).includes(driveProof));assert(!('analytics' in dDash.workspace));
 for(const [path,method,body] of [['/api/cloudflare-stats','GET'],['/api/native-sync','GET'],['/api/native-sync','POST',{source:'all'}],['/api/request','POST',req],['/api/push/config','GET']])assert.equal((await call(path,method,body,dHead)).status,403,path);

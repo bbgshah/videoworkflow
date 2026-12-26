@@ -66,7 +66,7 @@ def render(kind,recipient,context,reference):
         subject="Welcome to Pidailey Studio"
         category,title="Account access","Your workspace is ready"
         intro="Your Google Drive account has been connected to Pidailey Studio. Its private workflow folder and individual access key are ready."
-        details=[("Connected account",address),("Workspace","subhajit-workflow"),("Private access file","key.subhajitkey")]
+        details=[("Connected account",address),("Workspace","subhajit-workflow"),("Private access file","auth.subhajitkey")]
         closing="Download your private key file from your Google Drive, select Authenticate with Drive, enter your email, and choose the file. Never share it."
     elif kind=="drive_login":
         if set(context)!={"authenticated_at"}:raise ValueError("unexpected sign-in context")
@@ -86,7 +86,7 @@ def render(kind,recipient,context,reference):
         subject="Pidailey Studio | Access key replaced"
         category,title="Account security","Your access key has been replaced"
         intro="The replacement for your account has been verified. The previous key and its signed-in sessions are no longer valid."
-        details=[("Connected account",address),("Private access file","subhajit-workflow/key.subhajitkey"),("Status","Replacement verified")]
+        details=[("Connected account",address),("Private access file","subhajit-workflow/auth.subhajitkey"),("Status","Replacement verified")]
         closing="Download the replacement file from your own Drive and choose it when authenticating again. Do not share it."
     elif kind in ("run_update","owner_review"):
         if set(context)!={"run","topic","stage","status"}:raise ValueError("unexpected run context")

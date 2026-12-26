@@ -1,5 +1,5 @@
 """Composio workbench executor for exact owner-confirmed Drive key rotation jobs.
-Raw replacement keys exist only in memory until written to the owner's key.subhajitkey.
+Raw replacement keys exist only in memory until written to the owner's auth.subhajitkey.
 Run alongside normal onboarding, using freshly verified private active roster.
 """
 import base64
@@ -69,7 +69,7 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
             fid,kid=j["folder_id"],j["key_file_id"]
             root=invoke("GOOGLEDRIVE_GET_FILE_METADATA",{"fileId":"root","fields":"id"},profile)["id"]
             unique(profile,root,"subhajit-workflow",fid);private(profile,email,fid,"subhajit-workflow","application/vnd.google-apps.folder",root)
-            key_name="key.subhajitkey"
+            key_name="auth.subhajitkey"
             unique(profile,fid,key_name,kid);m=private(profile,email,kid,key_name,KEY_EXISTING_MIMES,fid)
             current=m.get("md5Checksum")
             _require(isinstance(current,str) and re.fullmatch(r"[0-9a-f]{32}",current),"file integrity metadata absent")

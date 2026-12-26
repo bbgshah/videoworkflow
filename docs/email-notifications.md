@@ -9,8 +9,8 @@ and D1; never commit those values to this repository.
 Pidailey logo (Console icon for sign-in security), mobile-safe boxed tables, inline styling, yellow action button and
 text equivalent. It does not send. Use only the matching verified recipient
 and whitelisted event fields. The template supports:
-- access onboarding (an exact recipient's verified Drive workspace/key setup);
-- verified replacement of that profile's private access key;
+- access onboarding (an exact recipient's verified Drive workspace and private `auth.subhajitkey` setup);
+- verified replacement of that profile's private `auth.subhajitkey` access key;
 - successful explicit Drive-key sign-in (verified account, UTC sign-in time, authentication status, and security guidance);
 - significant production stage milestones and currently blocked steps;
 - current owner-review pending notices (informational for read-only profiles);

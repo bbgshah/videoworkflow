@@ -17,7 +17,7 @@ class Fake:
         self.db.executescript((pathlib.Path(__file__).parent.parent/"migrations/0008_drive_key_rotation.sql").read_text())
         self.db.execute("INSERT INTO drive_key_rotations(id,profile,email,folder_id,key_file_id,key_created,status,created,updated) VALUES(?,?,?,?,?,?,'pending','now','now')",("job","googledrive_a","a@example.test","folder","key","old"))
         self.db.commit()
-        self.key_name="key.subhajitkey";self.mime="text/plain";self.raw="old-key";self.edits=0;self.lost=False;self.shared=False
+        self.key_name="auth.subhajitkey";self.mime="text/plain";self.raw="old-key";self.edits=0;self.lost=False;self.shared=False
         self.roster=[{"id":"googledrive_a","email":"a@example.test"}]
     def call(self,slug,a,acct):
         if slug=="CLOUDFLARE_EXECUTE_D1_QUERY":
@@ -57,8 +57,12 @@ class RotationTest(unittest.TestCase):
         self.assertIsNone(f.db.execute("SELECT next_verifier FROM drive_key_rotations").fetchone()[0])
         self.assertEqual(f.run(),[])
     def test_legacy_filename_blocked(self):
-        f=Fake();f.key_name="key.txt"
-        self.assertEqual(f.run()[0]["status"],"pending");self.assertEqual(f.edits,0)
+        for legacy in ("key.txt","key.subhajitkey"):
+            f=Fake();f.key_name=legacy
+            self.assertEqual(f.run()[0]["status"],"pending");self.assertEqual(f.edits,0)
+            self.assertEqual(f.raw,"old-key")
+            self.assertEqual(f.db.execute("SELECT verifier FROM drive_access_keys").fetchone()[0],"old-verifier")
+            self.assertEqual(f.db.execute("SELECT COUNT(*) FROM drive_access_sessions").fetchone()[0],2)
     def test_retry_lost_response_without_overwriting(self):
         f=Fake();f.lost=True
         self.assertEqual(f.run()[0]["status"],"pending");self.assertEqual(f.edits,1)

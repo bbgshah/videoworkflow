@@ -148,7 +148,7 @@ const composio=async(url,opts)=>{
  if(tool==='GOOGLEDRIVE_FIND_FILE'){
   if(driveFailed)return fake({error:'unavailable'},503);
   if(args.q.includes("'root-test' in parents"))return ok({files:[{id:'folder',name:'example',parents:['root-test'],mimeType:'application/vnd.google-apps.folder'}]});
-  assert(args.q.includes("'folder' in parents"));return ok({files:[{id:'file',name:'Artifact',parents:['folder'],webViewLink:'https://drive.google.com/file/d/file/view'}, {id:'key-ignored',name:'key.txt',parents:['folder']},{id:'new-key-ignored',name:'key.subhajitkey',parents:['folder']}]});
+  assert(args.q.includes("'folder' in parents"));return ok({files:[{id:'file',name:'Artifact',parents:['folder'],webViewLink:'https://drive.google.com/file/d/file/view'}, {id:'key-ignored',name:'key.txt',parents:['folder']},{id:'previous-key-ignored',name:'key.subhajitkey',parents:['folder']},{id:'new-key-ignored',name:'auth.subhajitkey',parents:['folder']},{id:'duplicate-key-ignored',name:'AUTH (1).SUBHAJITKEY',parents:['folder']}]});
  }
  const rest=result=>ok({success:true,result});
  if(tool==='CLOUDFLARE_QUERY_GRAPHQL_ANALYTICS'){

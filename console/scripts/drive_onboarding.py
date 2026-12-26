@@ -12,7 +12,7 @@ import secrets
 
 ROOT = "subhajit-workflow"
 FOLDER = "application/vnd.google-apps.folder"
-KEY = "key.subhajitkey"
+KEY = "auth.subhajitkey"
 KEY_MIME = "application/octet-stream"
 # Earlier genuine .subhajitkey files retain their original provider MIME.
 KEY_EXISTING_MIMES = (KEY_MIME, "text/plain")

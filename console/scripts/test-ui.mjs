@@ -242,10 +242,10 @@ gateElements.email.value='Fake@Example.Test';await vm.runInContext('driveStage(c
 assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateElements['drive-picker'].hidden,false);assert.equal(gateContext.go.textContent,'Check Auth');assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);
 assert.deepEqual(gateRequests,[['/auth/drive-challenge',{email:'fake@example.test'}]]);
 const file=(name,body,size=body.length)=>({name,size,text:async()=>body});
-for(const bad of [file('key.subhajitkey','wrong'),file('key.subhajitkey','!'.repeat(43)),file('key.pdf',rawFixture),file('key.subhajitkey',rawFixture,513),file('key.txt',rawFixture)]){
- gateElements['drive-file'].files=[bad];gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,bad.name);if(bad.name==='key.txt'){assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'true');assert(gateContext.msg.textContent.includes('rename it in Files to key.subhajitkey'))}await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'');assert.equal(gateElements['drive-file-name'].textContent,'Choose private key file');
+for(const bad of [file('auth.subhajitkey','wrong'),file('auth.subhajitkey','!'.repeat(43)),file('key.pdf',rawFixture),file('auth.subhajitkey',rawFixture,513),file('key.txt',rawFixture)]){
+ gateElements['drive-file'].files=[bad];gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,bad.name);if(bad.name==='key.txt'){assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'true');assert(gateContext.msg.textContent.includes('rename it in Files to auth.subhajitkey'))}await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'');assert.equal(gateElements['drive-file-name'].textContent,'Choose private key file');
 }
-for(const name of ['key.subhajitkey','key (1).subhajitkey']){
+for(const name of ['auth.subhajitkey','auth (1).subhajitkey','key.subhajitkey','key (1).subhajitkey']){
  gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,name);assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'false');
  await vm.runInContext('driveStage(call)',gateContext);
  assert.equal(gateElements['drive-file'].value,'');
@@ -253,7 +253,7 @@ for(const name of ['key.subhajitkey','key (1).subhajitkey']){
  assert.match(gateRequests[1][1].attemptId,/^[a-f0-9]{32}$/);
 }
 assert(!JSON.stringify(gateRequests).includes(rawFixture));
-assert.equal(derivations.length,2);
+assert.equal(derivations.length,4);
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,false);assert.equal(gateContext.input.required,true);assert.equal(gateElements['drive-file'].hidden,true);assert.equal(gateElements['drive-picker'].hidden,true);
 assert(html.includes('id="drive-file" type="file" accept=".subhajitkey"'));
 assert(keyCode.includes('readDriveKey(file)'));assert(keyCode.includes("go.textContent='Check Auth'"));assert(!keyCode.includes('Unlock Drive'));assert(html.includes('class="key-pick-icon"'));assert(html.includes('stroke="#fff"'));assert(html.includes('for="drive-file"'));assert(html.includes('id="drive-file-name"'));assert(html.includes('.key-picker:focus-within'));
@@ -382,10 +382,10 @@ for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCo
  el.email.value='Synthetic@Example.Test';
  await lock.fire('gate','submit');assert.equal(el.go.textContent,'Check Auth');assert.equal(el['drive-picker'].hidden,false);assert.equal(el['drive-file'].required,true);assert.equal(lock.focused(),'drive-file');
  assert.deepEqual(lock.requests,[['/auth/drive-challenge',{email:'synthetic@example.test'}]]);
- await lock.choose('key.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'key.txt');assert.equal(el['drive-file'].attributes['aria-invalid'],'true');assert(el.message.textContent.includes('rename it in Files to key.subhajitkey'));
- await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert(el.message.textContent.includes('rename it in Files to key.subhajitkey'));assert.equal(el['drive-file-name'].textContent,'Choose private key file');assert.equal(el.go.disabled,false);
- await lock.choose('key.subhajitkey.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'key.subhajitkey.txt');await lock.fire('gate','submit');assert.equal(lock.requests.length,1);
- await lock.choose('key (2).subhajitkey',rawFixture);assert.equal(el['drive-file-name'].textContent,'key (2).subhajitkey');assert.equal(el['drive-file'].attributes['aria-invalid'],'false');await lock.fire('gate','submit');
+ await lock.choose('key.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'key.txt');assert.equal(el['drive-file'].attributes['aria-invalid'],'true');assert(el.message.textContent.includes('rename it in Files to auth.subhajitkey'));
+ await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert(el.message.textContent.includes('rename it in Files to auth.subhajitkey'));assert.equal(el['drive-file-name'].textContent,'Choose private key file');assert.equal(el.go.disabled,false);
+ await lock.choose('auth.subhajitkey.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'auth.subhajitkey.txt');await lock.fire('gate','submit');assert.equal(lock.requests.length,1);
+ await lock.choose('auth (2).subhajitkey',rawFixture);assert.equal(el['drive-file-name'].textContent,'auth (2).subhajitkey');assert.equal(el['drive-file'].attributes['aria-invalid'],'false');await lock.fire('gate','submit');
  assert.equal(lock.requests.length,2);assert.equal(lock.requests[1][0],'/auth/drive-unlock');assert.equal(lock.requests[1][1].email,'synthetic@example.test');assert(/^[A-Za-z0-9_-]{43}$/.test(lock.requests[1][1].proof));assert.notEqual(lock.requests[1][1].proof,rawFixture);assert.match(lock.requests[1][1].attemptId,/^[a-f0-9]{32}$/);assert(!JSON.stringify(lock.requests).includes(rawFixture));assert.equal(el['drive-file'].files.length,0);
  if(pages){assert(lock.shown());assert.equal(lock.local.getItem(STORAGE),'k'.repeat(43))}else assert.deepEqual(lock.navigations,['/']);
  // Separate owner path retains the password UI and only sends the old proof route.
