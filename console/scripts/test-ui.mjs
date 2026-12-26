@@ -190,6 +190,43 @@ statsContext.window.studioFetch=async()=>({ok:false,status:403});await vm.runInC
 let lateMonitor;statsContext.window.studioFetch=()=>new Promise(r=>lateMonitor=r);const lateMonitorRead=vm.runInContext('refreshInfra(true)',statsContext);statsContext.data.monitorAccess='none';vm.runInContext('clearProviderTelemetry()',statsContext);lateMonitor({ok:true,json:async()=>fixture});await lateMonitorRead;assert.equal(vm.runInContext('infra',statsContext),null);
 statsContext.accessMode='owner';statsContext.data=null;console.log('PASS: Drive Full scoped Cloudflare GET/POST only; Read-only saved GET only; None/paused and late denied results clear telemetry.');
 
+// Run the emitted visibility/online handlers and the same monitor reader.
+// An unsuccessful recheck must never keep private identities visible while
+// the saved numerical observation remains useful.
+{
+ const email='verified-cache@example.test',snapshot={...billingFixture,composioUsage:{...billingFixture.composioUsage,accounts:[{...billAccount,toolCallsTotal:733,walletBalanceUsdCents:1265}]},composioAccountIdentities:[{id:'account-1',email}]};
+ let visible=true,online=true,paint='',events={},calls=0,resolveOld,resolveFresh;
+ const c=vm.createContext({accessMode:'drive',data:{access:'drive',monitorAccess:'full'},appOpen:true,tab:'api',
+  canPoll:()=>visible&&online,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},updatePulse(){},refresh(){},relevantOwnerMaintenance(){},
+  document:{addEventListener:(name,fn)=>events[name]=fn},window:{addEventListener:(name,fn)=>events[name]=fn,studioFetch:async()=>{calls++;return {ok:true,json:async()=>snapshot}}}});
+ vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
+ const start=app.indexOf('function resumeVisible(){'),end=app.indexOf('\n',start);
+ vm.runInContext(app.slice(start,end),c);
+ const eventStart=app.indexOf("document.addEventListener('visibilitychange',()=>{if(canPoll())resumeVisible()");
+ vm.runInContext(app.slice(eventStart,app.indexOf('\n',eventStart)),c);
+ const read=()=>vm.runInContext('refreshInfra(true)',c),cached=()=>vm.runInContext('infra',c);
+ const isRedacted=()=>{assert(!paint.includes(email));assert(paint.includes('733 Total tool calls'));assert(!Object.hasOwn(cached(),'composioAccountIdentities'))};
+ await read();assert(paint.includes(email));assert.equal(calls,1);
+ c.window.studioFetch=async()=>({ok:false,status:500});await read();isRedacted();
+ c.window.studioFetch=async()=>({ok:true,json:async()=>snapshot});await read();assert(paint.includes(email));
+ c.window.studioFetch=async()=>{throw Error('network failure')};await read();isRedacted();
+ c.window.studioFetch=async()=>({ok:true,json:async()=>snapshot});await read();assert(paint.includes(email));
+ online=false;events.offline();isRedacted();
+ await read();isRedacted();
+ online=true;c.window.studioFetch=()=>new Promise(r=>resolveOld=r);events.online();isRedacted();assert(resolveOld);
+ visible=false;events.visibilitychange();isRedacted();
+ visible=true;c.window.studioFetch=()=>new Promise(r=>resolveFresh=r);events.visibilitychange();isRedacted();assert(resolveFresh);
+ resolveOld({ok:true,json:async()=>snapshot});await new Promise(r=>setImmediate(r));isRedacted();
+ resolveFresh({ok:true,json:async()=>snapshot});await new Promise(r=>setImmediate(r));assert(paint.includes(email));
+ visible=false;events.visibilitychange();isRedacted();c.data.monitorAccess='read_only';
+ visible=true;c.window.studioFetch=async()=>({ok:true,json:async()=>snapshot});events.visibilitychange();await new Promise(r=>setImmediate(r));isRedacted();
+ c.accessMode='owner';await read();assert(paint.includes(email));
+ c.window.studioFetch=()=>new Promise(r=>resolveOld=r);const inFlight=read();isRedacted();
+ online=false;events.offline();resolveOld({ok:true,json:async()=>snapshot});await inFlight;isRedacted();
+ assert.equal(snapshot.composioAccountIdentities[0].email,email); // never mutate input fixtures
+}
+console.log('PASS: identity redaction preserves numerical metrics through pending/error/offline/hidden rechecks, ignores late reads, and restores only fresh Full/owner results.');
+
 
 
 // Release 41: parallel optional branch, true terminal skip state, and fixed owner gates.
