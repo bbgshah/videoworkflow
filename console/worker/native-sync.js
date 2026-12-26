@@ -167,7 +167,7 @@ export async function driveReconcile(env,runs,fetcher=fetch){
      inventory.push(f,...children);
     }
    }
-   const records=[...new Map(inventory.filter(f=>f.name!=='key.txt').map(f=>safeFile(f)).filter(Boolean).map(f=>[f.id,f])).values()];if(records.length>250)throw Error('Drive inventory exceeds record limit');
+   const records=[...new Map(inventory.filter(f=>!(/^(?:key[.]txt|.*[.]subhajitkey)$/i.test(f.name||''))).map(f=>safeFile(f)).filter(Boolean).map(f=>[f.id,f])).values()];if(records.length>250)throw Error('Drive inventory exceeds record limit');
    drives.push({...p,status:'ok',files:records});
   }catch{failed++}
  }

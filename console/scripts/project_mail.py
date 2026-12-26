@@ -62,15 +62,15 @@ def render(kind,recipient,context,reference):
         subject="Welcome to Pidailey Studio"
         category,title="Account access","Your workspace is ready"
         intro="Your Google Drive account has been connected to Pidailey Studio. Its private workflow folder and individual access key are ready."
-        details=[("Connected account",address),("Workspace","subhajit-workflow"),("Private access file","key.txt")]
-        closing="Open your Google Drive to find the private key, then select Authenticate with Drive in the console. Use only the key in your own account."
+        details=[("Connected account",address),("Workspace","subhajit-workflow"),("Private access file","key.subhajitkey")]
+        closing="Download your private key file from your Google Drive, select Authenticate with Drive, enter your email, and choose the file. Never share it."
     elif kind=="key_replaced":
         if context:raise ValueError("unexpected key replacement context")
         subject="Pidailey Studio | Access key replaced"
         category,title="Account security","Your access key has been replaced"
         intro="The replacement for your account has been verified. The previous key and its signed-in sessions are no longer valid."
-        details=[("Connected account",address),("Private access file","subhajit-workflow/key.txt"),("Status","Replacement verified")]
-        closing="Open your own Drive, retrieve your new private key, and authenticate again. Do not share the key with anyone."
+        details=[("Connected account",address),("Private access file","subhajit-workflow/key.subhajitkey"),("Status","Replacement verified")]
+        closing="Download the replacement file from your own Drive and choose it when authenticating again. Do not share it."
     elif kind in ("run_update","owner_review"):
         if set(context)!={"run","topic","stage","status"}:raise ValueError("unexpected run context")
         run=short(context["run"],120);topic=short(context["topic"]);stage=short(context["stage"],80);status=short(context["status"],80)

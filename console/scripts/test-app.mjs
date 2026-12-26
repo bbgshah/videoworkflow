@@ -7,13 +7,13 @@ const DB={prepare(sql){const prep=raw.prepare(sql);const bind=(...a)=>({first:as
 const base='https://pidailey-studio.test';
 const call=async(path,method='GET',payload,actor='owner',origin=base)=>{let headers={};if(actor)headers['oai-authenticated-user-id']=actor;if(method==='POST')headers.origin=origin;return worker.fetch(new Request(base+path,{method,headers,body:payload===undefined?undefined:JSON.stringify(payload)}),{DB})};
 const s={run:'r',revision:1,topic:'Example',format:'short',steps:{'08-motion':{state:'done'},'09-render-qa':{state:'pending'},'10-package':{state:'pending'}},approvals:{render:'pending'}};
-const roster=[{id:'googledrive_a',email:'first@example.com',label:'First'},{id:'googledrive_b',email:'second@example.com',label:'Second'}]; const data={runs:[s],roster,drives:[{...roster[0],files:[{name:'personal only'}]},{...roster[1],files:[{name:'production only'}]}],qa:{r:{checks:[]}},analytics:{status:'quota_exceeded',videos:[]}};
+const roster=[{id:'googledrive_a',email:'first@example.com',label:'First'},{id:'googledrive_b',email:'second@example.com',label:'Second'}]; const data={runs:[s],roster,drives:[{...roster[0],files:[{name:'personal only'},{name:'key.txt'},{name:'key.subhajitkey'}]},{...roster[1],files:[{name:'production only'}]}],qa:{r:{checks:[]}},analytics:{status:'quota_exceeded',videos:[]}};
 assert.equal(statusFor(s).waiting,'Choose rendering backend');assert.throws(()=>validateSnapshot({...data,drives:[{id:'evil',email:'x',files:[]}]}));
 assert.equal((await call('/api/dashboard?profile=googledrive_a','GET',undefined,null)).status,401);
 assert.equal((await call('/api/sync','POST',data)).status,403);
 assert.equal((await call('/api/sync','POST',data,null)).status,200);
 let personal=await (await call('/api/dashboard?profile=googledrive_a')).json(),production=await (await call('/api/dashboard?profile=googledrive_b')).json();
-assert.equal(personal.drive.files[0].name,'personal only');assert.equal(production.drive.files[0].name,'production only');assert.equal(personal.events.length,1);
+assert.deepEqual(personal.drive.files,[{name:'personal only'}]);assert.equal(production.drive.files[0].name,'production only');assert.equal(personal.events.length,1);
 assert.equal((await (await call('/api/dashboard?profile=other')).json()).account,'googledrive_a');
 let req={profile:'googledrive_a',run:'r',revision:1,kind:'render_backend',value:'colab',confirmed:true};
 assert.equal((await call('/api/request','POST',{...req,revision:0})).status,409);

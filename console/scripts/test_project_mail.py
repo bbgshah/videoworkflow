@@ -6,7 +6,7 @@ class MailTests(unittest.TestCase):
         m=render("welcome","owner@example.test",{},"event-123456")
         self.assertIn("Your workspace is ready",m["html"])
         self.assertIn("subhajit-workflow",m["html"])
-        self.assertIn("key.txt",m["html"])
+        self.assertIn("key.subhajitkey",m["html"])
         self.assertIn("<table",m["html"])
         self.assertIn("https://bbgshah.github.io/",m["html"])
         self.assertNotIn("<script",m["html"])

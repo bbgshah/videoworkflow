@@ -12,7 +12,9 @@ import secrets
 
 ROOT = "subhajit-workflow"
 FOLDER = "application/vnd.google-apps.folder"
-KEY = "key.txt"
+KEY = "key.subhajitkey"
+LEGACY_KEY = "key.txt"
+KEY_NAMES = (KEY, LEGACY_KEY)
 META = "id,name,mimeType,parents,ownedByMe,shared,trashed,md5Checksum,size"
 
 class OnboardingBlocked(Exception):
@@ -51,7 +53,9 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
         return m
     def find(account, name, parent):
         require(re.fullmatch(r"[A-Za-z0-9_-]+", parent), "invalid parent")
-        d = invoke("GOOGLEDRIVE_FIND_FILE", {"q": f"trashed = false and name = '{name}' and '{parent}' in parents",
+        names = (name,) if isinstance(name, str) else name
+        clause = "(" + " or ".join(f"name = '{n}'" for n in names) + ")"
+        d = invoke("GOOGLEDRIVE_FIND_FILE", {"q": f"trashed = false and {clause} and '{parent}' in parents",
                      "fields": "nextPageToken,incompleteSearch,files(id,name,mimeType,parents,ownedByMe,shared,trashed,md5Checksum,size)",
                      "pageSize": 100, "corpora":"user"}, account)
         require("files" in d and not d.get("nextPageToken") and not d.get("incompleteSearch"), "incomplete folder search")
@@ -69,6 +73,20 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                 and rows[0].get("type")=="user" and rows[0].get("emailAddress","").lower()==email,
                 "folder or key is not owner-only")
         return m
+    def normalize_key(account,email,fid,existing):
+        require(existing and existing.get("name") in KEY_NAMES,"registered key name not recognized")
+        kid=existing["id"]
+        before=private(account,email,kid,existing["name"],fid,"text/plain")
+        require(isinstance(before.get("md5Checksum"),str) and re.fullmatch(r"[0-9a-f]{32}",before["md5Checksum"]) and str(before.get("size"))=="43","key integrity metadata absent")
+        if before["name"]==LEGACY_KEY:
+            # Metadata only: keep exact ID, permissions, bytes, and verifier.
+            invoke("GOOGLEDRIVE_UPDATE_FILE_PUT",{"fileId":kid,"name":KEY},account)
+            after=private(account,email,kid,KEY,fid,"text/plain")
+            require(after.get("md5Checksum")==before["md5Checksum"] and str(after.get("size"))==str(before.get("size")),"rename integrity not verified")
+            unique=find(account,KEY_NAMES,fid)
+            require(unique and unique["id"]==kid and unique["name"]==KEY,"renamed key is not unique")
+            return after
+        return before
     # The caller supplies the current successful authoritative active roster ONLY.
     require(isinstance(roster,list) and all(isinstance(x,dict) and isinstance(x.get("id"),str) for x in roster),
             "unverified roster")
@@ -85,7 +103,21 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
             same=[k for k in known if k["profile"]==pid]
             if same:
                 require(same[0]["email"]==email,"connection identity changed")
-                statuses.append({"profile":pid,"status":"already-registered"})
+                previous=same[0]
+                current=meta(pid,previous["key_file_id"])
+                require(current.get("name") in KEY_NAMES,"registered key name not recognized")
+                if current["name"]==LEGACY_KEY:
+                    root_id=meta(pid,"root")["id"]
+                    root=find(pid,ROOT,root_id)
+                    require(root and root["id"]==previous["folder_id"],"registered root missing")
+                    fid=root["id"]
+                    private(pid,email,fid,ROOT,root_id,FOLDER)
+                    existing=find(pid,KEY_NAMES,fid)
+                    require(existing and existing["id"]==previous["key_file_id"],"registered key differs or missing")
+                    normalize_key(pid,email,fid,existing)
+                    statuses.append({"profile":pid,"status":"already-registered","key_filename":"renamed"})
+                else:
+                    statuses.append({"profile":pid,"status":"already-registered"})
                 continue
             old=[k for k in known if k["email"]==email]
             require(len(old)<=1 and all(k["profile"] not in ids for k in old), "ambiguous existing account")
@@ -98,12 +130,12 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                 require(root is not None,"root creation not verified")
             fid=root["id"]
             private(pid,email,fid,ROOT,root_id,FOLDER)
-            existing=find(pid,KEY,fid)
+            existing=find(pid,KEY_NAMES,fid)
             if old:
                 previous=old[0]
                 require(fid==previous["folder_id"] and existing and existing["id"]==previous["key_file_id"],
                         "reconnected account root or key differs")
-                private(pid,email,existing["id"],KEY,fid,"text/plain")
+                normalize_key(pid,email,fid,existing)
                 before=previous["profile"]
                 # Move only this account's verified registration and scoped folder IDs;
                 # old sessions cease matching. Never transfer data between email identities.
@@ -129,17 +161,18 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                         (pid,email,fid,verifier,md5,size,timestamp))
                     journal=sql("SELECT content_md5,content_size FROM drive_onboarding WHERE profile=? AND email=? AND folder_id=?",(pid,email,fid))
                     require(len(journal)==1 and journal[0]["content_md5"]==md5,"journal write not verified")
-                    require(find(pid,KEY,fid) is None,"key appeared during setup")
+                    require(find(pid,KEY_NAMES,fid) is None,"key appeared during setup")
                     invoke("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":KEY,"text_content":raw,"mime_type":"text/plain","parent_id":fid},pid)
                 finally:
                     del raw,verifier
-                existing=find(pid,KEY,fid)
+                existing=find(pid,KEY_NAMES,fid)
                 require(existing is not None,"key creation not verified")
                 stage=sql("SELECT profile,email,folder_id,content_md5,content_size,created FROM drive_onboarding WHERE profile=?",(pid,))
             require(len(stage)==1 and stage[0]["email"]==email and stage[0]["folder_id"]==fid,"unregistered pre-existing key; do not overwrite")
-            m=private(pid,email,existing["id"],KEY,fid,"text/plain")
+            m=private(pid,email,existing["id"],existing["name"],fid,"text/plain")
             require(m.get("md5Checksum")==stage[0]["content_md5"] and str(m.get("size"))==str(stage[0]["content_size"]),
                     "key bytes differ from setup journal")
+            m=normalize_key(pid,email,fid,existing)
             sql("INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) SELECT profile,email,verifier,folder_id,?,created FROM drive_onboarding WHERE profile=? AND email=? AND folder_id=? AND content_md5=? AND NOT EXISTS (SELECT 1 FROM drive_access_keys WHERE profile=? OR email=?)",
                 (m["id"],pid,email,fid,m["md5Checksum"],pid,email))
             rows=sql("SELECT profile,email,folder_id,key_file_id FROM drive_access_keys WHERE profile=? AND email=?",(pid,email))

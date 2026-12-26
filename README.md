@@ -66,4 +66,4 @@ The owner can use Pidailey Studio privately for workflow status, handoff history
 See [companion console synchronization](docs/console-sync.md) for manual and scheduled source reads, credential setup, failure behavior, and ownership boundaries.
 
 ### Google Drive organization
-New private Composio Drive accounts are automatically registered. Use `subhajit-workflow/<run-id>/` for generated files and keep the root `key.txt` private. Only a deleted run's verified managed subfolders are trashed; full [account sign-in and folder rules](docs/console-sync.md).
+New private Composio Drive accounts are automatically registered. Use `subhajit-workflow/<run-id>/` for generated files and keep the root `key.subhajitkey` private. Only a deleted run's verified managed subfolders are trashed; full [account sign-in and folder rules](docs/console-sync.md).

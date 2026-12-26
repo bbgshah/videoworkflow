@@ -16,6 +16,9 @@ async function body(req){let n=Number(req.headers.get("content-length")||0);if(n
 async function row(db,id="workflow"){let r=await db.prepare("SELECT payload,updated FROM workspace WHERE id=?").bind(id).first();return r?{...parse(r.payload,{}),syncedAt:r.updated}:null}
 async function profiles(db){const q=await db.prepare("SELECT id,email,label,payload,updated FROM drive_profiles WHERE active=1 ORDER BY label,id").all();return q.results.map(r=>({id:r.id,email:r.email,label:r.label||r.email||r.id,updated:r.updated||null,connected:true,status:parse(r.payload,{}).status||"pending"}))}
 async function isActive(db,id){return validProfileId(id)&&!!(await db.prepare("SELECT id FROM drive_profiles WHERE id=? AND active=1").bind(id).first())}
+// Never include authentication file metadata in either account dashboard.
+function visibleFiles(files){return (Array.isArray(files)?files:[]).filter(f=>f&&typeof f.name==='string'&&!/^(?:key[.]txt|.*[.]subhajitkey)$/i.test(f.name))}
+function cleanInventory(payload){const data=parse(payload,{});return {...data,files:visibleFiles(data.files)}}
 function validateRoster(roster,drives=[]){
  if(!Array.isArray(roster)||roster.length>50||!Array.isArray(drives))throw Error("Invalid connection roster");
  const seen=new Map();
@@ -41,7 +44,7 @@ async function applyRoster(db,{roster,drives=[]}){
    // Clear the old inventory if credentials are re-associated with a different email.
    batch.push(db.prepare("INSERT INTO drive_profiles(id,email,label,payload,updated,active) VALUES(?,?,?,?,?,1) ON CONFLICT(id) DO UPDATE SET payload=CASE WHEN drive_profiles.email!=excluded.email OR drive_profiles.active=0 THEN excluded.payload ELSE drive_profiles.payload END,updated=CASE WHEN drive_profiles.email!=excluded.email OR drive_profiles.active=0 THEN excluded.updated ELSE drive_profiles.updated END,email=excluded.email,label=excluded.label,active=1").bind(p.id,p.email,p.label,JSON.stringify({files:[],status:"pending"}),""));
  }
- for(const p of drives)batch.push(db.prepare("UPDATE drive_profiles SET payload=?,updated=? WHERE id=? AND active=1 AND email=?").bind(JSON.stringify({files:p.files,status:p.status||"ok"}),t,p.id,p.email));
+ for(const p of drives)batch.push(db.prepare("UPDATE drive_profiles SET payload=?,updated=? WHERE id=? AND active=1 AND email=?").bind(JSON.stringify({files:visibleFiles(p.files),status:p.status||"ok"}),t,p.id,p.email));
  batch.push(db.prepare("UPDATE requests SET status='cancelled',result='Drive connection disconnected in MCP',updated=? WHERE status='pending' AND profile!='workspace' AND profile NOT IN (SELECT id FROM drive_profiles WHERE active=1)").bind(t));
  batch.push(db.prepare("DELETE FROM drive_access_sessions WHERE NOT EXISTS(SELECT 1 FROM drive_profiles p WHERE p.id=drive_access_sessions.profile AND p.active=1 AND lower(p.email)=drive_access_sessions.email)"));
  batch.push(db.prepare("INSERT INTO workspace(id,payload,updated) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind("drive_roster",JSON.stringify({count:ids.length}),t));
@@ -106,7 +109,7 @@ async function getDashboard(db,actor,profile){
  const connected=await profiles(db),selected=connected.some(x=>x.id===profile)?profile:(connected[0]?.id||"workspace");
  const w=await row(db),p=await db.prepare("SELECT payload,updated FROM drive_profiles WHERE id=? AND active=1").bind(selected).first(),q=await db.prepare("SELECT * FROM handoffs ORDER BY created DESC,id DESC LIMIT 80").all();
  const history=await db.prepare("SELECT payload,updated FROM analytics_history ORDER BY updated DESC LIMIT 30").all();
- return {account:selected,profiles:connected,roster:await row(db,"drive_roster"),history:history.results.map(x=>({...parse(x.payload,{}),syncedAt:x.updated})),workspace:w?{...w,runs:w.runs.map(s=>({...s,view:statusFor(s)}))}:null,drive:p?{...parse(p.payload,{}),updated:p.updated}:null,events:q.results,requests:await listRequests(db,actor,selected)};
+ return {account:selected,profiles:connected,roster:await row(db,"drive_roster"),history:history.results.map(x=>({...parse(x.payload,{}),syncedAt:x.updated})),workspace:w?{...w,runs:w.runs.map(s=>({...s,view:statusFor(s)}))}:null,drive:p?{...cleanInventory(p.payload),updated:p.updated}:null,events:q.results,requests:await listRequests(db,actor,selected)};
 }
 // Connected Drive-key access is scoped to exactly one active profile; no owner analytics,
  // owner requests, other profiles, or provider configuration are returned.
@@ -122,7 +125,7 @@ async function driveDashboard(db,sessionId){
  const p=await db.prepare("SELECT p.id,p.email,p.label,p.payload,p.updated FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND lower(p.email)=s.email AND p.active=1 JOIN workspace w ON w.id='drive_roster' AND julianday(w.updated) BETWEEN julianday(?) AND julianday(?) WHERE s.id=? AND s.expires>?").bind(...driveRosterBounds(),sessionId,Math.floor(Date.now()/1000)).first();
  if(!p)return null;
  const profileData={id:p.id,email:p.email,label:p.label||p.email,updated:p.updated,connected:true,status:parse(p.payload,{}).status||'pending'};
- const w=await row(db);return {access:'drive',account:p.id,profiles:[profileData],roster:{count:1},history:[],workspace:w?{runs:w.runs.map(s=>({...s,view:statusFor(s)})),qa:w.qa||{},syncedAt:w.syncedAt,syncNote:w.syncNote}:null,drive:{...parse(p.payload,{}),updated:p.updated},events:[],requests:[]}
+ const w=await row(db);return {access:'drive',account:p.id,profiles:[profileData],roster:{count:1},history:[],workspace:w?{runs:w.runs.map(s=>({...s,view:statusFor(s)})),qa:w.qa||{},syncedAt:w.syncedAt,syncNote:w.syncNote}:null,drive:{...cleanInventory(p.payload),updated:p.updated},events:[],requests:[]}
 }
 // Standards-based Web Push (RFC 8291/8292/8188), WebCrypto only; no credentials shipped to browsers.
 const enc=new TextEncoder();

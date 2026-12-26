@@ -226,3 +226,34 @@ accessResponse={ok:true,json:async()=>({account:'profile-fixture',access:'drive'
 accessResponse={ok:false,status:401};await vm.runInContext('refresh()',ac);assert.equal(ac.studioLocked,true);assert.equal(ac.data,null);assert.equal(navigations.length,1);
 const pausedStore=memory({[STORAGE]:token}),pausedLaunch=launch(pausedStore,memory(),503);await wait();assert(!pausedLaunch.shown());assert.equal(pausedStore.getItem(STORAGE),token);assert.equal(pausedLaunch.reloads.length,0);
 console.log('PASS: stale roster temporarily clears displayed private data; fresh sync resumes without re-login; revocation clears and returns to lock.');
+
+// Drive key file is handled locally; both the worker-hosted and generated
+// Pages login share the exact same implementation. Use synthetic files only.
+const {driveUi}=await import('../worker/index.js');
+const blank=()=>({hidden:false,required:false,value:'',files:[],addEventListener(n,fn){this[n]=fn},focus(){}});
+const gateElements=Object.fromEntries(['email','drive-mode','drive-file'].map(id=>[id,blank()]));
+const rawFixture='x'.repeat(43),proofFixture='p'.repeat(43);
+let gateRequests=[],derivations=[];
+const gateContext=vm.createContext({document:{getElementById:id=>gateElements[id]},input:blank(),go:blank(),msg:blank(),derive:async(raw,salt)=>{derivations.push([raw,salt]);return proofFixture}});
+vm.runInContext(driveUi,gateContext);
+gateContext.call=async(path,body)=>{gateRequests.push([path,JSON.parse(JSON.stringify(body))]);return {ok:true,json:async()=>path.endsWith('challenge')?{salt:'fixture-salt'}:{token:'t'.repeat(43)}}};
+gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,true);assert.equal(gateElements['drive-file'].hidden,true);
+gateElements.email.value='Fake@Example.Test';await vm.runInContext('driveStage(call)',gateContext);
+assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);
+assert.deepEqual(gateRequests,[['/auth/drive-challenge',{email:'fake@example.test'}]]);
+const file=(name,body,size=body.length)=>({name,size,text:async()=>body});
+for(const bad of [file('key.subhajitkey','wrong'),file('key.txt','!'.repeat(43)),file('key.pdf',rawFixture),file('key.txt',rawFixture,513)]){
+ gateElements['drive-file'].files=[bad];await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'');
+}
+for(const name of ['key.subhajitkey','key.txt']){
+ gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';
+ await vm.runInContext('driveStage(call)',gateContext);
+ assert.equal(gateElements['drive-file'].value,'');
+ assert.deepEqual(gateRequests.at(-1),['/auth/drive-unlock',{email:'fake@example.test',proof:proofFixture}]);
+}
+assert(!JSON.stringify(gateRequests).includes(rawFixture));
+assert.equal(derivations.length,2);
+gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,false);assert.equal(gateContext.input.required,true);assert.equal(gateElements['drive-file'].hidden,true);
+assert(html.includes('id="drive-file" type="file" accept=".subhajitkey,.txt'));
+assert(keyCode.includes('readDriveKey(file)'));
+console.log('PASS: Drive file upload, compatible legacy file, invalid-file rejection, no raw key transmission, clear selection, owner password unchanged.');
