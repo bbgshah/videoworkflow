@@ -36,6 +36,8 @@ for(const [url,dest] of [
  ['/','/#'], ['/index.html','/#'], ['/unlock?key=fixture-secret#invite-secret','/#'],
  ['/stats?private=fixture-secret','/?view=cloudflare#'],
  ['/?app=pidailey&view=cloudflare&token=fixture-secret#invite-secret','/?app=pidailey&view=cloudflare#'],
+ ['/?app=pidailey&view=api&token=fixture-secret#invite-secret','/?app=pidailey&view=api#'],
+ ['/?view=api&view=evil','/#'], ['/stats?view=api','/?view=cloudflare#'],
  ['/?app=malicious&view=https://evil.test&return=//evil.test&module=gng-house','/#'],
  ['/?app=pidailey&app=pidailey&view=cloudflare&view=other','/#']
 ]){
@@ -107,13 +109,66 @@ const oldCookieLogin=await call('/auth/unlock','POST',{proof});assert.equal(oldC
 const validCookie=oldCookieLogin.headers.get('set-cookie').split(';')[0];
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:validCookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:validCookie,origin:oldOrigin})).status,401);
-assert.equal((await call('/auth/lock','POST',undefined,{cookie:validCookie})).status,200);
+
 
 const fakeStats={status:'ok',checkedAt:'2026-01-01T00:00:00Z',workers:{count:1}};
 raw.prepare('INSERT INTO workspace(id,payload,updated) VALUES(?,?,?)').run('cloudflare_stats',JSON.stringify(fakeStats),fakeStats.checkedAt);
 assert.equal((await call('/api/cloudflare-stats','GET',undefined,originHead)).status,401);
 assert.equal((await call('/api/cloudflare-stats','GET',undefined,{origin:'https://evil.test',authorization:'Bearer '+bearer})).status,401);
-const stats=await call('/api/cloudflare-stats','GET',undefined,authorized);assert.equal(stats.status,200);assert.equal((await stats.json()).workers.count,1);
+const stats=await call('/api/cloudflare-stats','GET',undefined,authorized);assert.equal(stats.status,200);assert.deepEqual(await stats.json(),{...fakeStats,syncedAt:fakeStats.checkedAt,composioUsage:null});
+// Optional verified dashboard observation: independent storage, bounded
+// projection, explicit scope/time, no provider calls or browser writes.
+const observeSql="INSERT INTO workspace(id,payload,updated) VALUES('composio_usage',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated WHERE julianday(excluded.updated)>julianday(workspace.updated)";
+const insertObservation=s=>raw.prepare(observeSql).run(JSON.stringify(s),s.observedAt);
+const replaceObservation=(s,at=s?.observedAt)=>{raw.prepare("DELETE FROM workspace WHERE id='composio_usage'").run();raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('composio_usage',?,?)").run(typeof s==='string'?s:JSON.stringify(s),at)};
+const observedAt=new Date().toISOString(),accountA={id:'account-1',observedAt,toolCallsTotal:123,toolCallsPeriod:'dashboard_total_period_unspecified',walletBalanceUsdCents:456,chargedLast30DaysUsdCents:0,quotaRemaining:999,email:'private@example.test',token:'secret-fixture',platform:{plan:'Hobby',monthlyToolCallLimit:789,last7DaysToolCalls:12,account:'private-fixture'},providerBreakdown:[{provider:'github',toolCalls:4,period:'last_7_days',private:'secret-fixture'}],toolBreakdown:[{provider:'github',tool:'GITHUB_GET_A_REPOSITORY',toolCalls:2,period:null,private:'secret-fixture'}],connectionBreakdown:[{provider:'googledrive',connectionAlias:'connection-1',toolCalls:7,period:null,email:'private@example.test'}]};
+const observation={schema:2,source:'dashboard_observation',observedAt,accounts:[accountA],toolCallsTotal:999,rawIdentity:'private@example.test'};
+assert.equal(insertObservation(observation).changes,1);
+const older=new Date(Date.now()-60000).toISOString();
+assert.equal(insertObservation({...observation,observedAt:older,accounts:[{...accountA,observedAt:older,walletBalanceUsdCents:999}]}).changes,0);
+const accountProjection={id:'account-1',observedAt,stale:false,toolCallsTotal:123,toolCallsPeriod:'dashboard_total_period_unspecified',walletBalanceUsdCents:456,chargedLast30DaysUsdCents:0,quotaRemaining:null,providerBreakdown:[{provider:'github',toolCalls:4,period:'last_7_days'}],toolBreakdown:[{provider:'github',tool:'GITHUB_GET_A_REPOSITORY',toolCalls:2,period:null}],connectionBreakdown:[{provider:'googledrive',connectionAlias:'connection-1',toolCalls:7,period:null}],platform:{plan:'Hobby',monthlyToolCallLimit:789,last7DaysToolCalls:12}};
+const projected={source:'dashboard_observation',observedAt,stale:false,accounts:[accountProjection]};
+for(const read of [
+ ()=>call('/api/cloudflare-stats','GET',undefined,authorized),
+ ()=>call('/api/cloudflare-stats','GET',undefined,{cookie:validCookie}),
+ ()=>pagesAlias.fetch(new Request(primary+'/api/cloudflare-stats',{headers:{cookie:validCookie}}),aliasEnv)
+]){
+ const res=await read();assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);assert.deepEqual(await res.json(),{...fakeStats,syncedAt:fakeStats.checkedAt,composioUsage:projected});
+}
+for(const head of [originHead,{}, {origin:'https://evil.test',authorization:'Bearer '+bearer},{'oai-authenticated-user-id':'cloudflare-owner'}]){
+ const deniedUsage=await call('/api/cloudflare-stats','GET',undefined,head);assert.equal(deniedUsage.status,401);assert(!JSON.stringify(await deniedUsage.json()).includes('walletBalanceUsdCents'));
+}
+assert.equal((await call('/api/cloudflare-stats','POST',observation,authorized)).status,403);
+assert.equal((await call('/api/composio-usage','POST',observation,{cookie:validCookie})).status,404);
+assert.deepEqual(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='cloudflare_stats'").get().payload),fakeStats);
+const readUsage=async()=> (await(await call('/api/cloudflare-stats','GET',undefined,authorized)).json()).composioUsage;
+const oldObservedAt=new Date(Date.now()-25*3600000).toISOString();
+const accountB={id:'account-2',observedAt:oldObservedAt,toolCallsTotal:17,toolCallsPeriod:'lifetime',walletBalanceUsdCents:0,chargedLast30DaysUsdCents:null};
+const bProjection={...accountB,stale:true,quotaRemaining:null,providerBreakdown:null,toolBreakdown:null,connectionBreakdown:null};
+replaceObservation({...observation,accounts:[accountA,accountB]});assert.deepEqual(await readUsage(),{...projected,stale:true,accounts:[accountProjection,bProjection]});
+replaceObservation({...observation,observedAt:oldObservedAt,accounts:[{...accountA,observedAt:oldObservedAt}]});assert.deepEqual(await readUsage(),{...projected,observedAt:oldObservedAt,stale:true,accounts:[{...accountProjection,observedAt:oldObservedAt,stale:true}]});
+replaceObservation({...observation,accounts:[{...accountA,toolCallsTotal:'123',toolCallsPeriod:'person@example.test',walletBalanceUsdCents:-1,chargedLast30DaysUsdCents:1e13,platform:{plan:'private-fixture',monthlyToolCallLimit:2,last7DaysToolCalls:2},providerBreakdown:[{provider:'unknown_provider',toolCalls:3}],toolBreakdown:[{provider:'github',tool:'SOME_PRIVATE_IDENTIFIER',toolCalls:2}],connectionBreakdown:[{provider:'googledrive',connectionAlias:'private@example.test',toolCalls:1}]}]});
+assert.deepEqual(await readUsage(),{...projected,accounts:[{...Object.fromEntries(Object.entries(accountProjection).filter(([k])=>k!=='platform')),toolCallsTotal:null,toolCallsPeriod:null,walletBalanceUsdCents:null,chargedLast30DaysUsdCents:null,providerBreakdown:null,toolBreakdown:null,connectionBreakdown:null}]});
+replaceObservation({...observation,accounts:[{...accountA,toolCallsPeriod:'private-email@example.test',walletBalanceUsdCents:0,platform:{plan:'Hobby',monthlyToolCallLimit:null,last7DaysToolCalls:-1},providerBreakdown:[{provider:'github',toolCalls:1},{provider:'github',toolCalls:2}],toolBreakdown:Array.from({length:21},(_,i)=>({provider:'github',tool:'GITHUB_TEST_'+i,toolCalls:1})),connectionBreakdown:[{provider:'github',connectionAlias:'connection-1',toolCalls:3},{provider:'github',connectionAlias:'connection-1',toolCalls:2}]}]});
+const invalidFields=(await readUsage()).accounts[0];assert.equal(invalidFields.toolCallsPeriod,null);assert.equal(invalidFields.walletBalanceUsdCents,0);assert.deepEqual(invalidFields.platform,{plan:'Hobby',monthlyToolCallLimit:null,last7DaysToolCalls:null});assert.equal(invalidFields.providerBreakdown,null);assert.equal(invalidFields.toolBreakdown,null);assert.equal(invalidFields.connectionBreakdown,null);
+const future=new Date(Date.now()+60000).toISOString();
+for(const bad of [
+ {...observation,source:'arbitrary'},{...observation,schema:1},{...observation,accounts:[]},
+ {...observation,accounts:[accountA,{...accountA}]},{...observation,accounts:[{...accountA,id:'private@example.test'}]},
+ {...observation,accounts:Array.from({length:21},(_,i)=>({...accountA,id:'account-'+(i+1)}))},
+ {...observation,observedAt:'2026-02-30T12:00:00Z',accounts:[{...accountA,observedAt:'2026-02-30T12:00:00Z'}]},
+ {...observation,observedAt:future,accounts:[{...accountA,observedAt:future}]},
+ {...observation,accounts:[{...accountA,observedAt:older}]}
+]){replaceObservation(bad);assert.equal(await readUsage(),null)}
+replaceObservation(observation,new Date(Date.now()-60000).toISOString());assert.equal(await readUsage(),null);
+replaceObservation('broken json',observedAt);assert.equal(await readUsage(),null);
+replaceObservation({...observation,extra:'x'.repeat(17000)});assert.equal(await readUsage(),null);
+replaceObservation(observation);
+raw.prepare("DELETE FROM workspace WHERE id='cloudflare_stats'").run();
+assert.deepEqual(await(await call('/api/cloudflare-stats','GET',undefined,authorized)).json(),{status:'pending',message:'Awaiting the first verified Cloudflare metrics snapshot.',composioUsage:projected});
+raw.prepare('INSERT INTO workspace(id,payload,updated) VALUES(?,?,?)').run('cloudflare_stats',JSON.stringify(fakeStats),fakeStats.checkedAt);
+assert.equal((await call('/auth/lock','POST',undefined,{cookie:validCookie})).status,200);
+console.log('PASS: optional Composio dashboard observation owner-only, bounded, stale/unknown, separate from Cloudflare, no write/provider endpoint.');
 assert((await(await call('/stats')).text()).includes('Ask Subhajit for an Encryption Key.'));
 
 assert.equal((await call('/api/dashboard','GET',undefined,{origin:'https://evil.test',authorization:'Bearer '+bearer})).status,401);
@@ -216,6 +271,8 @@ const dDash=await(await call('/api/dashboard?profile='+profileB,'GET',undefined,
 assert.equal(dDash.access,'drive');assert.equal(dDash.account,profileA);assert.equal(dDash.profiles.length,1);assert.deepEqual(dDash.drive.files,[{name:'private report'}]);assert(!JSON.stringify(dDash).includes('other private report'));assert(!JSON.stringify(dDash).includes(otherEmail));assert(!JSON.stringify(dDash).includes(driveProof));assert(!('analytics' in dDash.workspace));
 for(const [path,method,body] of [['/api/cloudflare-stats','GET'],['/api/native-sync','GET'],['/api/native-sync','POST',{source:'all'}],['/api/request','POST',req],['/api/push/config','GET']])assert.equal((await call(path,method,body,dHead)).status,403,path);
 assert.equal((await call('/auth/remember','POST',undefined,dHead)).status,200);
+for(const res of [await call('/api/cloudflare-stats','GET',undefined,dHead),await call('/api/cloudflare-stats','GET',undefined,{'cookie':'__Host-pidailey_drive='+dSession.token})]){assert([401,403].includes(res.status));assert(!JSON.stringify(await res.json()).includes('walletBalanceUsdCents'))}
+
 raw.prepare('UPDATE drive_profiles SET active=0 WHERE id=?').run(profileA);
 assert.equal((await call('/api/dashboard','GET',undefined,dHead)).status,401);
 assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof},originHead)).status,401);
@@ -229,6 +286,8 @@ const directLogin=await call('/auth/drive-unlock','POST',{email:driveEmail,proof
 assert.equal(directLogin.status,200);const dCookie=directLogin.headers.get('set-cookie').split(';')[0];assert(dCookie.startsWith('__Host-pidailey_drive='));
 assert.equal((await call('/','GET',undefined,{cookie:dCookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).status,200);
+for(const response of [await call('/api/cloudflare-stats','GET',undefined,{cookie:dCookie}),await pagesAlias.fetch(new Request(primary+'/api/cloudflare-stats',{headers:{cookie:dCookie}}),aliasEnv)]){assert.equal(response.status,403);assert(!JSON.stringify(await response.json()).includes('walletBalanceUsdCents'))}
+
 assert.equal((await call('/api/request','POST',req,{cookie:dCookie})).status,403);
 assert.equal((await call('/auth/lock','POST',undefined,{cookie:dCookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).status,401);

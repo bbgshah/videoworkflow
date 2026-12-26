@@ -33,6 +33,7 @@ function directBrowserRedirect(req,env,url){
  const app=url.searchParams.getAll('app'),view=url.searchParams.getAll('view');
  if(app.length===1&&app[0]==='pidailey')location.searchParams.set('app','pidailey');
  if(url.pathname==='/stats'||(view.length===1&&view[0]==='cloudflare'))location.searchParams.set('view','cloudflare');
+ else if(view.length===1&&view[0]==='api')location.searchParams.set('view','api');
  // A Location without a fragment may inherit the old URI fragment. Set
  // an explicitly empty fragment; never forward a setup invite or other data.
  location.hash='';
@@ -454,6 +455,58 @@ function lockedResponse(data={ok:true}){
  for(const name of [COOKIE,DRIVE_COOKIE])h.append('Set-Cookie',name+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict');
  return new Response(JSON.stringify(data),{headers:h});
 }
+// Optional owner-observed Composio usage is not native Cloudflare telemetry.
+// Keep it in an independent trusted D1 row; never poll/charge a provider,
+// trust a client write, infer remaining quota, or expose raw account metadata.
+const COMPOSIO_PERIODS=new Set(['dashboard_total_period_unspecified','current_billing_period','lifetime','last_30_days','last_7_days']);
+const COMPOSIO_OBSERVATION_MAX_AGE=24*3600000;
+const usageNumber=v=>Number.isSafeInteger(v)&&v>=0&&v<=1e12?v:null;
+function observationTime(v){
+ if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(v)||!isTime(v))return null;
+ const canonical=new Date(v).toISOString();return canonical===(v.includes('.')?v:v.slice(0,-1)+'.000Z')?canonical:null;
+}
+function observedBreakdown(value,kind='provider'){
+ if(!Array.isArray(value)||!value.length||value.length>20)return null;
+ const out=[],seen=new Set();for(const x of value){
+  const provider=x?.provider,tool=x?.tool,connectionAlias=x?.connectionAlias,calls=usageNumber(x?.toolCalls),period=COMPOSIO_PERIODS.has(x?.period)?x.period:null;
+  if(typeof provider!=='string'||!Object.hasOwn(REGISTRY_TOOLKITS,provider)||calls===null)return null;
+  if(kind==='tool'&&(typeof tool!=='string'||tool.length>80||!(/^[A-Z][A-Z0-9_]*$/).test(tool)||!tool.startsWith(provider.toUpperCase()+'_')||tool===provider.toUpperCase()+'_'))return null;
+  if(kind==='connection'&&(typeof connectionAlias!=='string'||!(/^connection-(?:[1-9]|1[0-9]|20)$/).test(connectionAlias)))return null;
+  const key=kind==='tool'?provider+'|'+tool:kind==='connection'?provider+'|'+connectionAlias:provider;if(seen.has(key))return null;seen.add(key);
+  const row={provider,toolCalls:calls,period};
+  if(kind==='tool')row.tool=tool;if(kind==='connection')row.connectionAlias=connectionAlias;out.push(row);
+ }
+ return out;
+}
+function observedAccount(a){
+ if(!a||typeof a.id!=='string'||!(/^account-(?:[1-9]|1[0-9]|20)$/).test(a.id))return null;
+ const observedAt=observationTime(a.observedAt);if(!observedAt||Date.parse(observedAt)>Date.now()+5000)return null;
+ const toolCallsTotal=usageNumber(a.toolCallsTotal),result={
+  id:a.id,observedAt,stale:Date.now()-Date.parse(observedAt)>COMPOSIO_OBSERVATION_MAX_AGE,
+  toolCallsTotal,toolCallsPeriod:toolCallsTotal!==null&&COMPOSIO_PERIODS.has(a.toolCallsPeriod)?a.toolCallsPeriod:null,
+  walletBalanceUsdCents:usageNumber(a.walletBalanceUsdCents),chargedLast30DaysUsdCents:usageNumber(a.chargedLast30DaysUsdCents),
+  quotaRemaining:null,providerBreakdown:observedBreakdown(a.providerBreakdown),toolBreakdown:observedBreakdown(a.toolBreakdown,'tool'),connectionBreakdown:observedBreakdown(a.connectionBreakdown,'connection')
+ };
+ if(a.platform?.plan==='Hobby')result.platform={plan:'Hobby',monthlyToolCallLimit:usageNumber(a.platform.monthlyToolCallLimit),last7DaysToolCalls:usageNumber(a.platform.last7DaysToolCalls)};
+ return result;
+}
+async function composioUsage(db){
+ try{
+  const row=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first(),s=parse(row?.payload,null);
+  const observedAt=observationTime(s?.observedAt),storedAt=observationTime(row?.updated);
+  if(s?.schema!==2||s.source!=='dashboard_observation'||!observedAt||storedAt!==observedAt||!Array.isArray(s.accounts)||!s.accounts.length||s.accounts.length>20)return null;
+  const accounts=s.accounts.map(observedAccount);
+  if(accounts.some(a=>!a)||new Set(accounts.map(a=>a.id)).size!==accounts.length||accounts.map(a=>a.observedAt).sort().at(-1)!==observedAt)return null;
+  // Account observations are independent; never infer a global total or
+  // combine separate For You and Platform scopes into a fabricated quota.
+  return {source:'dashboard_observation',observedAt,stale:accounts.some(a=>a.stale),accounts};
+ }catch{return null} // Optional observation failure must not hide Cloudflare data.
+}
+async function ownerInfrastructure(db){
+ const r=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
+ const stats=r?{...parse(r.payload,{}),syncedAt:r.updated}:{status:'pending',message:'Awaiting the first verified Cloudflare metrics snapshot.'};
+ return json({...stats,composioUsage:await composioUsage(db)});
+}
 function nonneg(v){return Number.isFinite(v)&&v>=0?v:null}
 function usage(used,limit){used=nonneg(used);limit=nonneg(limit);return {used,limit,percent:used!==null&&limit>0?Math.round(10000*used/limit)/100:null}}
 async function quotaStatus(db){
@@ -620,6 +673,7 @@ export default {
      if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return cors(view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable())}
      return cors(json({error:'Owner key required for this action'},403));
     }
+    if(path==='/api/cloudflare-stats'&&req.method==='GET')return cors(await ownerInfrastructure(env.DB));
     if(path==='/api/native-sync')return cors(await nativeApi(req,env,ctx));
     if(ownerReliabilityRoute(path))return cors(await reliabilityApi(req,env,path,ctx));
     if(path==='/api/planner-drafts')return cors(await plannerDraftApi(req,env,path));
@@ -649,6 +703,7 @@ export default {
     if(req.method==='GET'&&(path==='/'||path==='/unlock'||path==='/stats'))return new Response(keyPage,{headers:{...headers,'content-type':'text/html;charset=utf-8'}});
     return denied();
    }
+   if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
    if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path)}
    if(driveKeyRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return driveKeyApi(req,env,path,ctx)}
