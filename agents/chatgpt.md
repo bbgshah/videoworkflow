@@ -5,7 +5,7 @@
 Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 
 ## Every time
-1. Read only `AGENTS.md`, this file and what your step lists.
+1. For a fresh install start with [README.md](../README.md#fresh-install). Read [AGENTS.md](../AGENTS.md), this card and the files your task requires.
 2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).

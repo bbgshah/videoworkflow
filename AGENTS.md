@@ -1,5 +1,7 @@
 # Agent policy (authoritative)
 
+**Installing this workflow?** Start with [README.md](README.md#fresh-install), then return here and open your own card. Use the [resource directory](README.md#resource-directory) for direct links to the files your assignment calls for.
+
 **Every video reference study uses [Codevideo learning](codevideo/presets/README.md).** A request such as “analyze this video” includes extracting motion and style, testing, indexing and verifying them on main. No extra save request or confirmation is needed. Any agent may do a standalone study without a run or claim. This takes precedence over the installation reply. In a production run only the assigned 05 agent handles the reference. Publish only reusable controls and the catalog. Keep footage and raw reports private. If access, extraction, checks or publication fail, report the blocker. A pending connector patch cannot complete the study. This grants no production approvals, paid features or YouTube rights.
 
 Default assignments, dependencies and gates live in `workflow.json`. Owner-authorized run-specific cover assignments in state.json `agent_overrides` take precedence for the listed steps only. The owner may use `workflow.py reassign` for eligible pending steps; never infer an override. Gemini: research, script, voice. ChatGPT: hooks, critic, packaging. Claude: art, upload. Muse/Subhajit: optional visual reference research, motion, render, QA, quality check. Owner: approvals and analytics.
