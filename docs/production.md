@@ -6,7 +6,7 @@
 - Clip (any topic): `--format clip`, skill `clip`; original commentary as text over rights-cleared clips, 15–50 s, no voiceover. Never bypass sign-in, paywalls or DRM.
 
 ## Pipeline
-Shorts follow the `short` skill: Node canvas animation · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). Its caption and logo style applies.
+Shorts follow the `short` skill: Node canvas animation · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). New original animations use [Pidailey Ink](../codevideo/README.md) for drawing, movement and caption styling. The existing single-line caption, logo, audio, role and QA rules remain in force. Preserve explicit alternatives such as B2, including their own art and lettering requirements. Keep one style throughout.
 
 ## Export
 1080×1920, 30 fps (24 only if the reference demands), duration = narration + gentle end, ≈ −14 LUFS, music ducked, end fade.

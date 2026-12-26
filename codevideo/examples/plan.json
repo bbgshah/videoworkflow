@@ -1,0 +1,19 @@
+{
+  "style":"pidailey-ink-v1", "format":"short", "topic":"A seed sprouts in time lapse",
+  "assets":{
+    "house":{"file":"background.svg","plane":"far","pivot":[0,0]},
+    "gardener":{"file":"head.svg","plane":"subject","pivot":[0.5,1]},
+    "apron":{"file":"coat.svg","plane":"subject","pivot":[0.5,0]},
+    "pot":{"file":"object.svg","plane":"prop","pivot":[0.5,1]}
+  },
+  "beats":[
+    {"id":"reveal","first":{"word":"Watch"},"action":{"word":"sprout"},
+     "caption":"Watch it sprout","composition":"Medium, horizon just above the knees",
+     "change":"Lift pot and unfurl new leaves on sprout","reaction":"Eyes lead the wrist",
+     "layers":["house","gardener","apron","pot"]},
+    {"id":"reaction","first":{"word":"in"},"action":{"word":"seconds"},
+     "caption":"in seconds!","composition":"Push in while holding the pot below the eyes",
+     "change":"Free hand rises","reaction":"Surprise settles into a grin",
+     "layers":["house","gardener","apron","pot"]}
+  ]
+}

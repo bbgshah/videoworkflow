@@ -1,0 +1,54 @@
+{
+  "schema": "pidailey.reference.v1",
+  "source": {
+    "width": 1080,
+    "height": 1920,
+    "fps": 30.0,
+    "duration": 60.0
+  },
+  "detected_shots": 27,
+  "detected_length_s": {
+    "shortest": 1.133,
+    "median": 1.967,
+    "longest": 5.734
+  },
+  "shot_feature_medians": {
+    "edge_density": {
+      "median": 0.1557,
+      "shots": 27
+    },
+    "saturation": {
+      "median": 0.5223,
+      "shots": 27
+    },
+    "moving_pair_ratio": {
+      "median": 1.0,
+      "shots": 27
+    },
+    "pan_px_per_s": {
+      "median": 18.1301,
+      "shots": 27
+    },
+    "local_motion_ratio": {
+      "median": 0.1216,
+      "shots": 27
+    },
+    "flow_median": {
+      "median": 0.4706,
+      "shots": 27
+    },
+    "zoom_per_s": {
+      "median": 0.0333,
+      "shots": 27
+    },
+    "dup_ratio": {
+      "median": 0.0,
+      "shots": 27
+    }
+  },
+  "inspect_at_s": [
+    21.467,
+    45.133
+  ],
+  "review_required": true
+}

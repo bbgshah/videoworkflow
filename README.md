@@ -30,7 +30,11 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 | Claude | art, upload | upload |
 | Muse/Subhajit | optional visual reference, motion, render/QA, quality check | research, clip plan, cut, render/QA, quality check |
 
-Templates (Muse): `templates/short/`, `templates/video/`, `templates/clip/`. Filled after the first approved video of each format.
+## Shared animation style
+
+[Codevideo](codevideo/README.md) is the starting point for original Shorts and Videos. It provides a common character rig, camera and gesture controls, a Rea Video analysis adapter, a word-timed plan and two example worlds. The style stays recognizable across topics. Every new production gets its own script, setting, cast, props and motion. Start with your handoff row after opening the live packet. Step 05 remains optional.
+
+Format notes for Muse live in [Short](templates/short/README.md), [Video](templates/video/README.md) and [Clip](templates/clip/README.md).
 
 ## Owner use
 1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..." --agent Gemini` (add `--format clip` or `--format video [--minutes N]`; default is short; clip runs use `--agent Muse`; optional `--reference <public YouTube URL>` for Short/Video)

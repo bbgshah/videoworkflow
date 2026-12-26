@@ -17,3 +17,6 @@ ffmpeg (LGPL/GPL depending on build), Gemini TTS (Google terms; free-tier quota 
 
 Notes:
 - Fonts/sprites/plates inside original skills are owner assets; check per-file credits before reuse elsewhere.
+
+## Codevideo
+Original drawing, motion, workflow and demonstration source. No reference frames, recordings or Rea Video source are included. Open Sans ExtraBold is restored separately from [Debian fonts-open-sans 1.11-2](https://deb.debian.org/debian/pool/main/f/fonts-open-sans/) under Apache-2.0. See the package copyright restored alongside the local font. The adapter imports the existing word alignment helper and uses the pinned short skill canvas dependency.

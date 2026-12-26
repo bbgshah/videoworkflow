@@ -80,7 +80,7 @@ def card(wf, name):
     if name in ("claude", "chatgpt"):
         out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
     if name == "muse":
-        out.append("\n## Art cover and motion setup\nFor 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
+        out.append("\n## Art cover and motion setup\nFor 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
     if name == "chatgpt":
         out.append("\n## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)\nUse roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.")
     for fmt, mine in lanes.items():

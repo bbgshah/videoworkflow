@@ -29,16 +29,16 @@ Never claim, complete, block or edit another agent's step, even if the owner's m
 In 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write. For v4 include --expect-revision with the exact owner-reviewed revision. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.
 
 ## Art cover and motion setup
-For 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Run the art/motion test-render and mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.
+For 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.
 
 ## Short (default)
-Short: vertical 9:16.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 05-reference: Optional Visual Research
 - Read: `roles/05-reference.md`
 - Skills: none
 - Inputs: 01-research
-- Do and deliver: Optional Muse Rea Video visual research after topic approval, alongside hook/script development. Only when a public reference video link was supplied; otherwise skip. Analyze lawful visual references (style, pacing, composition, palette, captions), describe original asset requirements and practical match/gap. Deliver a visual style brief, scene references and original asset requirements; no copying footage, distinctive music, artwork or wording. If the tool/reference is unavailable, report the real blocker or ask the owner to waive this branch. See references/rea-video.md.
+- Do and deliver: Optional Muse Rea Video visual research after topic approval, alongside hook/script development. Only when a public reference video link was supplied; otherwise skip. Analyze lawful visual references (style, pacing, composition, palette, captions), describe original asset requirements and practical match/gap. Deliver a visual style brief, scene references and original asset requirements; no copying footage, distinctive music, artwork or wording. If the tool/reference is unavailable, report the real blocker or ask the owner to waive this branch. See references/rea-video.md. Use codevideo/analysis/rea.py to summarize timing when compatible. Verify against actual frames and distinguish estimates from observations.
 - Save as: `runs/<run>/05-reference.md`, ending with `## Handoff`
 - Optional branch: when a public reference is supplied; skipped state is authoritative and must not be claimed.
 - Needs owner approval first: Owner picks the topic
@@ -47,7 +47,7 @@ Short: vertical 9:16.
 - Read: `roles/08-motion.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 06-art, 07-voice
-- Do and deliver: Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork.
+- Do and deliver: Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork. For pidailey-ink-v1 bind art/plan.json to word times using codevideo/motion/timeline.mjs. Hand off the sync table, contacts and any gaps.
 - Save as: `runs/<run>/08-motion.md`, ending with `## Handoff`
 - Needs verified artifacts: narration
 
@@ -55,7 +55,7 @@ Short: vertical 9:16.
 - Read: `roles/09-render-qa.md`
 - Skills: `skills/ffmpeg_skill/SKILL.md`, `skills/short/SKILL.md`
 - Inputs: 08-motion, 07-voice
-- Do and deliver: Ask the owner to choose Internal Hardware (Muse sandbox) or Google Colab before showing the render status card, claiming, or rendering; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<exact words>". Verify the recorded choice, then present references/render-status-card.html configured for that backend (before claim/render). Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend. v4 artifact verification automatically checks media streams, dimensions, FPS, duration and measured loudness; resolve failing checks before completion.
+- Do and deliver: Ask the owner to choose Internal Hardware (Muse sandbox) or Google Colab before showing the render status card, claiming, or rendering; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<exact words>". Verify the recorded choice, then present references/render-status-card.html configured for that backend (before claim/render). Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend. v4 artifact verification automatically checks media streams, dimensions, FPS, duration and measured loudness; resolve failing checks before completion. In the handoff give actual first-frame and thumbnail evidence, style and sync exceptions.
 - Save as: `runs/<run>/09-render-qa.md`, ending with `## Handoff`
 - Needs owner approval first: Owner chooses Internal Hardware (Muse sandbox) or Google Colab before render
 - Needs verified artifacts: narration, thumbnail
@@ -64,8 +64,8 @@ Short: vertical 9:16.
 ### 11-quality-check: Quality Check
 - Read: `roles/11-quality-check.md`
 - Skills: none
-- Inputs: 09-render-qa, 10-package, 04-critic
-- Do and deliver: Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation).
+- Inputs: 09-render-qa, 10-package, 04-critic, 08-motion
+- Do and deliver: Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation). Check motion contacts and caption timing against the sync table for original animations.
 - Save as: `runs/<run>/11-quality-check.md`, ending with `## Handoff`
 - Needs verified artifacts: final_video
 
@@ -99,6 +99,6 @@ Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. 
 - Read: `roles/11-quality-check.md`
 - Skills: none
 - Inputs: 09-render-qa, 10-package
-- Do and deliver: Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation).
+- Do and deliver: Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation). Check motion contacts and caption timing against the sync table for original animations.
 - Save as: `runs/<run>/11-quality-check.md`, ending with `## Handoff`
 - Needs verified artifacts: final_video

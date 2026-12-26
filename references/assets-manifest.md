@@ -9,3 +9,6 @@ Restore with `bash scripts/fetch-assets.sh`.
 - Keys: put them in a local `.env`; never commit.
 
 No file over 10 MB, no secrets, no rendered outputs in Git.
+
+## Codevideo
+The [animation kit](../codevideo/README.md) contains original drawing and motion source. `python3 codevideo/assets/font.py` verifies and restores Open Sans ExtraBold and its copyright notice into ignored local storage. Reuse the existing logo. Store run media and raw Rea reports outside Git.

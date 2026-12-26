@@ -1,15 +1,23 @@
 ---
 name: stickman-shorts
-description: "Vertical story Shorts on ANY topic (mystery, science, history, tech, philosophy, explainer) in the B2 colorful hand-drawn watercolor style: code-drawn SVG backgrounds and props in one consistent style, continuously animated stickman, Gemini Charon narration at natural pace with duration following the voice, word-synced visual beats, single lower no-background captions, small transparent Pidailey watermark top-right."
+description: "Pidailey Ink original animation, optional B2 watercolor, natural narration, word-led motion, single-line captions, branding and QA."
 ---
 
-# Stickman Shorts
+# Original animation
+
+## Select the style from the task packet
+
+For new original Shorts and Videos start with [codevideo](../../codevideo/README.md) in the workflow checkout. Use its Pidailey Ink visual rules, timing helpers, letterforms and role handoffs. Keep the voice, word alignment, single-line captions, logo, export, approval and QA requirements below. The format note controls aspect ratio. The art, captions, shot transitions, asset references and stickman-specific measurements in the B2 recipe below apply only to B2. Do not load B2 plates or blend its styling into Ink.
+
+If the owner selected B2 or the existing storyboard requires it, follow its original recipe below. An optional external reference guides high-level choices within the selected style. It never grants copying rights.
 
 ## Role scope (in this repo)
 
 Do only your step. Art (06): SVG art and thumbnail base. Motion (08): timestamps, timeline, scene code.
 Render/QA (09): render, mix, QA, upload kit. The Script, Hook and Voice sections are reference only: never
 rewrite the approved script or generate narration.
+
+## B2 watercolor recipe
 
 Produce a finished vertical Short on any topic in the B2 colorful hand-drawn
 watercolor world, at 1080×1920, 30 fps. This skill is topic-universal: the styling,

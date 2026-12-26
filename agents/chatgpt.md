@@ -41,13 +41,13 @@ Exception for 12-upload when assigned to you (including run-specific cover): a p
 Use roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.
 
 ## Short (default)
-Short: vertical 9:16.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 02-hooks: Hook Writer
 - Read: `roles/02-hook.md`
 - Skills: `skills/yt_script/SKILL.md`, `skills/vyral_hooks/SKILL.md`
 - Inputs: 01-research
-- Do and deliver: ≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target.
+- Do and deliver: ≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target. For each opening, give the moving subject and question it raises.
 - Save as: `runs/<run>/02-hooks.md`, ending with `## Handoff`
 - Needs owner approval first: Owner picks the topic
 
@@ -55,33 +55,33 @@ Short: vertical 9:16.
 - Read: `roles/04-critic.md`
 - Skills: `skills/yt_retention/SKILL.md`, `skills/yt_script/SKILL.md`
 - Inputs: 03-script
-- Do and deliver: pass/fix verdict, ranked issues by beat, exact line changes, final approved script text. Score the script out of 100; pass is 80 or more. Below 80: `workflow.py block` with the reasons, which sends it back to the scriptwriter once.
+- Do and deliver: pass/fix verdict, ranked issues by beat, exact line changes, final approved script text. Score the script out of 100; pass is 80 or more. Below 80: `workflow.py block` with the reasons, which sends it back to the scriptwriter once. Carry corrected beats, opening promise and payoff into the final script handoff.
 - Save as: `runs/<run>/04-critic.md`, ending with `## Handoff`
 
 ### 10-package: Packager
 - Read: `roles/10-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
-- Inputs: 02-hooks, 04-critic, 06-art
-- Do and deliver: ≥5 titles, pick, thumbnail text (view the thumbnail from the Google Drive link if there is one, else runs/<run>/art/; if it will not open, ask its producer), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.
+- Inputs: 02-hooks, 04-critic, 06-art, 09-render-qa
+- Do and deliver: ≥5 titles, pick, thumbnail text (view the thumbnail from the Google Drive link if there is one, else runs/<run>/art/; if it will not open, ask its producer), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED. Check the chosen title against the actual first frame and payoff.
 - Save as: `runs/<run>/10-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 
 ## Video (replaces the Short block of the same step)
-Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding.
+Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 02-hooks: Hook Writer
 - Read: `roles/02-hook.md`
 - Skills: `skills/yt_script/SKILL.md`, `skills/vyral_hooks/SKILL.md`
 - Inputs: 01-research
-- Do and deliver: ≥5 opening hooks (first 15 s), scores (heuristic), chosen hook, first-frame visual.
+- Do and deliver: ≥5 opening hooks (first 15 s), scores (heuristic), chosen hook, first-frame visual. For each opening, give the moving subject and question it raises.
 - Save as: `runs/<run>/02-hooks.md`, ending with `## Handoff`
 - Needs owner approval first: Owner picks the topic
 
 ### 10-package: Packager
 - Read: `roles/10-package.md`
 - Skills: `skills/yt_package/SKILL.md`, `skills/vyral_captions_and_ctas/SKILL.md`
-- Inputs: 02-hooks, 04-critic, 06-art
-- Do and deliver: ≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render.
+- Inputs: 02-hooks, 04-critic, 06-art, 09-render-qa
+- Do and deliver: ≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render. Check the chosen title against the actual first frame and payoff.
 - Save as: `runs/<run>/10-package.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 

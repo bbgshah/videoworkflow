@@ -1,0 +1,11 @@
+{
+  "id": "pidailey-ink-v1",
+  "fps": 30,
+  "design": {"short": [540,960], "video": [960,540]},
+  "ink": "#221627", "face": "#FFF9ED", "ivory": "#FFF9EA",
+  "gold": "#FFCF4F", "blush": "#F87567", "sweat": "#66D9FF",
+  "outline": {"silhouette":5,"feature":4,"detail":2},
+  "captions": {"family":"Open Sans ExtraBold","baseline":0.767,"width":0.83,"size":36,"stroke":9},
+  "rig": {"headRadius":76,"hipY":161,"footY":225,"blinkPeriod":2.9,"blinkLength":0.098},
+  "camera": {"base":1.03,"travel":0.064,"settle":0.046,"settleSeconds":0.37}
+}

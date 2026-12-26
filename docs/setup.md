@@ -11,3 +11,6 @@ Install only the skills your step lists in `workflow.json` (copy the `skills/<na
 Binaries (audio, video) stay out of Git (`.gitignore`). Keep them in `runs/<run>/assets/` locally and share them as Google Drive links (upload to Google Drive with the Composio Drive connector, share as "Anyone with the link: Viewer"), and record them in `runs/<run>/artifacts.json`. A link is "stored", not "verified": whoever downloads the file runs `workflow.py artifact verify`.
 
 Optional: render on Google Colab, see [colab.md](colab.md).
+
+## Original animation
+For art, motion and render use the [codevideo setup](../codevideo/README.md#setup). Its Node modules resolve the existing short skill dependencies. All four agents can read the style without installing anything. [Rea Video](../references/rea-video.md) remains separate and optional. A skipped reference needs no tool installation.

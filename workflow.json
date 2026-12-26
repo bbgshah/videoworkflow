@@ -20,7 +20,7 @@
     "vyral_youtube_shorts"
    ],
    "report": "01-research.md",
-   "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick.",
+   "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick. Name the visible event that makes each topic worth animating.",
    "role_file": "roles/01-researcher.md"
   },
   {
@@ -39,7 +39,7 @@
     "vyral_hooks"
    ],
    "report": "02-hooks.md",
-   "done": "≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target.",
+   "done": "≥5 hooks of different archetypes, scores (heuristic), chosen hook, first-frame visual. Show the scored hooks and ask the owner to choose one (recommend one). After the choice, finish in the same turn: report, complete, verify. The owner's pick stands even below the score target. For each opening, give the moving subject and question it raises.",
    "role_file": "roles/02-hook.md"
   },
   {
@@ -59,7 +59,7 @@
     "vyral_short_form"
    ],
    "report": "03-script.md",
-   "done": "Spoken script + beat sheet, open curiosity gap, loop ending, comment trigger, on-screen text.",
+   "done": "Spoken script + beat sheet, open curiosity gap, loop ending, comment trigger, on-screen text. Give stable beat IDs, exact spoken action words and visible consequences.",
    "role_file": "roles/03-script.md"
   },
   {
@@ -78,7 +78,7 @@
     "yt_script"
    ],
    "report": "04-critic.md",
-   "done": "pass/fix verdict, ranked issues by beat, exact line changes, final approved script text. Score the script out of 100; pass is 80 or more. Below 80: `workflow.py block` with the reasons, which sends it back to the scriptwriter once.",
+   "done": "pass/fix verdict, ranked issues by beat, exact line changes, final approved script text. Score the script out of 100; pass is 80 or more. Below 80: `workflow.py block` with the reasons, which sends it back to the scriptwriter once. Carry corrected beats, opening promise and payoff into the final script handoff.",
    "role_file": "roles/04-critic.md"
   },
   {
@@ -94,7 +94,7 @@
    ],
    "skills": [],
    "report": "05-reference.md",
-   "done": "Optional Muse Rea Video visual research after topic approval, alongside hook/script development. Only when a public reference video link was supplied; otherwise skip. Analyze lawful visual references (style, pacing, composition, palette, captions), describe original asset requirements and practical match/gap. Deliver a visual style brief, scene references and original asset requirements; no copying footage, distinctive music, artwork or wording. If the tool/reference is unavailable, report the real blocker or ask the owner to waive this branch. See references/rea-video.md.",
+   "done": "Optional Muse Rea Video visual research after topic approval, alongside hook/script development. Only when a public reference video link was supplied; otherwise skip. Analyze lawful visual references (style, pacing, composition, palette, captions), describe original asset requirements and practical match/gap. Deliver a visual style brief, scene references and original asset requirements; no copying footage, distinctive music, artwork or wording. If the tool/reference is unavailable, report the real blocker or ask the owner to waive this branch. See references/rea-video.md. Use codevideo/analysis/rea.py to summarize timing when compatible. Verify against actual frames and distinguish estimates from observations.",
    "role_file": "roles/05-reference.md",
    "optional": "reference"
   },
@@ -115,7 +115,7 @@
     "short"
    ],
    "report": "06-art.md",
-   "done": "Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it.",
+   "done": "Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it. For pidailey-ink-v1 include art/plan.json with beat IDs, layer paths, pivots and reactions. Check with node codevideo/check.mjs.",
    "produces": [
     "thumbnail"
    ],
@@ -130,11 +130,12 @@
    ],
    "gate": "storyline",
    "inputs": [
-    "04-critic:full"
+    "04-critic:full",
+    "06-art"
    ],
    "skills": [],
    "report": "07-voice.md",
-   "done": "Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner.",
+   "done": "Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner. Preserve the action words and report exact take deviations by beat.",
    "produces": [
     "narration"
    ],
@@ -156,7 +157,7 @@
     "short"
    ],
    "report": "08-motion.md",
-   "done": "Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork.",
+   "done": "Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork. For pidailey-ink-v1 bind art/plan.json to word times using codevideo/motion/timeline.mjs. Hand off the sync table, contacts and any gaps.",
    "needs": [
     "narration"
    ],
@@ -179,7 +180,7 @@
     "short"
    ],
    "report": "09-render-qa.md",
-   "done": "Ask the owner to choose Internal Hardware (Muse sandbox) or Google Colab before showing the render status card, claiming, or rendering; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote \"<exact words>\". Verify the recorded choice, then present references/render-status-card.html configured for that backend (before claim/render). Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend. v4 artifact verification automatically checks media streams, dimensions, FPS, duration and measured loudness; resolve failing checks before completion.",
+   "done": "Ask the owner to choose Internal Hardware (Muse sandbox) or Google Colab before showing the render status card, claiming, or rendering; wait for explicit choice and record with workflow.py approve --gate render --backend internal|colab --owner-authorized --quote \"<exact words>\". Verify the recorded choice, then present references/render-status-card.html configured for that backend (before claim/render). Render only on the selected backend. Then: Final MP4 + thumbnail + upload kit (with the music credit), ffprobe specs, loudness, QA list, honest gaps. Upload the MP4 and thumbnail to Google Drive with the Composio Drive connector (Anyone with the link: Viewer) and put the Drive links in the report and artifacts. Render the committed art and motion code, register timestamps, and commit a text evidence file (checksum, specs, loudness, transcript, seam check) plus a small frame sheet and thumbnail JPEG under runs/<run>/preview/. Report the selected backend. v4 artifact verification automatically checks media streams, dimensions, FPS, duration and measured loudness; resolve failing checks before completion. In the handoff give actual first-frame and thumbnail evidence, style and sync exceptions.",
    "needs": [
     "narration",
     "thumbnail"
@@ -201,14 +202,15 @@
    "inputs": [
     "02-hooks",
     "04-critic:full",
-    "06-art"
+    "06-art",
+    "09-render-qa"
    ],
    "skills": [
     "yt_package",
     "vyral_captions_and_ctas"
    ],
    "report": "10-package.md",
-   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the Google Drive link if there is one, else runs/<run>/art/; if it will not open, ask its producer), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED.",
+   "done": "≥5 titles, pick, thumbnail text (view the thumbnail from the Google Drive link if there is one, else runs/<run>/art/; if it will not open, ask its producer), caption, pinned comment, lint results. Preliminary until thumbnail verified at render. Use runs/<run>/art/ and preview files; mark anything you cannot see NOT CHECKED. Check the chosen title against the actual first frame and payoff.",
    "role_file": "roles/10-package.md"
   },
   {
@@ -222,11 +224,12 @@
    "inputs": [
     "09-render-qa:full",
     "10-package:full",
-    "04-critic"
+    "04-critic",
+    "08-motion"
    ],
    "skills": [],
    "report": "11-quality-check.md",
-   "done": "Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation).",
+   "done": "Watch the final video with sound and check it against script, captions and thumbnail. PASS or FAIL; mark anything you could not see or hear NOT CHECKED. The owner's final watch is the independent check. End with a line Verdict: PASS or Verdict: FAIL (PASS only after full audiovisual review; otherwise block or mark the limitation). Check motion contacts and caption timing against the sync table for original animations.",
    "needs": [
     "final_video"
    ],
@@ -255,7 +258,7 @@
  ],
  "formats": {
   "short": {
-   "note": "Short: vertical 9:16."
+   "note": "Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic."
   },
   "clip": {
    "note": "Clip: cut existing footage, no voiceover. Muse owns everything up to packaging. Never guess time ranges; watch the footage.",
@@ -316,26 +319,33 @@
       "final_video",
       "thumbnail"
      ]
+    },
+    "11-quality-check": {
+     "inputs": [
+      "09-render-qa:full",
+      "10-package:full",
+      "04-critic"
+     ]
     }
    }
   },
   "video": {
-   "note": "Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding.",
+   "note": "Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.",
    "steps": {
     "01-research": {
-     "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick, and suggested minutes (≤20) with reason for each."
+     "done": "≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick, and suggested minutes (≤20) with reason for each. Name the visible event that makes each topic worth animating."
     },
     "02-hooks": {
-     "done": "≥5 opening hooks (first 15 s), scores (heuristic), chosen hook, first-frame visual."
+     "done": "≥5 opening hooks (first 15 s), scores (heuristic), chosen hook, first-frame visual. For each opening, give the moving subject and question it raises."
     },
     "03-script": {
-     "done": "Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text."
+     "done": "Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text. Give stable beat IDs, exact spoken action words and visible consequences."
     },
     "07-voice": {
-     "done": "Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner."
+     "done": "Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner. Preserve the action words and report exact take deviations by beat."
     },
     "10-package": {
-     "done": "≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render."
+     "done": "≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render. Check the chosen title against the actual first frame and payoff."
     }
    }
   }

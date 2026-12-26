@@ -1,0 +1,10 @@
+{
+  "lead":0,"duration":3.6,
+  "words":[
+    {"word":"Watch","start":0.06,"end":0.34},
+    {"word":"it","start":0.38,"end":0.66},
+    {"word":"sprout","start":0.74,"end":1.02},
+    {"word":"in","start":1.51,"end":1.79},
+    {"word":"seconds","start":2.05,"end":2.33}
+  ]
+}

@@ -27,13 +27,13 @@ Never claim, complete, block or edit another agent's step, even if the owner's m
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 
 ## Short (default)
-Short: vertical 9:16.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 06-art: Art Director
 - Read: `roles/06-art.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 04-critic, 05-reference
-- Do and deliver: Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it.
+- Do and deliver: Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it. For pidailey-ink-v1 include art/plan.json with beat IDs, layer paths, pivots and reactions. Check with node codevideo/check.mjs.
 - Save as: `runs/<run>/06-art.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): thumbnail

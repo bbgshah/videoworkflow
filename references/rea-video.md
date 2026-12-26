@@ -20,3 +20,6 @@ For new v4 runs this branch is enabled only by a public owner-supplied YouTube l
 3. Output a visual-style brief, scene references, and original asset requirements for a new storyboard; delete any lawfully downloaded temporary reference media after analysis unless the owner says keep.
 4. State match/gap plainly before building. Never copy footage/wording (owner's own excepted).
 5. Caveat: pixel labels can mislabel flat 2D; verify visually.
+
+## Shared analysis adapter
+Use [the local bridge](../codevideo/README.md#visual-research) to turn a permitted local breakdown into timing and motion statistics. Review actual frames. Record observations, uncertainty and original art needs in the existing report. Never infer exact motion from a storyboard. Reading the shared art direction does not activate step 05.

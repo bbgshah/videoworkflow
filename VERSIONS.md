@@ -9,3 +9,5 @@
 | short, clip | owner's original skills | this repo |
 
 Update rule: bump commit here + LICENSES.md in same PR; re-review diffs before adopting.
+
+Pidailey Ink v1 is local source under `codevideo/`. Canvas is pinned in `skills/short/package-lock.json`. The font package and exact face are checksum-pinned in `codevideo/assets/font.py`. The local analysis adapter reads `rea_video.breakdown.v1`. Rea Video remains a separate install.

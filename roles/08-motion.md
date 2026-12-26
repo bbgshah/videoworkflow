@@ -4,8 +4,8 @@ Deliverable: your step's `done` in workflow.json (in the task packet).
 
 Shorts follow the `short` skill (Node canvas frames piped to FFmpeg, its caption and logo style); no HyperFrames, GSAP or animation plugins.
 
-Template: start from `templates/<short|video>/` (the run's format) if it holds code; otherwise write fresh.
+For new original animation use the [codevideo guide](../codevideo/README.md) and the selected format template. Check the art plan against verified word timing. Write the topic-specific `motion.mjs` in the run. Preserve any explicit style choice.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
 
-For v4, retain the storyboard and original asset requirements from 06-art. A completed optional visual research brief informs style, not literal reproduction; if skipped, use the original storyboard and script. Render and inspect a representative preview before the full job. Preserve the original approval revision and artifact checks.
+For v4, retain the storyboard and original asset requirements from 06-art. A completed optional visual research brief informs style, not literal reproduction; if skipped, use the original storyboard and script. At 08 check the timeline and source. At 09, after backend selection, status card and claim, render and inspect a representative preview before the full job. Preserve the original approval revision and artifact checks.

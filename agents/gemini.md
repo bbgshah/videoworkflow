@@ -29,53 +29,53 @@ Optional reference: if the owner provides a public YouTube link to study, includ
 At the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).
 
 ## Short (default)
-Short: vertical 9:16.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 01-research: Researcher
 - Read: `roles/01-researcher.md`
 - Skills: `skills/yt_viral/SKILL.md`, `skills/vyral_youtube_shorts/SKILL.md`
 - Inputs: the run topic and brief
-- Do and deliver: ≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick.
+- Do and deliver: ≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick. Name the visible event that makes each topic worth animating.
 - Save as: `runs/<run>/01-research.md`, ending with `## Handoff`
 
 ### 03-script: Scriptwriter
 - Read: `roles/03-script.md`
 - Skills: `skills/yt_script/SKILL.md`, `skills/vyral_short_form/SKILL.md`
 - Inputs: 02-hooks, 01-research
-- Do and deliver: Spoken script + beat sheet, open curiosity gap, loop ending, comment trigger, on-screen text.
+- Do and deliver: Spoken script + beat sheet, open curiosity gap, loop ending, comment trigger, on-screen text. Give stable beat IDs, exact spoken action words and visible consequences.
 - Save as: `runs/<run>/03-script.md`, ending with `## Handoff`
 
 ### 07-voice: Voice Producer
 - Read: `roles/07-voice.md`
 - Skills: none
-- Inputs: 04-critic
-- Do and deliver: Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner.
+- Inputs: 04-critic, 06-art
+- Do and deliver: Charon narration at natural pace (1–2 requests, stop on 429); upload audio to Google Drive (never to GitHub), register the Drive link as the narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner. Preserve the action words and report exact take deviations by beat.
 - Save as: `runs/<run>/07-voice.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): narration
 
 ## Video (replaces the Short block of the same step)
-Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding.
+Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 01-research: Researcher
 - Read: `roles/01-researcher.md`
 - Skills: `skills/yt_viral/SKILL.md`, `skills/vyral_youtube_shorts/SKILL.md`
 - Inputs: the run topic and brief
-- Do and deliver: ≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick, and suggested minutes (≤20) with reason for each.
+- Do and deliver: ≥5 ranked topics with primary-source evidence links, outlier ratio, risk note, recommended pick, and suggested minutes (≤20) with reason for each. Name the visible event that makes each topic worth animating.
 - Save as: `runs/<run>/01-research.md`, ending with `## Handoff`
 
 ### 03-script: Scriptwriter
 - Read: `roles/03-script.md`
 - Skills: `skills/yt_script/SKILL.md`, `skills/vyral_short_form/SKILL.md`
 - Inputs: 02-hooks, 01-research
-- Do and deliver: Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text.
+- Do and deliver: Long-form script in chapters + beat sheet at the target length, open loops between chapters, payoff, on-screen text. Give stable beat IDs, exact spoken action words and visible consequences.
 - Save as: `runs/<run>/03-script.md`, ending with `## Handoff`
 
 ### 07-voice: Voice Producer
 - Read: `roles/07-voice.md`
 - Skills: none
-- Inputs: 04-critic
-- Do and deliver: Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner.
+- Inputs: 04-critic, 06-art
+- Do and deliver: Charon narration at natural pace, in chapter chunks (stop on 429); upload to Google Drive (never to GitHub), register one joined narration artifact + exact transcript. Complete only after `artifact verify` passes (verified: true). Never hand-edit state.json or artifacts.json to mark it done; if you cannot run code, leave the step claimed and tell the owner. Preserve the action words and report exact take deviations by beat.
 - Save as: `runs/<run>/07-voice.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): narration

@@ -4,7 +4,7 @@
 
 **v4 state and approvals:** Use the controller in a code sandbox (including the Composio execution environment) for all mutations. Never handcraft the evidence-bound approval, checkpoint or artifact fields; use the exact fresh `--expect-revision N` on owner-authorized steps. If code execution is unavailable, stop and ask for a supported execution environment. The manual procedure below applies only to legacy v2/v3 runs.
 
-**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files.
+**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files. For a new original Short/Video also fetch `codevideo/README.md` and your assigned files listed there at the same SHA. For execution keep `codevideo/`, `skills/short/` and `assets/Pidailey-logo.png.b64` in their repo layout. Restore the font locally. Do not copy example artifacts into a run.
 
 **Starting a run:** only the step 01 agent (Gemini; Muse for clips). Set `"started_by"` to that agent in `state.json`. Every claimed or done step records its `"agent"`; CI fails on a wrong one.
 
