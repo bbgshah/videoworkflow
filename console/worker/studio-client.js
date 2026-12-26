@@ -186,7 +186,7 @@ function apiMonitor(){
  const accounts=usage?.source==='dashboard_observation'&&typeof usage.observedAt==='string'&&Number.isFinite(Date.parse(usage.observedAt))&&Date.now()-Date.parse(usage.observedAt)>=-300000&&Array.isArray(usage.accounts)?usage.accounts:null;
  if(accounts!==null){
   const safe=accounts.length>0&&accounts.length<=20&&accounts.every(a=>a&&typeof a.id==='string'&&/^account-(?:[1-9]|1[0-9]|20)$/.test(a.id))&&new Set(accounts.map(a=>a.id)).size===accounts.length;
-  if(safe){out+=card('Composio accounts','<p class="meta">'+esc(String(accounts.length))+' separately reported account observation(s). Account labels are nonpersonal; totals are not combined.</p>','span12');for(const a of accounts)out+=composioUsagePanel({...a,source:'dashboard_observation'},'Composio · Account '+a.id.slice(8))}
+  if(safe){const ids=monitorRole()==='full'&&Array.isArray(infra?.composioAccountIdentities)?infra.composioAccountIdentities:[];out+=card('Composio accounts','<p class="meta">'+esc(String(accounts.length))+' separately reported account observation(s). Totals are not combined.</p>','span12');for(const a of accounts){const match=ids.filter(i=>i?.id===a.id&&typeof i.email==='string'&&i.email.length<=254),email=match.length===1?match[0].email:'';out+=composioUsagePanel({...a,source:'dashboard_observation'},'Composio · Account '+a.id.slice(8)+(email?' · '+email:''))}}
   else out+=composioUsagePanel(null);
  }else out+=composioUsagePanel(null);
  return out

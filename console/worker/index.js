@@ -538,17 +538,35 @@ function projectComposioUsage(row){
   return {source:'dashboard_observation',observedAt,stale:accounts.some(a=>a.stale),accounts};
  }catch{return null} // Optional observation failure must not hide Cloudflare data.
 }
-function infrastructureResponse(cf,cu){return json({...projectCloudflare(cf),composioUsage:projectComposioUsage(cu)})}
+// Owner-confirmed display identities are independent of usage observations.
+// Return only a bounded alias/email pair for accounts actually in the verified usage projection.
+function projectComposioIdentities(row,usage){
+ try{
+  const s=typeof row?.payload==='string'&&row.payload.length<=8192?parse(row.payload,null):null;
+  const at=observationTime(row?.updated);
+  if(!usage||s?.schema!==1||s.source!=='owner_verified'||Object.keys(s).sort().join(',')!=='accounts,schema,source'||!at||Date.parse(at)>Date.now()+5000||!Array.isArray(s.accounts)||!s.accounts.length||s.accounts.length>20)return null;
+  const seen=new Set(),out=[];
+  for(const x of s.accounts){
+   if(!x||Object.keys(x).sort().join(',')!=='email,id'||typeof x.id!=='string'||!/^account-(?:[1-9]|1[0-9]|20)$/.test(x.id)||seen.has(x.id)||typeof x.email!=='string'||x.email.length>254||x.email!==x.email.trim())return null;
+   const parts=x.email.split('@');if(parts.length!==2)return null;const [local,domain]=parts;
+   if(local.length>64||!(/^[A-Za-z0-9_%+-]+(?:[.][A-Za-z0-9_%+-]+)*$/).test(local)||!(/^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?[.])+[A-Za-z]{2,63}$/).test(domain))return null;
+   seen.add(x.id);if(usage.accounts.some(a=>a.id===x.id))out.push({id:x.id,email:x.email});
+  }
+  return out.length?out:null;
+ }catch{return null}
+}
+function infrastructureResponse(cf,cu,identity){const composioUsage=projectComposioUsage(cu),composioAccountIdentities=projectComposioIdentities(identity,composioUsage);return json({...projectCloudflare(cf),composioUsage,...(composioAccountIdentities?{composioAccountIdentities}:{})})}
 async function ownerInfrastructure(db){
  const cf=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
- let cu=null;try{cu=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first()}catch{}
- return infrastructureResponse(cf,cu)
+ let cu=null,identity=null;try{cu=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first()}catch{}
+ try{identity=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_account_identities' AND length(payload)<=8192").first()}catch{}
+ return infrastructureResponse(cf,cu,identity)
 }
 async function driveMonitorDenied(db){return await driveRosterFresh(db)?denied():rosterUnavailable()}
 async function driveMonitorRead(db,id){
  const row=await monitorSnapshotRows(db,id,driveRosterBounds());if(!row)return driveMonitorDenied(db);
  if(!['full','read_only'].includes(row.mode))return json({error:'Monitor access is disabled'},403);
- return infrastructureResponse({payload:row.cfPayload,updated:row.cfUpdated},{payload:row.cuPayload,updated:row.cuUpdated})
+ return infrastructureResponse({payload:row.cfPayload,updated:row.cfUpdated},{payload:row.cuPayload,updated:row.cuUpdated},row.mode==='full'?{payload:row.ciPayload,updated:row.ciUpdated}:null)
 }
 const monitorRevision=async p=>hash(JSON.stringify([p.profile,p.email,p.created,p.verifier,p.mode,p.updated??null]));
 const monitorRegistrationSql="SELECT p.id AS profile,p.label,k.email,k.created,k.verifier,COALESCE(m.mode,'none') AS mode,m.updated FROM drive_profiles p JOIN drive_access_keys k ON k.profile=p.id AND k.email=lower(p.email) LEFT JOIN monitor_permissions m ON m.profile=p.id AND m.email=k.email WHERE p.active=1 AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=k.email)=1";

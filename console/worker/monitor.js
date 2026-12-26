@@ -28,9 +28,9 @@ export async function technicalAllowed(db,actor,bounds,write=false){
 // Bounded display labels for technical account selectors, not credential/identity dumps.
 export const technicalLabel=(v)=>typeof v==='string'&&/^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/.test(v)?v:'Connected account';
 export async function monitorSnapshotRows(db,id,bounds){
- // Both metrics rows and authorization come from one SQLite read snapshot;
+ // Metrics, display identities and authorization come from one SQLite read snapshot;
  // use LEFT JOIN so a valid session without metrics still returns unknown.
- return await db.prepare("SELECT COALESCE(m.mode,'none') AS mode,cf.payload AS cfPayload,cf.updated AS cfUpdated,cu.payload AS cuPayload,cu.updated AS cuUpdated "+MONITOR_SESSION_FROM+" LEFT JOIN workspace cf ON cf.id='cloudflare_stats' AND m.mode IN ('full','read_only') LEFT JOIN workspace cu ON cu.id='composio_usage' AND m.mode IN ('full','read_only') AND length(cu.payload)<=16384 "+MONITOR_SESSION_WHERE).bind(...monitorSessionBindings(id,bounds)).first()||null
+ return await db.prepare("SELECT COALESCE(m.mode,'none') AS mode,cf.payload AS cfPayload,cf.updated AS cfUpdated,cu.payload AS cuPayload,cu.updated AS cuUpdated,ci.payload AS ciPayload,ci.updated AS ciUpdated "+MONITOR_SESSION_FROM+" LEFT JOIN workspace cf ON cf.id='cloudflare_stats' AND m.mode IN ('full','read_only') LEFT JOIN workspace cu ON cu.id='composio_usage' AND m.mode IN ('full','read_only') AND length(cu.payload)<=16384 LEFT JOIN workspace ci ON ci.id='composio_account_identities' AND m.mode='full' AND length(ci.payload)<=8192 "+MONITOR_SESSION_WHERE).bind(...monitorSessionBindings(id,bounds)).first()||null
 }
 function number(v){return Number.isFinite(v)&&v>=0&&v<=1e15?v:null}
 function time(v){return typeof v==='string'&&/^\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?Z)?$/.test(v)&&Number.isFinite(Date.parse(v))?v:null}

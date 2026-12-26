@@ -73,6 +73,19 @@ try{
  for(const x of ['SECRET_FIXTURE','private@example.test','PRIVATE_ID','PRIVATE_ACCOUNT'])assert(!JSON.stringify(ownerStats).includes(x),x);
  assert.equal(ownerStats.workers.items[1].name,'Worker 2');assert.equal(ownerStats.workers.items[1].url,null);assert.equal(ownerStats.deployments[0].message,'Deployment');assert.equal(ownerStats.deployments[0].versions[0].id,'Version 1');
  assert.equal((await read(c)).status,403);
+ assert.equal(ownerStats.composioAccountIdentities,undefined);
+ const identity={schema:1,source:'owner_verified',accounts:[{id:'account-1',email:'verified-account@example.test'},{id:'account-2',email:'not-observed@example.test'}]};
+ raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('composio_account_identities',?,?)").run(JSON.stringify(identity),t);
+ for(const cookie of [ownerCookie,a]){const x=await(await read(cookie)).json();assert.deepEqual(x.composioAccountIdentities,[{id:'account-1',email:'verified-account@example.test'}]);assert.equal(Object.hasOwn(x.composioUsage.accounts[0],'email'),false);assert(!JSON.stringify(x).includes('not-observed@example.test'));assert(!JSON.stringify(x).includes('private@example.test'))}
+ const readOnlyIdentity=await(await read(b)).json();assert.equal(readOnlyIdentity.composioAccountIdentities,undefined);assert(!JSON.stringify(readOnlyIdentity).includes('verified-account@example.test'));assert.equal(readOnlyIdentity.composioUsage.accounts[0].walletBalanceUsdCents,20);
+ for(const cookie of [null,c]){const response=await read(cookie);assert.equal(response.status,cookie?403:401);assert(!await response.text().then(x=>x.includes('verified-account@example.test')))}
+ const unauthorizedOrigin=await call('/api/cloudflare-stats','GET',undefined,a,{origin:'https://evil.test'});assert.equal(unauthorizedOrigin.status,401);assert(!await unauthorizedOrigin.text().then(x=>x.includes('verified-account@example.test')));
+ const dashboard=await view(a);assert(!JSON.stringify(dashboard).includes('verified-account@example.test'));
+ for(const bad of [{...identity,source:'unverified'},{...identity,secret:'fixture'},{...identity,accounts:[{id:'account-21',email:'bad@example.test'}]},{...identity,accounts:[{id:'account-1',email:'<img src=x onerror=1>@example.test'}]},{...identity,accounts:[{id:'account-1',email:'a..b@example.test'}]},{...identity,accounts:[{id:'account-1',email:'one@example.test',token:'fixture'}]},{...identity,accounts:[identity.accounts[0],identity.accounts[0]]},{...identity,accounts:[{id:'account-2',email:'not-observed@example.test'}]}]){
+  raw.prepare("UPDATE workspace SET payload=? WHERE id='composio_account_identities'").run(JSON.stringify(bad));for(const cookie of [ownerCookie,a,b]){const x=await(await read(cookie)).json();assert.equal(x.composioAccountIdentities,undefined);assert.equal(x.composioUsage.accounts[0].walletBalanceUsdCents,20)}
+ }
+ raw.prepare("UPDATE workspace SET payload=?,updated=? WHERE id='composio_account_identities'").run(JSON.stringify(identity),new Date(Date.now()+60000).toISOString());assert.equal((await(await read(ownerCookie)).json()).composioAccountIdentities,undefined);
+ raw.prepare("UPDATE workspace SET updated=? WHERE id='composio_account_identities'").run(t);
  // Sync control limited exactly to Full Cloudflare source; no other privileges.
  for(const source of ['all','github','drive'])assert.equal((await call('/api/native-sync','POST',{source},a)).status,403);
  assert.equal((await cloudSync(b)).status,403);assert.equal((await cloudSync(c)).status,403);assert.equal(count(),0);
@@ -91,7 +104,7 @@ try{
  // Permission restriction wins an in-flight queue CAS; no unauthorized job.
  beforeRun=async sql=>{if(sql.includes("INSERT OR IGNORE INTO sync_inbox")&&sql.includes("monitor_permissions")){beforeRun=null;raw.prepare("UPDATE monitor_permissions SET mode='read_only',updated=? WHERE profile=?").run(now(),A.id)}};
  assert.equal((await cloudSync(a)).status,403);assert.equal(count(),0);
- assert.equal((await view(a)).monitorAccess,'read_only');assert.equal((await set(A.id,'full')).status,200);
+ assert.equal((await view(a)).monitorAccess,'read_only');const downgraded=await(await read(a)).json();assert.equal(downgraded.composioAccountIdentities,undefined);assert(!JSON.stringify(downgraded).includes('verified-account@example.test'));assert.equal(downgraded.composioUsage.accounts[0].walletBalanceUsdCents,20);assert.equal((await set(A.id,'full')).status,200);
  // Ordinary key rotation invalidates the old session but retains account role.
  const newKey=await hashProof(7);keys.set(A.id,{...newKey,created:'fixture-rotated'});
  raw.prepare("UPDATE drive_access_keys SET verifier=?,created=? WHERE profile=?").run(newKey.hash,'fixture-rotated',A.id);
