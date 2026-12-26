@@ -252,7 +252,7 @@ const rawFixture='x'.repeat(43),proofFixture='p'.repeat(43);
 let gateRequests=[],derivations=[];
 const gateContext=vm.createContext({crypto,document:{getElementById:id=>gateElements[id]},input:blank(),go:blank(),msg:blank(),derive:async(raw,salt)=>{derivations.push([raw,salt]);return proofFixture}});
 vm.runInContext(driveUi,gateContext);
-gateContext.call=async(path,body)=>{gateRequests.push([path,JSON.parse(JSON.stringify(body))]);return {ok:true,json:async()=>path.endsWith('challenge')?{salt:'fixture-salt'}:{token:'t'.repeat(43)}}};
+gateContext.call=async(path,body)=>{gateRequests.push([path,JSON.parse(JSON.stringify(body))]);return {ok:true,json:async()=>path.endsWith('challenge')?{eligible:true,salt:'a'.repeat(64)}:{token:'t'.repeat(43)}}};
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,true);assert.equal(gateElements['drive-file'].hidden,true);
 gateElements.email.value='Fake@Example.Test';await vm.runInContext('driveStage(call)',gateContext);
 assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateElements['drive-picker'].hidden,false);assert.equal(gateContext.go.textContent,'Check Auth');assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);assert.equal(gateContext.go.disabled,true);assert.equal(gateElements['drive-mode'].disabled,false);
@@ -399,7 +399,7 @@ const servedGate=await gateWorker.fetch(new Request(gateOrigin+'/'),{});
 const servedScript=await gateWorker.fetch(new Request(gateOrigin+'/key.js'),{});
 assert.equal(servedGate.status,200);assert.equal(servedScript.status,200);
 const workerLock=await servedGate.text(),workerKeyCode=await servedScript.text();
-function renderedLock(markup,script,pages,{lostUnlock=false}={}){
+function renderedLock(markup,script,pages,{lostUnlock=false,eligibility=[]}={}){
  const elements={},requests=[],navigations=[],local=memory(),tabStorage=memory();let shown=false,focused=null,lost=lostUnlock;
  for(const match of markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)){
   const [tag,,attrs,id]=match;if(elements[id])continue;
@@ -417,13 +417,32 @@ function renderedLock(markup,script,pages,{lostUnlock=false}={}){
  const context=vm.createContext({document:{visibilityState:'visible',getElementById:id=>elements[id]||null,addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},window,localStorage:local,sessionStorage:tabStorage,location:{hash:'',pathname:'/',search:'',replace:x=>navigations.push(x)},history:{replaceState(){}},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},Date,Headers,TextEncoder,URLSearchParams,crypto,btoa,console,
   fetch:async(url,options)=>{const path=new URL(url,gateOrigin).pathname;const body=options?.body?JSON.parse(options.body):null;requests.push([path,body]);assert(['/auth/drive-challenge','/auth/drive-unlock','/auth/challenge','/auth/unlock'].includes(path),'unexpected fixture route '+path);
    if(path==='/auth/drive-unlock'&&lost){lost=false;throw new TypeError('Synthetic transport reset')};
-   return {ok:true,status:200,json:async()=>path.endsWith('challenge')?{salt:'synthetic-salt',configured:true}:{token:'k'.repeat(43)}}}});
+   if(path==='/auth/drive-challenge'&&eligibility.length){const next=eligibility.shift();if(next===null)throw new TypeError('Synthetic network failure');return {ok:next.status===200,status:next.status,json:async()=>next.body}}
+   return {ok:true,status:200,json:async()=>path.endsWith('challenge')?{eligible:true,salt:'a'.repeat(64),configured:true}:{token:'k'.repeat(43)}}}});
  vm.runInContext(script,context);
  async function fire(id,n){for(const entry of [...(elements[id].events[n]||[])].sort((a,b)=>Number(b.capture)-Number(a.capture)))await entry.fn({preventDefault(){}})}
  return {elements,fire,requests,local,navigations,shown:()=>shown,focused:()=>focused,choose:async(name,body)=>{elements['drive-file'].files=[new File([body],name,{type:'text/plain'})];elements['drive-file'].value='selected';await fire('drive-file','change')},pages};
 }
 for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCode,true]]){
  for(const detail of ['<label class="key-pick-label" for="drive-file">','id="drive-picker" hidden','stroke="#fff"','aria-hidden="true" focusable="false"','id="drive-file-name"','aria-label="Private Drive key file"','aria-describedby="drive-file-name message"','id="go" type="submit" aria-describedby="message"','.key-picker:focus-within','opacity:0','button:disabled{opacity:.48;cursor:not-allowed}'])assert(markup.includes(detail),detail);
+ // The rendered email stage must reject unknown and stale inputs without
+ // exposing the key picker or progressing on legacy salt-only responses.
+ const rejected=renderedLock(markup,script,pages,{eligibility:[
+  {status:403,body:{error:'Email not connected with database',code:'drive_email_not_connected'}},
+  {status:503,body:{code:'drive_roster_stale'}},
+  {status:200,body:{salt:'a'.repeat(64)}},
+  {status:429,body:{error:'Too many attempts. Try in 10 minutes.'}},
+  null,
+  {status:200,body:{eligible:true,salt:'a'.repeat(64)}}
+ ]});
+ await rejected.fire('drive-mode','click');rejected.elements.email.value='Unknown@Example.Test';
+ for(const [i,message] of ['Email not connected with database','Could not verify email. Try again.','Could not verify email. Try again.','Too many attempts. Try in 10 minutes.','Could not verify email. Try again.'].entries()){
+  await rejected.fire('gate','submit');const e=rejected.elements;
+  assert.equal(e.message.textContent,message);assert.equal(e.message.attributes['data-auth-error'],'true');assert.equal(e.email.attributes['aria-invalid'],i===0?'true':'false');
+  assert.equal(e.email.hidden,false);assert.equal(e.email.required,true);assert.equal(e.email.disabled,false);assert.equal(e['drive-picker'].hidden,true);assert.equal(e['drive-file'].hidden,true);assert.equal(e['drive-file'].required,false);assert.equal(e.go.textContent,'Continue');assert.equal(e.go.disabled,false);assert.equal(rejected.requests.length,i+1);assert.equal(rejected.requests.at(-1)[0],'/auth/drive-challenge');
+ }
+ rejected.elements.email.value='Synthetic@Example.Test';await rejected.fire('gate','submit');assert.equal(rejected.elements['drive-file'].hidden,false);assert.equal(rejected.elements.email.hidden,true);assert.equal(rejected.elements.email.attributes['aria-invalid'],'false');assert.equal(rejected.elements.message.attributes['data-auth-error'],'false');assert.equal(rejected.requests.length,6);assert(!rejected.shown());assert.equal(rejected.navigations.length,0);
+ assert(markup.includes('p[data-auth-error="true"]{color:#f19e9e}'));assert(markup.includes('id="message" role="status"'));assert(markup.includes('maxlength="254" aria-describedby="message"'));
  const lock=renderedLock(markup,script,pages,{lostUnlock:true}),el=lock.elements;
  assert.equal(el['drive-picker'].hidden,true);assert.equal(el['drive-file'].hidden,true);assert.equal(el.key.required,true);
  await lock.fire('drive-mode','click');assert.equal(el.key.hidden,true);assert.equal(el.email.hidden,false);
@@ -449,7 +468,7 @@ for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCo
  assert.equal(owner.elements['drive-picker'].hidden,true);assert.deepEqual(owner.requests.map(x=>x[0]),['/auth/drive-challenge','/auth/challenge','/auth/unlock']);assert(!JSON.stringify(owner.requests).includes('synthetic-owner-passphrase'));
  const canonical=renderedLock(markup,script,pages);await canonical.fire('drive-mode','click');canonical.elements.email.value='Synthetic@Example.Test';await canonical.fire('gate','submit');await canonical.choose('auth.subhajitkey',rawFixture);await canonical.fire('gate','submit');assert.equal(canonical.requests.length,2);assert.equal(canonical.requests[1][0],'/auth/drive-unlock');
 }
-console.log('PASS: hosted and generated lock entrypoints gate local filename/size/content, preserve invalid selection, guide iOS rename, allow owner switching, retry lost transport with same attempt proof, and accept old/new valid files.');
+console.log('PASS: hosted and generated lock entrypoints reject unknown/stale/legacy email challenges and gate local filename/size/content, preserve invalid selection, guide iOS rename, allow owner switching, retry lost transport with same attempt proof, and accept old/new valid files.');
 
 assert(app.includes('Login security'));
 

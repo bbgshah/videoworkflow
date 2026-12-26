@@ -108,16 +108,37 @@ assert.equal(raw.prepare("SELECT status FROM sync_inbox WHERE id LIKE 'github:%'
 assert.equal(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload).runs[0].revision,2);
 assert.equal(raw.prepare('SELECT expires FROM sync_lock WHERE id=1').get().expires,0);
 console.log('PASS: signed GitHub push, forged signature rejection, deduplication, exact commit read and serial sync.');
-// New Drive-key access: one connected identity, read-only, no enumeration.
+// Drive email eligibility is deliberately binary, fresh, rate-limited, and
+// does NOT authenticate, expose a roster or consume proof attempts.
 raw.exec('DELETE FROM auth_rate');
 const driveEmail='example@example.test',otherEmail='other@example.test',profileA='googledrive_a',profileB='googledrive_b';
 raw.prepare('INSERT INTO drive_profiles(id,email,label,payload,updated,active) VALUES(?,?,?,?,?,1)').run(profileB,otherEmail,'Other',JSON.stringify({files:[{name:'other private report'}]}),t);
-const challengeA=await call('/auth/drive-challenge','POST',{email:driveEmail},originHead),challengeUnknown=await call('/auth/drive-challenge','POST',{email:'unknown@example.test'},originHead);
-assert.equal(challengeA.status,200);assert.equal(challengeUnknown.status,200);
-const a=await challengeA.json(),unknown=await challengeUnknown.json();assert.deepEqual(Object.keys(a),['salt']);assert.deepEqual(Object.keys(unknown),['salt']);assert.equal(a.salt.length,64);assert.equal(unknown.salt.length,64);
-const cryptoNode=await import('node:crypto'),keyText='test-fixture-drive-key-not-a-real-secret',driveProof=cryptoNode.pbkdf2Sync(keyText,'Pidailey Studio key v1:'+a.salt,600000,32,'sha256').toString('base64url');
+const challenge=email=>call('/auth/drive-challenge','POST',{email},originHead);
+const disconnected=async r=>{assert.equal(r.status,403);assert.deepEqual(await r.json(),{error:'Email not connected with database',code:'drive_email_not_connected'});assert.equal(r.headers.get('set-cookie'),null)};
+await disconnected(await challenge(driveEmail)); // Active, not yet registered.
+await disconnected(await challenge('unknown@example.test'));
+const saltA=await hash('Pidailey Drive key v1:'+driveEmail);
+const cryptoNode=await import('node:crypto'),keyText='test-fixture-drive-key-not-a-real-secret',driveProof=cryptoNode.pbkdf2Sync(keyText,'Pidailey Studio key v1:'+saltA,600000,32,'sha256').toString('base64url');
 raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profileA,driveEmail,await hash(driveProof),'folder-a','key-a',t);
 raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profileB,otherEmail,await hash(proof),'folder-b','key-b',t);
+const challengeA=await challenge('  EXAMPLE@Example.Test  ');
+assert.equal(challengeA.status,200);assert.deepEqual(await challengeA.json(),{eligible:true,salt:saltA});assert.equal(challengeA.headers.get('set-cookie'),null);
+const directChallenge=await call('/auth/drive-challenge','POST',{email:driveEmail});assert.equal(directChallenge.status,200);assert.deepEqual(await directChallenge.json(),{eligible:true,salt:saltA});
+assert.equal((await call('/auth/drive-challenge','POST',{email:driveEmail},{origin:'https://evil.test'})).status,403);
+raw.prepare('UPDATE drive_profiles SET active=0 WHERE id=?').run(profileA);await disconnected(await challenge(driveEmail));raw.prepare('UPDATE drive_profiles SET active=1 WHERE id=?').run(profileA);
+raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run(driveEmail,profileB);await disconnected(await challenge(driveEmail));raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run(otherEmail,profileB);
+raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run('reassigned@example.test',profileA);await disconnected(await challenge(driveEmail));await disconnected(await challenge('reassigned@example.test'));raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run(driveEmail,profileA);
+// Eight eligibility attempts exhausted; existing proof budget untouched.
+assert.equal((await challenge(driveEmail)).status,429);
+assert.equal(raw.prepare("SELECT COUNT(*) n FROM auth_rate WHERE id='global'").get().n,0);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions').get().n,0);
+assert.equal(raw.prepare("SELECT COUNT(*) n FROM project_mail_events WHERE kind='drive_login'").get().n,0);
+// Distinct IPs cannot bypass global challenge rate; no email in limiter keys.
+raw.exec('DELETE FROM auth_rate');
+for(let n=0;n<60;n++)assert.equal((await call('/auth/drive-challenge','POST',{email:driveEmail},{...originHead,'CF-Connecting-IP':'synthetic-ip-'+n})).status,200);
+assert.equal((await call('/auth/drive-challenge','POST',{email:driveEmail},{...originHead,'CF-Connecting-IP':'synthetic-ip-60'})).status,429);
+assert.equal(raw.prepare("SELECT COUNT(*) n FROM auth_rate WHERE id='global'").get().n,0);
+raw.exec('DELETE FROM auth_rate');
 assert.equal((await call('/auth/drive-unlock','POST',{email:otherEmail,proof:driveProof},originHead)).status,401);
 assert.equal((await call('/auth/drive-unlock','POST',{email:'unknown@example.test',proof:driveProof},originHead)).status,401);
 assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof},{origin:'https://evil.test'})).status,403);
@@ -137,6 +158,7 @@ assert.equal((await call('/api/dashboard','GET',undefined,dHead)).status,401);
 raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run(driveEmail,profileA);
 raw.prepare('UPDATE drive_access_keys SET created=? WHERE profile=?').run('rotated',profileA);
 assert.equal((await call('/api/dashboard','GET',undefined,dHead)).status,401);
+const rotatedChallenge=await challenge(driveEmail);assert.equal(rotatedChallenge.status,200);assert.deepEqual(await rotatedChallenge.json(),{eligible:true,salt:saltA});
 const directLogin=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof});
 assert.equal(directLogin.status,200);const dCookie=directLogin.headers.get('set-cookie').split(';')[0];assert(dCookie.startsWith('__Host-pidailey_drive='));
 assert.equal((await call('/','GET',undefined,{cookie:dCookie})).status,200);
@@ -144,7 +166,7 @@ assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).sta
 assert.equal((await call('/api/request','POST',req,{cookie:dCookie})).status,403);
 assert.equal((await call('/auth/lock','POST',undefined,{cookie:dCookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie:dCookie})).status,401);
-console.log('PASS: Drive challenge nonenumeration, key proof, exact profile isolation, owner API denial, revoked identity and rotation, direct cookie and lock.');
+console.log('PASS: bounded binary Drive email eligibility, key proof, exact profile isolation, owner API denial, revoked identity and rotation, direct cookie and lock.');
 raw.exec('DELETE FROM auth_rate');
 for(let i=0;i<10;i++)await call('/auth/unlock','POST',{proof:invite});assert.equal((await call('/auth/unlock','POST',{proof})).status,429);
 console.log('PASS: private key gate, setup single-use, rate limit, secure cookie, spoof rejection, cross-origin guard, unlock/lock, coordinator queue and private profile.');
@@ -225,18 +247,24 @@ assert.equal(paused.status,503);assert.equal((await paused.json()).code,'drive_r
 assert.equal((await call('/auth/remember','POST',undefined,rosterHead)).status,503);
 assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof},originHead)).status,503);
 assert.equal((await call('/auth/drive-unlock','POST',{email:'unknown@example.test',proof:rotatedDriveProof},originHead)).status,503);
+for(const email of [driveEmail,'unknown@example.test']){const r=await challenge(email);assert.equal(r.status,503);assert.equal((await r.json()).code,'drive_roster_stale')}
+
 assert.equal((await call('/api/dashboard','GET',undefined,ownerLiveHead)).status,200);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_keys WHERE profile=?').get(profileA).n,1);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,1);
 await applyRoster(DB,{roster:[roster[0],{id:profileB,email:otherEmail,label:'Other'}],drives:[]});
 assert.equal((await call('/api/dashboard','GET',undefined,rosterHead)).status,200);
 assert.equal((await call('/auth/remember','POST',undefined,rosterHead)).status,200);
+assert.equal((await challenge(driveEmail)).status,200);
 await applyRoster(DB,{roster:[{id:profileB,email:otherEmail,label:'Other'}],drives:[]});
 assert.equal((await call('/api/dashboard','GET',undefined,rosterHead)).status,401);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,0);
 assert.equal(raw.prepare('SELECT active FROM drive_profiles WHERE id=?').get(profileA).active,0);
+await disconnected(await challenge(driveEmail));
 assert.deepEqual(JSON.parse(raw.prepare('SELECT payload FROM drive_profiles WHERE id=?').get(profileA).payload).files,[]);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_keys WHERE profile=?').get(profileA).n,1);
+raw.prepare("DELETE FROM workspace WHERE id='drive_roster'").run();
+for(const email of [driveEmail,'unknown@example.test']){const r=await challenge(email);assert.equal(r.status,503);assert.equal((await r.json()).code,'drive_roster_stale')}
 console.log('PASS: stale authoritative roster pauses Drive access without deleting identity; fresh roster resumes and disconnect revokes immediately.');
 
 
