@@ -151,15 +151,15 @@ const composio=async(url,opts)=>{
   assert(args.q.includes("'folder' in parents"));return ok({files:[{id:'file',name:'Artifact',parents:['folder'],webViewLink:'https://drive.google.com/file/d/file/view'}, {id:'key-ignored',name:'key.txt',parents:['folder']},{id:'previous-key-ignored',name:'key.subhajitkey',parents:['folder']},{id:'new-key-ignored',name:'auth.subhajitkey',parents:['folder']},{id:'duplicate-key-ignored',name:'AUTH (1).SUBHAJITKEY',parents:['folder']}]});
  }
  const rest=result=>ok({success:true,result});
- if(tool==='CLOUDFLARE_QUERY_GRAPHQL_ANALYTICS'){
+ if(tool==='CLOUDFLARE_QUERY_GRAPHQL_ANALYTICS'){if(args.query.includes('scriptName:'))assert(args.query.includes('scriptName:"console"'));
   if(args.query.includes('d1Analytics'))return ok({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
   return ok({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:[{sum:{requests:10,errors:0,subrequests:1},quantiles:{cpuTimeP50:1000,cpuTimeP99:2000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
- if(tool==='CLOUDFLARE_LIST_WORKERS')return rest([{name:'pidailey-studio',subdomain:{}}]);
+ if(tool==='CLOUDFLARE_LIST_WORKERS')return rest([{name:'console',subdomain:{}}]);
  if(tool==='CLOUDFLARE_LIST_D1_DATABASES')return rest([{uuid:'db'}]);
  if(tool==='CLOUDFLARE_GET_D1_DATABASE')return rest({uuid:'db',name:'DB',file_size:147456,num_tables:12,running_in_region:'APAC'});
- if(tool==='CLOUDFLARE_LIST_WORKER_DEPLOYMENTS')return rest({deployments:[]});
- if(tool==='CLOUDFLARE_MANAGE_WORKER_SCHEDULES'){assert(!('schedules' in args));return rest({schedules:[{cron:'*/2 * * * *'}]})}
+ if(tool==='CLOUDFLARE_LIST_WORKER_DEPLOYMENTS'){assert.equal(args.script_name,'console');return rest({deployments:[]})}
+ if(tool==='CLOUDFLARE_MANAGE_WORKER_SCHEDULES'){assert.equal(args.script_name,'console');assert(!('schedules' in args));return rest({schedules:[{cron:'*/2 * * * *'}]})}
  if(tool==='CLOUDFLARE_GET_ACCOUNT_BUILD_LIMITS')return rest({has_reached_build_minutes_limit:false});
  throw Error('Unexpected tool '+tool);
 };
@@ -177,16 +177,16 @@ const direct=async(url,opts)=>{
  assert.equal(u.origin,'https://api.cloudflare.com');assert.equal(opts.headers.Authorization,'Bearer '+directEnv.CLOUDFLARE_READ_TOKEN);paths.push(u.pathname);
  const rest=result=>fake({success:true,result});
  if(u.pathname==='/client/v4/graphql'){
-  assert.equal(opts.method,'POST');const {query,variables}=JSON.parse(opts.body);assert.equal(variables.a,accountId);assert(query.startsWith('query '));
+  assert.equal(opts.method,'POST');const {query,variables}=JSON.parse(opts.body);assert.equal(variables.a,accountId);assert(query.startsWith('query '));if(query.includes('scriptName:'))assert(query.includes('scriptName:"console"'));
   if(query.includes('d1Analytics'))return fake({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
   return fake({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:[{sum:{requests:25,errors:1,subrequests:2},quantiles:{cpuTimeP50:3000,cpuTimeP99:5000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
  assert.equal(opts.method,'GET');assert(!opts.body);assert(u.pathname.startsWith(root+'/'));
- if(u.pathname===root+'/workers/workers')return rest([{name:'pidailey-studio',subdomain:{}}]);
+ if(u.pathname===root+'/workers/workers')return rest([{name:'console',subdomain:{}}]);
  if(u.pathname===root+'/d1/database')return rest([{uuid:dbId}]);
  if(u.pathname===root+'/d1/database/'+dbId)return rest({uuid:dbId,name:'DB',file_size:147456,running_in_region:'APAC'});
- if(u.pathname===root+'/workers/scripts/pidailey-studio/deployments')return rest({deployments:[]});
- if(u.pathname===root+'/workers/scripts/pidailey-studio/schedules')return rest({schedules:[{cron:'*/2 * * * *'}]});
+ if(u.pathname===root+'/workers/scripts/console/deployments')return rest({deployments:[]});
+ if(u.pathname===root+'/workers/scripts/console/schedules')return rest({schedules:[{cron:'*/2 * * * *'}]});
  if(u.pathname===root+'/builds/account/limits')return rest({has_reached_build_minutes_limit:false});
  throw Error('Unrecognized metadata endpoint '+u.pathname);
 };

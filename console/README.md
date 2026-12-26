@@ -8,7 +8,7 @@ these from a deployment environment.
 
 ## Task-local starting points
 Use the current Git blob hashes and open only the files for the requested change.
-- Cloudflare Pages alias: [pages-alias/README.md](pages-alias/README.md) for the primary hostname, legacy GitHub redirect and boundary tests.
+- Canonical Console, legacy redirect and retired Pages fixtures: [pages-alias/README.md](pages-alias/README.md).
 - Sign-in, Drive key picker, session or API access: `worker/index.js`, `scripts/test-access.mjs` and `scripts/test-ui.mjs`; `scripts/build-pages.mjs` for the static lock page.
 - Authenticated Console views: `worker/studio.js` and the relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner chose the direct birthday link. The new Console hostname is distinct from the birthday origin; historical GitHub browser credentials may remain on devices at the old, no-longer-controlled hostname. Preserve the fixed link, no opener/referrer or credential parameters. See the linked docs.
 - Account provisioning or rotation: `scripts/drive_onboarding.py` or `scripts/drive_rotation.py`, matching Python tests, and [sync/access docs](../docs/console-sync.md). The canonical managed filename is `auth.subhajitkey`; .txt remains rejected.
@@ -27,9 +27,14 @@ run `node scripts/build-pages.mjs` separately only for a standalone build.
 For a real build, set `PIDAILEY_BACKEND_ORIGIN` to the approved HTTPS backend
 origin privately.
 The generated full static frontend is for legacy compatibility tests only.
-The primary public entry is https://pidailey.pages.dev/ via the existing Worker. Do not
-publish the generated static interface over the GitHub root redirect. Existing
-frontend versions retain compatible authenticated APIs. See the alias README.
+The primary public entry is https://console.pidailey.workers.dev/ via the existing
+Worker renamed in place to `console`. Preserve its existing D1 database and
+secrets; the database name is not renamed. The former Pages projects are
+retired from this deployment. Do not publish the generated static interface
+over the GitHub root redirect. On the canonical Worker, GitHub-origin access
+is restricted to the legacy bearer lock request; the UI and APIs use the
+existing secure host-only cookie and same-origin requests. See the linked
+redirect README.
 
 ## Deployment
 Copy `wrangler.example.toml` to an untracked local configuration. Configure

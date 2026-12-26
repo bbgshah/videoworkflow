@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import worker from './index.js';
 
 const host = 'https://resource.pidailey.workers.dev';
-const target = 'https://pidailey.pages.dev/?app=pidailey&view=cloudflare#';
+const target = 'https://console.pidailey.workers.dev/?app=pidailey&view=cloudflare#';
 const get = (path, options = {}) => worker.fetch(new Request(host + path, options));
 const noBindings = new Proxy({}, { get() { throw Error('Unexpected binding access'); } });
 const originalFetch = globalThis.fetch;
@@ -31,7 +31,7 @@ try {
     }
   }
   for (const url of [
-    'https://abcdef12-resource.pidailey.workers.dev/', 'https://pidailey.pages.dev/',
+    'https://abcdef12-resource.pidailey.workers.dev/', 'https://pidailey.pages.dev/', 'https://console.pidailey.workers.dev/',
     'https://other.pidailey.workers.dev/', 'http://resource.pidailey.workers.dev/',
     'https://resource.pidailey.workers.dev.evil.example/', 'https://resource.pidailey.workers.dev:444/',
     'https://resource.subhajits.workers.dev/', 'https://resource.pidailey.pages.dev/'

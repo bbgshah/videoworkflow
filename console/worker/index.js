@@ -22,13 +22,13 @@ const json=(data,status=200,additional={})=>new Response(JSON.stringify(data),{s
 const denied=(status=401)=>json({error:'Studio is locked'},status);
 const rosterUnavailable=()=>json({error:'Drive connection status is temporarily unverified. Access resumes after a successful sync.',code:'drive_roster_stale'},503);
 function sameOrigin(req){return req.headers.get('origin')===new URL(req.url).origin}
-const CONSOLE_BROWSER_ORIGIN='https://pidailey.pages.dev';
+const CONSOLE_BROWSER_ORIGIN='https://console.pidailey.workers.dev';
 const DIRECT_BROWSER_ROUTES=new Set(['/','/index.html','/unlock','/stats']);
 function directBrowserRedirect(req,env,url){
  // The deployment host is private config, not a trust grant for other hosts.
  // Unset disables this optional browser redirect for recovery or rollback.
  const host=env.DIRECT_CONSOLE_BROWSER_HOST;
- if(typeof host!=='string'||!/^([a-z0-9-]+[.]){2}workers[.]dev$/.test(host)||url.origin!=='https://'+host||!['GET','HEAD'].includes(req.method)||!DIRECT_BROWSER_ROUTES.has(url.pathname))return null;
+ if(url.origin===CONSOLE_BROWSER_ORIGIN||typeof host!=='string'||!/^([a-z0-9-]+[.]){2}workers[.]dev$/.test(host)||url.origin!=='https://'+host||!['GET','HEAD'].includes(req.method)||!DIRECT_BROWSER_ROUTES.has(url.pathname))return null;
  const location=new URL('/',CONSOLE_BROWSER_ORIGIN);
  const app=url.searchParams.getAll('app'),view=url.searchParams.getAll('view');
  if(app.length===1&&app[0]==='pidailey')location.searchParams.set('app','pidailey');
@@ -660,6 +660,10 @@ export default {
    if(path==='/hooks/github')return await receiveGithub(req,env,ctx);
    const origin=req.headers.get('origin'),pages=origin===PAGE_ORIGIN;
    if(pages){
+    // The canonical Console is cookie-authenticated, not a cross-origin
+    // static frontend. The renamed GitHub root needs only one bounded
+    // legacy bearer retirement call; no cross-origin login or data reads.
+    if(url.origin===CONSOLE_BROWSER_ORIGIN&&!(path==='/auth/lock'&&(req.method==='POST'||(req.method==='OPTIONS'&&req.headers.get('Access-Control-Request-Method')==='POST'))))return denied(403);
     if(req.method==='OPTIONS'){
      const method=req.headers.get('Access-Control-Request-Method')||'';
      const asked=(req.headers.get('Access-Control-Request-Headers')||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);

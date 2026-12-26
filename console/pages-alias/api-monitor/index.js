@@ -2,7 +2,7 @@
 const HOST = 'https://api.pidailey.workers.dev';
 // An explicitly EMPTY fragment prevents user agents inheriting an incoming
 // fragment (RFC 9110 §10.2.2, §17.11). Only these fixed query values are sent.
-const TARGET = 'https://pidailey.pages.dev/?app=pidailey&view=api#';
+const TARGET = 'https://console.pidailey.workers.dev/?app=pidailey&view=api#';
 const headers = {
   'cache-control': 'no-store',
   'content-type': 'text/plain; charset=UTF-8',

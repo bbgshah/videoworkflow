@@ -4,9 +4,10 @@ import vm from 'node:vm';
 const code=readFileSync(new URL('./key.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
 const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
-assert(csp);assert.equal(csp.match(/(?:^|;\s*)connect-src ([^;]+)/)?.[1],'https://pidailey-studio.pidailey.workers.dev');
+assert(csp);assert.equal(csp.match(/(?:^|;\s*)connect-src ([^;]+)/)?.[1],'https://console.pidailey.workers.dev');
 assert(!html.includes('subhajits.workers.dev'));assert(!code.includes('subhajits.workers.dev'));
-assert(html.includes('<script defer src="/key.js?v=console-moved-2"></script>'));
+assert(!html.includes('pidailey.pages.dev'));assert(!code.includes('pidailey.pages.dev'));assert(!html.includes('pidailey-studio.pidailey.workers.dev'));assert(!code.includes('pidailey-studio.pidailey.workers.dev'));
+assert(html.includes('<script defer src="/key.js?v=console-moved-3"></script>'));
 const legacyKey='pidailey-pages-session-v1', sample='x'.repeat(43), other='y'.repeat(43);
 async function run(url, localValue, sessionValue, options={}){
   const calls=[],navigations=[],removed=[],timers=[];
@@ -16,15 +17,19 @@ async function run(url, localValue, sessionValue, options={}){
   return {calls,navigations,removed,timers};
 }
 let r=await run('https://pidailey.github.io/?app=pidailey&view=cloudflare&token=SECRET#private',sample,sample);
-assert.deepEqual(r.navigations,['https://pidailey.pages.dev/?app=pidailey&view=cloudflare']);
-assert.equal(r.calls.length,1);assert.equal(r.calls[0][0],'https://pidailey-studio.pidailey.workers.dev/auth/lock');
+assert.deepEqual(r.navigations,['https://console.pidailey.workers.dev/?app=pidailey&view=cloudflare']);
+assert.equal(r.calls.length,1);assert.equal(r.calls[0][0],'https://console.pidailey.workers.dev/auth/lock');
 assert.equal(r.calls[0][1].headers.Authorization,'Bearer '+sample);assert.equal(r.calls[0][1].credentials,'omit');assert.equal(r.calls[0][1].method,'POST');
 assert.equal(r.removed.length,2);
+r=await run('https://pidailey.github.io/?app=pidailey&view=api&token=SECRET#private',null,null);
+assert.deepEqual(r.navigations,['https://console.pidailey.workers.dev/?app=pidailey&view=api']);
+r=await run('https://pidailey.github.io/?view=api&view=evil',null,null);
+assert.deepEqual(r.navigations,['https://console.pidailey.workers.dev/']);
 r=await run('https://pidailey.github.io/?module=gng-house&ref=SECRET',sample,other,{reject:true});
 assert.deepEqual(r.navigations,['https://pidailey.github.io/birthday/']);assert.equal(r.calls.length,2);
 r=await run('https://pidailey.github.io/?app=evil&next=https://evil.example#x','bad',null);
-assert.deepEqual(r.navigations,['https://pidailey.pages.dev/']);assert.equal(r.calls.length,0);assert.equal(r.timers.length,0);
+assert.deepEqual(r.navigations,['https://console.pidailey.workers.dev/']);assert.equal(r.calls.length,0);assert.equal(r.timers.length,0);
 r=await run('https://pidailey.github.io/?view=cloudflare',sample,null,{hang:true});
-assert.deepEqual(r.navigations,['https://pidailey.pages.dev/?view=cloudflare']);assert.equal(r.timers[0],1200);
+assert.deepEqual(r.navigations,['https://console.pidailey.workers.dev/?view=cloudflare']);assert.equal(r.timers[0],1200);
 r=await run('https://example.org/',sample,other);assert.equal(r.calls.length,0);assert.equal(r.removed.length,0);assert.equal(r.navigations.length,0);
 console.log('PASS fixed redirect, deep links, origin isolation, scoped legacy session retirement and bounded network failure');

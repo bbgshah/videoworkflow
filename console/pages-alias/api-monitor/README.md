@@ -5,11 +5,13 @@ does not host an API, collect usage itself, authenticate users, or proxy traffic
 After the account's Workers subdomain is independently assigned to `pidailey`,
 the Worker accepts only that exact origin and GET/HEAD at `/` or `/index.html`.
 It sends a fixed temporary redirect to the primary Console API Monitor,
-`https://pidailey.pages.dev/?app=pidailey&view=api`, with an explicitly empty
+`https://console.pidailey.workers.dev/?app=pidailey&view=api`, with an explicitly empty
 fragment in Location to suppress inherited fragments. No incoming query,
 credential, referrer, or private data is forwarded. Version preview URLs and
 all other paths/methods fail closed (404/405). The existing Console must
 implement the canonical API Monitor view before claiming the shortcut works.
+The previous Pages addresses are not used by this shortcut; retire them only
+after verifying the new direct Console.
 
 Run `node test.mjs` from this directory in the complete source checkout. The
 test also checks byte-for-byte policy parity with the sibling Resource Monitor

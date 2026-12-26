@@ -10,7 +10,7 @@ assert.equal(readFileSync(new URL('./index.js', import.meta.url), 'utf8'),
     .replace('view=cloudflare#', 'view=api#').replace('Resource Monitor unavailable', 'API Monitor unavailable'));
 
 const host = 'https://api.pidailey.workers.dev';
-const target = 'https://pidailey.pages.dev/?app=pidailey&view=api#';
+const target = 'https://console.pidailey.workers.dev/?app=pidailey&view=api#';
 const bindings = new Proxy({}, {get(){throw Error('No binding permitted')}});
 const original = globalThis.fetch;
 globalThis.fetch = () => {throw Error('No upstream fetch permitted')};
@@ -33,7 +33,7 @@ try {
   }
   for (const url of [
     'https://12345678-api.pidailey.workers.dev/', 'https://api.subhajits.workers.dev/',
-    'https://resource.pidailey.workers.dev/', 'https://pidailey.pages.dev/',
+    'https://resource.pidailey.workers.dev/', 'https://pidailey.pages.dev/', 'https://console.pidailey.workers.dev/',
     'https://api.pidailey.pages.dev/', 'https://api.pidailey.workers.dev.evil.example/',
     'http://api.pidailey.workers.dev/', 'https://api.pidailey.workers.dev:444/'
   ]) for (const method of ['GET','HEAD']) await request(url,method,404);

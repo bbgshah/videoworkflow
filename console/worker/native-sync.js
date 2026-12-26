@@ -176,7 +176,7 @@ export async function driveReconcile(env,runs,fetcher=fetch){
 function agg(x){return {requests:x?.sum?.requests??0,errors:x?.sum?.errors??0,subrequests:x?.sum?.subrequests??0,cpuP50Ms:x?.quantiles?.cpuTimeP50==null?null:x.quantiles.cpuTimeP50/1000,cpuP99Ms:x?.quantiles?.cpuTimeP99==null?null:x.quantiles.cpuTimeP99/1000}}
 // A dedicated metadata-only token never needs the broad Composio Cloudflare login.
 async function directCloudflareRead(env,slug,args,fetcher){
- const root='/accounts/'+accountID(env),script=root+'/workers/scripts/pidailey-studio';
+ const root='/accounts/'+accountID(env),script=root+'/workers/scripts/console';
  const headers={'Authorization':'Bearer '+env.CLOUDFLARE_READ_TOKEN,'Accept':'application/json'};
  let path,options={headers,method:'GET'};
  if(slug==='QUERY_GRAPHQL_ANALYTICS'){
@@ -187,8 +187,8 @@ async function directCloudflareRead(env,slug,args,fetcher){
   if(slug==='LIST_WORKERS')path=root+'/workers/workers?per_page=100';
   else if(slug==='LIST_D1_DATABASES')path=root+'/d1/database?per_page=100';
   else if(slug==='GET_D1_DATABASE'&&/^[0-9a-f-]{36}$/.test(args.database_id))path=root+'/d1/database/'+args.database_id;
-  else if(slug==='LIST_WORKER_DEPLOYMENTS'&&args.script_name==='pidailey-studio')path=script+'/deployments?per_page=10';
-  else if(slug==='MANAGE_WORKER_SCHEDULES'&&args.script_name==='pidailey-studio'&&!Object.hasOwn(args,'schedules'))path=script+'/schedules';
+  else if(slug==='LIST_WORKER_DEPLOYMENTS'&&args.script_name==='console')path=script+'/deployments?per_page=10';
+  else if(slug==='MANAGE_WORKER_SCHEDULES'&&args.script_name==='console'&&!Object.hasOwn(args,'schedules'))path=script+'/schedules';
   else if(slug==='GET_ACCOUNT_BUILD_LIMITS')path=root+'/builds/account/limits';
   else throw Error('Unsupported Cloudflare metadata read');
  }
@@ -211,9 +211,9 @@ export async function cloudflareReconcile(env,fetcher=fetch){
  }
  const unwrap=r=>{if(r.success!==true||!Object.hasOwn(r,'result'))throw Error('Cloudflare inventory response invalid');return r.result};
  const [daily,rolling,hourly,outcomes,studio,d1raw,workersRaw,dbRaw,deployRaw,cronRaw,buildRaw]=await Promise.all([
-  q(today),q(start),q(start,'dimensions{datetimeHour}'),q(start,'dimensions{status}',',scriptName:"pidailey-studio"','sum{requests errors}'),q(start,'',',scriptName:"pidailey-studio"'),
+  q(today),q(start),q(start,'dimensions{datetimeHour}'),q(start,'dimensions{status}',',scriptName:"console"','sum{requests errors}'),q(start,'',',scriptName:"console"'),
   read('QUERY_GRAPHQL_ANALYTICS',{query:'query D1($a:string!,$s:Date,$e:Date){viewer{accounts(filter:{accountTag:$a}){d1AnalyticsAdaptiveGroups(limit:100,filter:{date_geq:$s,date_leq:$e},orderBy:[date_DESC]){sum{readQueries writeQueries rowsRead rowsWritten} quantiles{queryBatchTimeMsP90} dimensions{date databaseId}}}}}',variables:{a,s:new Date(Date.parse(end)-6*864e5).toISOString().slice(0,10),e:end.slice(0,10)}}),
-  read('LIST_WORKERS',{account_id:a,per_page:100}),read('LIST_D1_DATABASES',{account_id:a,per_page:100}),read('LIST_WORKER_DEPLOYMENTS',{account_id:a,script_name:'pidailey-studio',per_page:10}),read('MANAGE_WORKER_SCHEDULES',{account_id:a,script_name:'pidailey-studio'}),read('GET_ACCOUNT_BUILD_LIMITS',{account_id:a})]);
+  read('LIST_WORKERS',{account_id:a,per_page:100}),read('LIST_D1_DATABASES',{account_id:a,per_page:100}),read('LIST_WORKER_DEPLOYMENTS',{account_id:a,script_name:'console',per_page:10}),read('MANAGE_WORKER_SCHEDULES',{account_id:a,script_name:'console'}),read('GET_ACCOUNT_BUILD_LIMITS',{account_id:a})]);
  const workers=unwrap(workersRaw),dbs=unwrap(dbRaw),deployment=unwrap(deployRaw),cron=unwrap(cronRaw),build=unwrap(buildRaw),days=d1raw.data?.viewer?.accounts?.[0]?.d1AnalyticsAdaptiveGroups;
  if(!Array.isArray(days)||d1raw.errors?.length||!Array.isArray(workers)||!Array.isArray(dbs)||workersRaw.result_info?.total_count>workers.length||dbRaw.result_info?.total_count>dbs.length||dbs.length>10)throw Error('Incomplete Cloudflare inventory');
  const details=await Promise.all(dbs.map(d=>read('GET_D1_DATABASE',{account_id:a,database_id:d.uuid}).then(unwrap)));

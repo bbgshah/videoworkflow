@@ -4,10 +4,12 @@
 (async()=>{
  const current=new URL(location.href), q=current.searchParams;
  const target=new URL(q.get('module')==='gng-house'
-   ? 'https://pidailey.github.io/birthday/' : 'https://pidailey.pages.dev/');
- if(target.hostname==='pidailey.pages.dev'){
-   if(q.get('app')==='pidailey') target.searchParams.set('app','pidailey');
-   if(q.get('view')==='cloudflare'||current.pathname==='/stats') target.searchParams.set('view','cloudflare');
+   ? 'https://pidailey.github.io/birthday/' : 'https://console.pidailey.workers.dev/');
+ if(target.hostname==='console.pidailey.workers.dev'){
+   const app=q.getAll('app'),view=q.getAll('view');
+   if(app.length===1&&app[0]==='pidailey') target.searchParams.set('app','pidailey');
+   if(current.pathname==='/stats'||(view.length===1&&view[0]==='cloudflare')) target.searchParams.set('view','cloudflare');
+   else if(view.length===1&&view[0]==='api') target.searchParams.set('view','api');
  }
  const old=new Set(), key='pidailey-pages-session-v1';
  // This HTML must never be used as an authentication frontend on another host.
@@ -22,7 +24,7 @@
  // new host cookie or all devices. A failed lock cannot prevent navigation.
  if(old.size){
    const requests=Array.from(old, token=>Promise.resolve().then(()=>fetch(
-     'https://pidailey-studio.pidailey.workers.dev/auth/lock',
+     'https://console.pidailey.workers.dev/auth/lock',
      {method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
       redirect:'error',keepalive:true,headers:{Authorization:'Bearer '+token}}
    )));
@@ -31,4 +33,4 @@
    finally{clearTimeout(timer)}
  }
  location.replace(target.href);
-})().catch(()=>{location.replace('https://pidailey.pages.dev/')});
+})().catch(()=>{location.replace('https://console.pidailey.workers.dev/')});

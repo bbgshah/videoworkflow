@@ -29,7 +29,7 @@ assert.equal((await call('/','GET',undefined,{cookie})).status,200);
 const js=await(await call('/key.js')).text();new Function(js);
 // Redirect only the configured direct browser entry. The existing API, old
 // cookie and both service-binding frontend hostnames remain independent.
-const directHost='studio.synthetic.workers.dev',directBase='https://'+directHost,primary='https://pidailey.pages.dev',oldAlias='https://console.subhajits.pages.dev';
+const directHost='studio.synthetic.workers.dev',directBase='https://'+directHost,primary='https://pidailey.pages.dev',oldAlias='https://console.subhajits.pages.dev',canonicalConsole='https://console.pidailey.workers.dev';
 const redirectEnv={...env,DIRECT_CONSOLE_BROWSER_HOST:directHost};
 const direct=(path,method='GET',body,head={})=>worker.fetch(new Request(directBase+path,{method,headers:{...(method==='POST'?{origin:directBase,'content-type':'application/json'}:{}),...head},body:body===undefined?undefined:JSON.stringify(body)}),redirectEnv);
 for(const [url,dest] of [
@@ -43,7 +43,7 @@ for(const [url,dest] of [
 ]){
  for(const method of ['GET','HEAD']){
   const response=await worker.fetch(new Request(directBase+url,{method,headers:{cookie,authorization:'Bearer '+proof,referer:'https://evil.test/'}}),{DIRECT_CONSOLE_BROWSER_HOST:directHost,DB:{prepare(){throw Error('Redirect must not read the database')}}});
-  assert.equal(response.status,302);assert.equal(response.headers.get('location'),primary+dest);assert.match(response.headers.get('cache-control'),/no-store/);assert.equal(response.headers.get('referrer-policy'),'no-referrer');assert.equal(response.headers.get('set-cookie'),null);assert.equal(response.headers.get('access-control-allow-origin'),null);assert.equal(await response.text(),'');
+  assert.equal(response.status,302);assert.equal(response.headers.get('location'),canonicalConsole+dest);assert.match(response.headers.get('cache-control'),/no-store/);assert.equal(response.headers.get('referrer-policy'),'no-referrer');assert.equal(response.headers.get('set-cookie'),null);assert.equal(response.headers.get('access-control-allow-origin'),null);assert.equal(await response.text(),'');
  }
 }
 assert.equal((await worker.fetch(new Request(directBase+'/unlock'),env)).status,200,'Unset toggle preserves recovery lock entry');
@@ -54,6 +54,32 @@ const aliasEnv={CONSOLE:{fetch:req=>worker.fetch(req,redirectEnv)}};
 assert.equal((await pagesAlias.fetch(new Request(primary+'/'),aliasEnv)).status,200);
 assert.equal((await pagesAlias.fetch(new Request(primary+'/?app=pidailey',{headers:{cookie}}),aliasEnv)).status,200);
 assert.equal((await pagesAlias.fetch(new Request(primary+'/api/dashboard',{headers:{cookie}}),aliasEnv)).status,200);
+// Canonical Worker auth is same-origin host-only cookie. Neither retired
+// Pages origin nor GitHub's legacy root has a cross-origin dashboard grant.
+const canonical=(path,method='GET',body,head={})=>worker.fetch(new Request(canonicalConsole+path,{method,headers:{...(method==='POST'?{origin:canonicalConsole,'content-type':'application/json'}:{}),...head},body:body===undefined?undefined:JSON.stringify(body)}),{...env,DIRECT_CONSOLE_BROWSER_HOST:'console.pidailey.workers.dev'});
+assert.equal((await canonical('/')).status,200,'Canonical UI must not redirect even with old flag');
+assert.equal((await canonical('/unlock')).status,200);
+assert.equal((await canonical('/api/dashboard')).status,401);
+assert.equal((await canonical('/api/dashboard','GET',undefined,{cookie})).status,200);
+assert.equal((await canonical('/auth/challenge')).status,200);
+for(const origin of [primary,oldAlias,'https://bbgshah.github.io']){
+ const deniedGet=await canonical('/api/dashboard','GET',undefined,{origin,cookie});assert.equal(deniedGet.status,401);assert.equal(deniedGet.headers.get('access-control-allow-origin'),null);
+ const deniedPost=await canonical('/auth/unlock','POST',{proof},{origin});assert.equal(deniedPost.status,403);
+}
+const ghOrigin='https://pidailey.github.io';
+for(const [path,method,body] of [['/auth/challenge','GET'],['/auth/unlock','POST',{proof}],['/auth/drive-challenge','POST',{email:'fixture@example.test'}],['/api/dashboard','GET'],['/auth/remember','POST']]){
+ const res=await canonical(path,method,body,{origin:ghOrigin,cookie,authorization:'Bearer '+proof});assert.equal(res.status,403,path);assert.equal(res.headers.get('access-control-allow-origin'),null);
+}
+const lockPreflight=await canonical('/auth/lock','OPTIONS',undefined,{origin:ghOrigin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization'});assert.equal(lockPreflight.status,204);assert.equal(lockPreflight.headers.get('access-control-allow-origin'),ghOrigin);assert.equal(lockPreflight.headers.get('access-control-allow-credentials'),null);
+const dashboardPreflight=await canonical('/api/dashboard','OPTIONS',undefined,{origin:ghOrigin,'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'});assert.equal(dashboardPreflight.status,403);
+const legacyToken=Buffer.alloc(32,42).toString('base64url'),legacyHash=await hash('pages:'+legacyToken);
+raw.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').run(legacyHash,Math.floor(Date.now()/1000)+600);
+const retired=await canonical('/auth/lock','POST',undefined,{origin:ghOrigin,authorization:'Bearer '+legacyToken});
+assert.equal(retired.status,200);assert.equal(retired.headers.get('access-control-allow-origin'),ghOrigin);assert.equal(retired.headers.get('set-cookie'),null);
+assert.equal(raw.prepare('SELECT id FROM owner_sessions WHERE id=?').get(legacyHash),undefined);
+assert.equal((await canonical('/api/dashboard','GET',undefined,{cookie})).status,200,'Legacy retirement must not revoke the canonical cookie');
+console.log('PASS: canonical Worker UI and owner cookie, no obsolete Pages/GitHub data or login CORS; exact legacy lock only.');
+
 assert.equal((await direct('/auth/challenge')).status,200);
 assert.equal((await direct('/key.js')).status,200);
 assert.equal((await direct('/manifest.webmanifest')).status,200);

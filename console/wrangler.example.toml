@@ -1,11 +1,11 @@
-name = "pidailey-studio"
+name = "console"
 main = "worker/index.js"
 compatibility_date = "2026-12-25"
 workers_dev = true
 preview_urls = false
 
 [vars]
-VAPID_SUBJECT = "https://pidailey-studio.REPLACE-SUBDOMAIN.workers.dev"
+VAPID_SUBJECT = "https://console.REPLACE-SUBDOMAIN.workers.dev"
 # Optional, private deployment settings; replace locally, never commit actual identifiers.
 CLOUDFLARE_ACCOUNT_ID = "REPLACE-WITH-ACCOUNT-ID"
 CLOUDFLARE_CONNECTION_ID = "REPLACE-WITH-CONNECTION-ID"
