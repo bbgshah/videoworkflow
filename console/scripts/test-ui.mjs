@@ -128,7 +128,7 @@ assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is 
 assert(vm.runInContext('reliability()',dctx).includes('Verified Composio connections'));
 assert(vm.runInContext('reliability()',dctx).includes('No verified connector metadata yet'));
 for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
-assert(html.includes('media-src blob:'));assert(html.includes('20261226-release41'));
+assert(html.includes('media-src blob:'));const assetVersion=html.match(/key\.js\?v=([a-f0-9]{16})/)[1];assert(keyCode.includes('app.js?v='+assetVersion));assert(keyCode.includes('studio.css?v='+assetVersion));
 assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));
 console.log('PASS: validated local proposals, safe URL and judgment scoring, cycle rejection, escaped content, account isolation, owner-only provider reads, draft review and release navigation.');
 
