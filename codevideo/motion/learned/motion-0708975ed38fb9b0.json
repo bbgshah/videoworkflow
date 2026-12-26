@@ -1,0 +1,29 @@
+{
+  "controls": {
+    "beatSeconds": 1.967,
+    "curve": [
+      0.0,
+      0.1673,
+      0.2792,
+      0.429,
+      0.5923,
+      0.7087,
+      0.8204,
+      0.9264,
+      1.0
+    ],
+    "localMotion": 0.1216,
+    "pan": [
+      -0.0361,
+      -0.0297
+    ],
+    "roll": -0.0179,
+    "transitions": {
+      "cut": 20,
+      "flash": 2,
+      "jump": 4
+    },
+    "zoom": 0.0655
+  },
+  "schema": "pidailey.motion.v1"
+}

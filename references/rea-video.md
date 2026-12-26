@@ -23,3 +23,6 @@ For new v4 runs this branch is enabled only by a public owner-supplied YouTube l
 
 ## Shared analysis adapter
 Use [the local bridge](../codevideo/README.md#visual-research) to turn a permitted local breakdown into timing and motion statistics. Review actual frames. Record observations, uncertainty and original art needs in the existing report. Never infer exact motion from a storyboard. Reading the shared art direction does not activate step 05.
+
+## Explicit save requests
+Follow [preset learning](../codevideo/presets/README.md) to store anonymous controls. Normal analysis does not write to the shared catalog. Use the installed Rea Python environment for the extractor and keep the matched source and report in private scratch until verification.

@@ -1,0 +1,3 @@
+motion/learned/*.json text eol=lf
+styles/learned/*.json text eol=lf
+presets/index.json text eol=lf

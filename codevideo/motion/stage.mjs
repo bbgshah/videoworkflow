@@ -1,3 +1,4 @@
+import { progress } from '../presets/catalog.mjs'
 import { createRequire } from 'node:module'
 import { readFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -23,7 +24,7 @@ export async function branding() {
 }
 
 // Draw all scene layers before the caption and mark. Plans use logical units at 2x.
-export function stage(format, cues, logo, paint) {
+export function stage(format, cues, logo, paint, presets = {}) {
   const size = ink.design[format]
   if (!Array.isArray(size) || !cues.length || !logo)
     throw Error('Expected short or video, a timeline and logo')
@@ -38,16 +39,30 @@ export function stage(format, cues, logo, paint) {
         p = u / (b.end - b.start)
       c.save()
       try {
-        paint(c, { w, h, t, u, p, beat: b, cue: b.contact - b.start })
+        paint(c, { w, h, t, u, p, beat: b, cue: b.contact - b.start, presets })
+        // Apply a restrained split tone before caption and brand overlays.
+        if (presets.style) {
+          const { palette } = presets.style
+          const tint = c.createLinearGradient(0, 0, 0, h)
+          tint.addColorStop(0, palette.at(-1))
+          tint.addColorStop(0.62, palette[Math.floor((palette.length - 1) / 2)])
+          tint.addColorStop(1, palette[0])
+          c.globalAlpha = 0.095
+          c.fillStyle = tint
+          c.fillRect(0, 0, w, h)
+        }
       } finally {
         c.restore()
       }
       if (t >= b.spoken) {
         const cap = ink.captions,
-          size = format === 'short' ? cap.size : 28
+          estimate = presets.style?.captionEstimate
+        const baseline = estimate ? Math.min(0.8, Math.max(0.72, estimate.baseline)) : cap.baseline
+        const factor = estimate ? Math.min(1.08, Math.max(0.92, estimate.letterHeight / 0.025)) : 1
+        const size = (format === 'short' ? cap.size : 28) * factor
         c.save()
         try {
-          c.translate(w / 2, h * cap.baseline + 6 * (1 - ease((t - b.spoken) / 0.16)))
+          c.translate(w / 2, h * baseline + 6 * (1 - ease((t - b.spoken) / 0.16)))
           const scale = 0.93 + 0.07 * spring((t - b.spoken) / 0.2)
           c.scale(scale, scale)
           c.font = size + 'px "' + cap.family + '"'
@@ -75,8 +90,17 @@ export function stage(format, cues, logo, paint) {
 
 // The returned function places a far plane, actor plane or foreground in
 // the same shot. Move the world at depth 1 and reduce distant layer travel.
-export function camera({ w, h, u, p }, { pan = 0, rise = 0, zoom = 0, roll = 0 } = {}) {
+export function camera({ w, h, u, p, presets }, { pan = 0, rise = 0, zoom = 0, roll = 0 } = {}) {
   const cam = ink.camera
+  const motion = presets?.motion
+  let travel = cam.travel * ease(p) + cam.settle * (1 - spring(u / cam.settleSeconds))
+  if (motion) {
+    const q = progress(motion.curve, p)
+    pan += w * motion.pan[0] * (q - 0.5)
+    rise += h * motion.pan[1] * (q - 0.5)
+    roll += motion.roll * (q - 0.5)
+    travel = motion.zoom >= 0 ? motion.zoom * q : -motion.zoom * (1 - q)
+  }
   return (c, depth, draw) => {
     const x = pan * depth,
       y = rise * depth,
@@ -84,7 +108,7 @@ export function camera({ w, h, u, p }, { pan = 0, rise = 0, zoom = 0, roll = 0 }
     const guard = Math.abs(Math.cos(a)) + Math.abs(Math.sin(a)) * Math.max(w / h, h / w)
     const z = Math.max(
       guard * (1 + 2 * Math.max(Math.abs(x) / w, Math.abs(y) / h)) * 1.004,
-      cam.base + cam.travel * ease(p) + cam.settle * (1 - spring(u / cam.settleSeconds)) + zoom * depth,
+      cam.base + travel + zoom * depth,
     )
     c.save()
     c.translate(w / 2 + x, h / 2 + y)

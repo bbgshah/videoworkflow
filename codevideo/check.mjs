@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 import { timeline } from './motion/timeline.mjs'
+import { resolvePresets } from './presets/catalog.mjs'
 import ink from './styles/ink.json' with { type: 'json' }
 
 export function check(plan, alignment) {
@@ -13,6 +14,7 @@ export function check(plan, alignment) {
     !plan.beats.length
   )
     throw Error('Missing topic, style, format or beats')
+  resolvePresets(plan.presets)
   const ids = new Set()
   for (const b of plan.beats) {
     if (!/^[a-z][a-z0-9_-]*$/.test(b.id ?? '') || ids.has(b.id))

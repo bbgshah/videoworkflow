@@ -3,10 +3,10 @@
 import argparse
 import json
 import math
-from pathlib import Path
-from statistics import median
 import subprocess
 import sys
+from pathlib import Path
+from statistics import median
 
 SIGNALS = (
     "edge_density",
@@ -54,27 +54,54 @@ def summarize(data):
         vals = [s.get("features", {}).get(key) for s in shots]
         measured = [x for x in vals if number(x)]
         if measured:
-            features[key] = dict(median=round(median(measured), 4), shots=len(measured))
+            features[key] = {
+                "median": round(median(measured), 4),
+                "shots": len(measured),
+            }
     return {
         "schema": "pidailey.reference.v1",
         "source": spec,
         "detected_shots": len(shots),
-        "detected_length_s": dict(
-            shortest=round(min(lengths), 3),
-            median=round(median(lengths), 3),
-            longest=round(max(lengths), 3),
-        ),
+        "detected_length_s": {
+            "shortest": round(min(lengths), 3),
+            "median": round(median(lengths), 3),
+            "longest": round(max(lengths), 3),
+        },
         "shot_feature_medians": features,
         "inspect_at_s": sorted(
-            set(
-                [
-                    shots[fn(range(len(shots)), key=lengths.__getitem__)]["start"]
-                    for fn in (min, max)
-                ]
-            )
+            {
+                shots[fn(range(len(shots)), key=lengths.__getitem__)]["start"]
+                for fn in (min, max)
+            }
         ),
         "review_required": True,
     }
+
+
+def analyze(source, output, cli="rea-video"):
+    if output.exists():
+        raise ValueError("Choose a fresh private output directory")
+    subprocess.run(
+        [
+            cli,
+            "decompose",
+            str(source),
+            "-o",
+            str(output.resolve()),
+            "--lang",
+            "en",
+            "--no-vlm",
+            "--no-asr",
+            "--no-stems",
+            "--no-ocr",
+            "--no-moments",
+            "--no-survey",
+            "--no-packaging",
+        ],
+        check=True,
+        stdout=sys.stderr,
+    )
+    return output / "breakdown.json"
 
 
 def main():
@@ -93,29 +120,7 @@ def main():
     args = parser.parse_args()
     source = args.source.resolve(strict=True)
     if args.analyze:
-        if args.analyze.exists():
-            parser.error("Choose a fresh private output directory")
-        subprocess.run(
-            [
-                args.cli,
-                "decompose",
-                str(source),
-                "-o",
-                str(args.analyze.resolve()),
-                "--lang",
-                "en",
-                "--no-vlm",
-                "--no-asr",
-                "--no-stems",
-                "--no-ocr",
-                "--no-moments",
-                "--no-survey",
-                "--no-packaging",
-            ],
-            check=True,
-            stdout=sys.stderr,
-        )
-        source = args.analyze / "breakdown.json"
+        source = analyze(source, args.analyze, args.cli)
     print(
         json.dumps(summarize(json.loads(source.read_text(encoding="utf-8"))), indent=2)
     )

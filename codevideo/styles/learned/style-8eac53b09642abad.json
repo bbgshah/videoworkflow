@@ -1,0 +1,17 @@
+{
+  "controls": {
+    "captionEstimate": {
+      "baseline": 0.766,
+      "letterHeight": 0.025
+    },
+    "palette": [
+      "#101010",
+      "#501030",
+      "#901030",
+      "#705050",
+      "#B09070",
+      "#F0F0F0"
+    ]
+  },
+  "schema": "pidailey.style.v1"
+}

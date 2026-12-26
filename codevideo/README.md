@@ -4,6 +4,10 @@ Use this kit for new original Shorts and Videos in the shared cartoon style. Car
 
 Start with the live packet, your card and [agent policy](../AGENTS.md). Read your row below and the files it needs. The owner’s explicit style choice and already approved art take precedence. Clips keep their separate workflow. This kit neither mutates state nor authorizes work, renders or publication.
 
+## Save or reuse a reference
+
+On an explicit learning request use the [ingestion procedure](presets/README.md). Any agent can handle a standalone study. In a production run, the assigned 05 agent handles the reference. The [catalog](presets/index.json) lists the available IDs. Selection is per plan. Raw Rea analyses remain local.
+
 ## Handoffs
 
 Keep one stable ID per beat, e.g. `rupture`. Preserve it through review, art, alignment, motion and QA. Use the existing reports and their final `## Handoff` sections. Do not create extra approval steps. Defaults below follow [workflow.json](../workflow.json). Follow a recorded cover assignment when present.
@@ -55,7 +59,7 @@ python3 codevideo/analysis/rea.py "$LOCAL_VIDEO" --analyze "$SCRATCH/analysis"
 python3 codevideo/analysis/rea.py "$SCRATCH/analysis/breakdown.json"
 ```
 
-The first command disables VLM, transcription, stem separation, OCR, packaging, moments and survey. The adapter reads `rea_video.breakdown.v1` and emits a numerical summary. Inspect the shortest and longest candidates, the opening, important reveals and the ending against the actual recording. Review lettering, audio and synchronization manually. Record unchecked items. The [reference notes](analysis/README.md) show why cut counts and inferred media labels need review.
+On an explicit save request, pass the matching breakdown to [preset learning](presets/README.md) before temporary inputs are removed. The first command disables VLM, transcription, stem separation, OCR, packaging, moments and survey. The adapter reads `rea_video.breakdown.v1` and emits a numerical summary. Inspect the shortest and longest candidates, the opening, important reveals and the ending against the actual recording. Review lettering, audio and synchronization manually. Record unchecked items. The [reference notes](analysis/README.md) show why cut counts and inferred media labels need review.
 
 In the existing 05 report separate **observed at time**, **confidence or gap**, **adaptation for this topic**, and **original layers needed**. Use descriptions, never borrowed imagery, script, distinctive sound or characters. Follow the existing failure and waiver path if the source is unavailable. Remove temporary reference media per the reference policy.
 

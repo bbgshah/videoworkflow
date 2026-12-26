@@ -1,7 +1,7 @@
 # Pidailey Workflow
 
 ## Agents: start here
-Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. If no run or step was given, reply after setup only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. If one was given, do that step. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
+Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. For a standalone request to analyze and save a reference, any agent follows [preset learning](codevideo/presets/README.md). Otherwise, if no run or step was given, reply after setup only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. If one was given, do that step. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
 
 | You are | Your card |
 |---|---|
@@ -33,6 +33,8 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 ## Shared animation style
 
 [Codevideo](codevideo/README.md) is the starting point for original Shorts and Videos. It provides a common character rig, camera and gesture controls, a Rea Video analysis adapter, a word-timed plan and two example worlds. The style stays recognizable across topics. Every new production gets its own script, setting, cast, props and motion. Start with your handoff row after opening the live packet. Step 05 remains optional.
+
+Browse [learned motion and style presets](codevideo/presets/index.json). Agents can [add tested presets](codevideo/presets/README.md) on an explicit save request. Selecting one for a project keeps the shared default intact.
 
 Format notes for Muse live in [Short](templates/short/README.md), [Video](templates/video/README.md) and [Clip](templates/clip/README.md).
 

@@ -1,0 +1,26 @@
+{
+  "presets": {
+    "motion-0708975ed38fb9b0": {
+      "path": "codevideo/motion/learned/motion-0708975ed38fb9b0.json",
+      "sampledFrames": 720,
+      "tags": [
+        "measured",
+        "push",
+        "cut"
+      ]
+    },
+    "style-8eac53b09642abad": {
+      "path": "codevideo/styles/learned/style-8eac53b09642abad.json",
+      "sampledFrames": 720,
+      "tags": [
+        "#101010",
+        "#501030",
+        "#901030",
+        "#705050",
+        "#B09070",
+        "#F0F0F0"
+      ]
+    }
+  },
+  "schema": "pidailey.catalog.v1"
+}

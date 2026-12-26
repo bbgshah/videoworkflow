@@ -31,3 +31,6 @@
 ## Managed Drive folder convention
 
 Use the exact connected Drive account's `subhajit-workflow/<run-id>/` folder for all new media and other workflow-generated files. Resolve the private root and run subfolder by IDs; create the run subfolder inside the root if absent. Do not use loose My Drive uploads. Only individual media artifacts may be shared as required by the workflow. The root `key.subhajitkey` belongs to that Drive account's sign-in; it is not a workflow artifact and must remain private. When a run is deleted, the coordinator trashes only its verified managed subfolder (recoverable); never touch the private root/key or unrelated legacy folders.
+
+## Standalone reference learning
+For an explicit save outside a run, any agent can follow [the connector procedure](../codevideo/presets/README.md#github-through-composio) without a run claim. Fetch `codevideo/` including the index and learned JSON files, `skills/short/` and `assets/Pidailey-logo.png.b64` at one current main SHA. Run the shared checks in a code environment. Commit only the generated index and preset changes, then verify. Inside a production run all normal step rules still apply.

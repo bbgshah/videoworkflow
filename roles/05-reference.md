@@ -9,3 +9,5 @@ If Rea Video is unavailable or the reference cannot be accessed, report a genuin
 Deliverable: your step's `done` in workflow.json (in the task packet). End the report with `## Handoff` (3–5 bullets) for the Art Director and Muse's Motion Designer.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`).
+
+For an explicit request to store motion or style, use [preset learning](../codevideo/presets/README.md) with the matching breakdown. Include the verified IDs and observed limitations in the existing handoff. No store request means analysis only. Never turn a missing reference or a failed test into an invented preset.

@@ -6,7 +6,7 @@ Your steps: 06-art, 12-upload. Nothing else is yours.
 
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
-2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Claude`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
