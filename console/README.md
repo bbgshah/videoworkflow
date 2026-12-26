@@ -53,3 +53,9 @@ list of toolkit connection statuses and private-account counts. It is
 projected and validated only through owner reliability routes. Never store
 emails, selectors, OAuth tokens, or provider data in that record. A connected
 toolkit is not proof of live API health, remaining quota or provider cost.
+
+Project email templates and account-safe delivery journal are documented in
+[Email notifications](../docs/email-notifications.md). The coordinator may send
+only event kinds and recipients explicitly authorized by the owner, from the
+verified configured Gmail account. No separate provider charge or automatic
+connection is authorized.

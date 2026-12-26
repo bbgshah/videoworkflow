@@ -26,3 +26,5 @@ jobs:
         working-directory: console
       - run: python scripts/test_drive_rotation.py
         working-directory: console
+      - run: python scripts/test_project_mail.py && python scripts/test_project_mail_delivery.py && python scripts/test_project_mail_events.py
+        working-directory: console

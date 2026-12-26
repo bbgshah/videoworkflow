@@ -50,3 +50,7 @@ Absent/ambiguous metadata is unknown; stale observations retain their last
 status with a warning. The coordinator refreshes this infrequently (at most
 once per six hours unless the owner requests a fresh check or reports a
 new connection), with no provider-data calls or automatic connection setup.
+
+For owner-authorized branded account and important production email notices,
+see [Email notifications](email-notifications.md). Email complements existing
+push/owner-chat notifications; it does not permit approval or publishing.
