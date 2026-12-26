@@ -1,6 +1,6 @@
 # Console Pages alias
 
-The requested public entry is https://console.subhajits.pages.dev/ (Cloudflare Pages project `subhajits`, preview branch `console`). Keep the existing direct Worker and GitHub Pages deployment independent until the owner approves a redirect after checking real sign-in.
+The requested public entry is https://console.subhajits.pages.dev/ (Cloudflare Pages project `subhajits`, preview branch `console`). The owner confirmed real sign-in at the new hostname; GitHub root is a legacy redirect, and the existing Worker remains independent.
 
 `_worker.js` is a narrow advanced-mode Pages Function. Only the exact alias is allowed; the random preview host and other hosts are denied. Use the preview environment's `CONSOLE` service binding to the existing Console Worker, with fail-closed routing. The project does not store key material, copy a database, or run its own sync. Never expose service, webhook, setup, or internal routes. Changes to browser API routes require updating the allowlist and tests. The placeholder index is unprivileged. Do not deploy testing files or README as served assets.
 
@@ -9,3 +9,9 @@ The upstream authenticates via secure host-only HttpOnly cookies. The alias acce
 Run `node test.mjs` using Node 22+. The offline tests use a synthetic upstream, including untrusted origins, unrelated routes, other preview hosts and session-cookie attributes. Public smoke checks should confirm root and key.js are 200, anonymous dashboard is 401, internal routes 404, foreign-origin POST 403, and random preview host 404; never send real credentials from deployment tests.
 
 Deployment: direct upload a harmless index plus the advanced-mode Worker to branch `console` and ensure Cloudflare reports the exact branch alias and successful deployment. The existing upstream Worker remains the only implementation to update for regular UI/backend changes. The Pages adapter only needs redeployment when its routing or security behavior changes. No paid plan or additional credential is required.
+
+## GitHub entry and ongoing releases
+
+Deploy only `redirect/index.html` and `redirect/key.js` to the root website when the redirect changes. The tiny fixed redirect preserves only the recognized Pidailey and metrics selectors; the legacy public module link opens the existing birthday path. It clears only the previous Console browser session slot and best-effort locks the exact old stored bearer sessions against the existing upstream endpoint with a 1.2-second deadline. It never transfers credentials, arbitrary query values, or fragments. An old device that has not visited the redirect may still have old storage, and a failed network lock may leave the old server session valid until expiry. No unrelated browser data is touched and the new host's cookie remains separate. The manual fallback link points at the new hostname. Preserve the old public PWA assets for existing shortcut and notification compatibility; do not republish the generated old authenticated static frontend to the GitHub root.
+
+Keep `scripts/build-pages.mjs` and existing frontend tests for legacy compatibility/regression testing only. Normal releases deploy the existing upstream Worker, and the alias automatically uses it; verify the alias and legacy redirect after releases. Do not overwrite the root redirect with generated full-interface HTML.
