@@ -13,6 +13,9 @@ import secrets
 ROOT = "subhajit-workflow"
 FOLDER = "application/vnd.google-apps.folder"
 KEY = "key.subhajitkey"
+KEY_MIME = "application/octet-stream"
+# Earlier genuine .subhajitkey files retain their original provider MIME.
+KEY_EXISTING_MIMES = (KEY_MIME, "text/plain")
 META = "id,name,mimeType,parents,ownedByMe,shared,trashed,md5Checksum,size"
 
 class OnboardingBlocked(Exception):
@@ -64,7 +67,7 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
         require("files" in d and not d.get("nextPageToken") and not d.get("incompleteSearch") and not d["files"],"unexpected file in private root; no second key created")
     def private(account, email, file_id, name, parent, mime):
         m = meta(account,file_id)
-        require(m.get("name")==name and m.get("mimeType")==mime and m.get("parents")==[parent]
+        require(m.get("name")==name and m.get("mimeType") in (mime if isinstance(mime,tuple) else (mime,)) and m.get("parents")==[parent]
                 and m.get("ownedByMe") is True and m.get("trashed") is False and m.get("shared") is False,
                 "unexpected owner, parent or sharing")
         p = invoke("GOOGLEDRIVE_LIST_PERMISSIONS", {"fileId":file_id,
@@ -108,7 +111,7 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                 previous=old[0]
                 require(fid==previous["folder_id"] and existing and existing["id"]==previous["key_file_id"],
                         "reconnected account root or key differs")
-                private(pid,email,existing["id"],KEY,fid,"text/plain")
+                private(pid,email,existing["id"],KEY,fid,KEY_EXISTING_MIMES)
                 before=previous["profile"]
                 # Move only this account's verified registration and scoped folder IDs;
                 # old sessions cease matching. Never transfer data between email identities.
@@ -136,14 +139,14 @@ def onboard(roster, invoke, cf_account, account_id, database_id):
                     journal=sql("SELECT content_md5,content_size FROM drive_onboarding WHERE profile=? AND email=? AND folder_id=?",(pid,email,fid))
                     require(len(journal)==1 and journal[0]["content_md5"]==md5,"journal write not verified")
                     no_regular_files(pid,fid)
-                    invoke("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":KEY,"text_content":raw,"mime_type":"text/plain","parent_id":fid},pid)
+                    invoke("GOOGLEDRIVE_CREATE_FILE_FROM_TEXT",{"file_name":KEY,"text_content":raw,"mime_type":KEY_MIME,"parent_id":fid},pid)
                 finally:
                     del raw,verifier
                 existing=find(pid,KEY,fid)
                 require(existing is not None,"key creation not verified")
                 stage=sql("SELECT profile,email,folder_id,content_md5,content_size,created FROM drive_onboarding WHERE profile=?",(pid,))
             require(len(stage)==1 and stage[0]["email"]==email and stage[0]["folder_id"]==fid,"unregistered pre-existing key; do not overwrite")
-            m=private(pid,email,existing["id"],KEY,fid,"text/plain")
+            m=private(pid,email,existing["id"],KEY,fid,KEY_EXISTING_MIMES)
             require(m.get("md5Checksum")==stage[0]["content_md5"] and str(m.get("size"))==str(stage[0]["content_size"]),
                     "key bytes differ from setup journal")
             sql("INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) SELECT profile,email,verifier,folder_id,?,created FROM drive_onboarding WHERE profile=? AND email=? AND folder_id=? AND content_md5=? AND NOT EXISTS (SELECT 1 FROM drive_access_keys WHERE profile=? OR email=?)",

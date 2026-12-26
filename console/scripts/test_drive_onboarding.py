@@ -39,7 +39,7 @@ class Fake:
             id="file-"+str(self.count)
             is_folder=slug.endswith("FOLDER")
             raw=a.get("text_content")
-            f[id]={"id":id,"name":a.get("name",a.get("file_name")),"mimeType":"application/vnd.google-apps.folder" if is_folder else "text/plain","parents":[a.get("parent_id",root)],"ownedByMe":True,"shared":False,"trashed":False,"raw":raw}
+            f[id]={"id":id,"name":a.get("name",a.get("file_name")),"mimeType":"application/vnd.google-apps.folder" if is_folder else a.get("mime_type","text/plain"),"parents":[a.get("parent_id",root)],"ownedByMe":True,"shared":False,"trashed":False,"raw":raw}
             if raw is not None:
                 f[id].update({"md5Checksum":hashlib.md5(raw.encode()).hexdigest(),"size":str(len(raw))})
                 if self.fail_after_create:
@@ -61,6 +61,7 @@ class Test(unittest.TestCase):
             m=f.files[key["profile"]][key["key_file_id"]]
             raw=m["raw"];raw_keys.append(raw)
             self.assertEqual(m["name"],"key.subhajitkey")
+            self.assertEqual(m["mimeType"],"application/octet-stream")
             salt=hashlib.sha256(("Pidailey Drive key v1:"+key["email"]).encode()).hexdigest()
             proof=base64.urlsafe_b64encode(hashlib.pbkdf2_hmac("sha256",raw.encode(),("Pidailey Studio key v1:"+salt).encode(),600000,32)).decode().rstrip("=")
             self.assertEqual(hashlib.sha256(proof.encode()).hexdigest(),key["verifier"])
@@ -99,6 +100,8 @@ class Test(unittest.TestCase):
         self.assertEqual(f.count,0)
     def test_reconnect_preserves_key(self):
         f=Fake();f.roster=f.roster[:1];self.assertEqual(f.run()[0]["status"],"registered")
+        key=f.db.execute("SELECT key_file_id FROM drive_access_keys").fetchone()[0]
+        f.files["drive-a"][key]["mimeType"]="text/plain" # Existing canonical file, no rewrite.
         f.roster[0]["id"]="drive-new";f.files["drive-new"]=f.files.pop("drive-a")
         self.assertEqual(f.run()[0]["status"],"reconnected")
         self.assertEqual(f.count,2)

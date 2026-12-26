@@ -10,6 +10,9 @@ import io
 import re
 import secrets
 
+KEY_MIME = "application/octet-stream"
+KEY_EXISTING_MIMES = (KEY_MIME, "text/plain")
+
 class RotationCheck(Exception):
     pass
 
@@ -39,7 +42,7 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
                  and all(x.get("success") is True for x in response["result"]),"database batch failed")
     def private(profile,email,id,name,mime,parent):
         m=invoke("GOOGLEDRIVE_GET_FILE_METADATA",{"fileId":id,"fields":"id,name,mimeType,parents,ownedByMe,shared,trashed,md5Checksum,size"},profile)
-        _require(m.get("id")==id and m.get("name")==name and m.get("mimeType")==mime and m.get("parents")==[parent]
+        _require(m.get("id")==id and m.get("name")==name and m.get("mimeType") in (mime if isinstance(mime,tuple) else (mime,)) and m.get("parents")==[parent]
                 and m.get("ownedByMe") is True and m.get("shared") is False and m.get("trashed") is False,"folder or key identity changed")
         p=invoke("GOOGLEDRIVE_LIST_PERMISSIONS",{"fileId":id,"fields":"nextPageToken,permissions(type,role,emailAddress)","pageSize":100},profile)
         rows=p.get("permissions",[])
@@ -67,7 +70,7 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
             root=invoke("GOOGLEDRIVE_GET_FILE_METADATA",{"fileId":"root","fields":"id"},profile)["id"]
             unique(profile,root,"subhajit-workflow",fid);private(profile,email,fid,"subhajit-workflow","application/vnd.google-apps.folder",root)
             key_name="key.subhajitkey"
-            unique(profile,fid,key_name,kid);m=private(profile,email,kid,key_name,"text/plain",fid)
+            unique(profile,fid,key_name,kid);m=private(profile,email,kid,key_name,KEY_EXISTING_MIMES,fid)
             current=m.get("md5Checksum")
             _require(isinstance(current,str) and re.fullmatch(r"[0-9a-f]{32}",current),"file integrity metadata absent")
             if j["next_md5"] and current==j["next_md5"] and str(m.get("size"))==str(j["next_size"]):
@@ -82,11 +85,11 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
                        (current,md5,size,verifier,generation,generation,jid,j["key_created"]))
                     journal=db("SELECT next_md5,next_created FROM drive_key_rotations WHERE id=? AND status='processing'",(jid,))
                     _require(len(journal)==1 and journal[0]["next_md5"]==md5,"journal write not confirmed")
-                    _require(private(profile,email,kid,key_name,"text/plain",fid).get("md5Checksum")==current,"file changed before rotation")
-                    invoke("GOOGLEDRIVE_EDIT_FILE",{"file_id":kid,"content":raw,"mime_type":"text/plain"},profile)
+                    _require(private(profile,email,kid,key_name,KEY_EXISTING_MIMES,fid).get("md5Checksum")==current,"file changed before rotation")
+                    invoke("GOOGLEDRIVE_EDIT_FILE",{"file_id":kid,"content":raw,"mime_type":KEY_MIME},profile)
                 finally:
                     del raw,verifier
-                m=private(profile,email,kid,key_name,"text/plain",fid)
+                m=private(profile,email,kid,key_name,KEY_EXISTING_MIMES,fid)
                 _require(m.get("md5Checksum")==md5 and str(m.get("size"))==str(size),"replacement not verified")
                 j.update({"next_md5":md5,"next_size":size,"next_created":generation})
             at=_iso()

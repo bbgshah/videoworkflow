@@ -17,7 +17,7 @@ class Fake:
         self.db.executescript((pathlib.Path(__file__).parent.parent/"migrations/0008_drive_key_rotation.sql").read_text())
         self.db.execute("INSERT INTO drive_key_rotations(id,profile,email,folder_id,key_file_id,key_created,status,created,updated) VALUES(?,?,?,?,?,?,'pending','now','now')",("job","googledrive_a","a@example.test","folder","key","old"))
         self.db.commit()
-        self.key_name="key.subhajitkey";self.raw="old-key";self.edits=0;self.lost=False;self.shared=False
+        self.key_name="key.subhajitkey";self.mime="text/plain";self.raw="old-key";self.edits=0;self.lost=False;self.shared=False
         self.roster=[{"id":"googledrive_a","email":"a@example.test"}]
     def call(self,slug,a,acct):
         if slug=="CLOUDFLARE_EXECUTE_D1_QUERY":
@@ -31,14 +31,14 @@ class Fake:
         if slug=="GOOGLEDRIVE_GET_FILE_METADATA":
             if a["fileId"]=="root":return {"id":"root"}
             root=a["fileId"]=="folder"
-            return {"id":a["fileId"],"mimeType":"application/vnd.google-apps.folder" if root else "text/plain","name":"subhajit-workflow" if root else self.key_name,"parents":["root" if root else "folder"],"ownedByMe":True,"shared":self.shared,"trashed":False,"md5Checksum":hashlib.md5(self.raw.encode()).hexdigest(),"size":str(len(self.raw))}
+            return {"id":a["fileId"],"mimeType":"application/vnd.google-apps.folder" if root else self.mime,"name":"subhajit-workflow" if root else self.key_name,"parents":["root" if root else "folder"],"ownedByMe":True,"shared":self.shared,"trashed":False,"md5Checksum":hashlib.md5(self.raw.encode()).hexdigest(),"size":str(len(self.raw))}
         if slug=="GOOGLEDRIVE_FIND_FILE":
             return {"files":[{"id":"folder" if "subhajit-workflow" in a["q"] else "key"}]}
         if slug=="GOOGLEDRIVE_LIST_PERMISSIONS":
             return {"permissions":[{"type":"user","role":"owner","emailAddress":"a@example.test"}]}
         if slug=="GOOGLEDRIVE_EDIT_FILE":
             assert a["file_id"]=="key"
-            self.raw=a["content"];self.edits+=1
+            self.raw=a["content"];self.mime=a["mime_type"];self.edits+=1
             if self.lost:self.lost=False;raise RuntimeError("response lost")
             return {"id":"key"}
         raise ValueError("unknown tool")
@@ -51,7 +51,7 @@ class RotationTest(unittest.TestCase):
     def test_rotate_and_revoke_exact_account(self):
         f=Fake();self.assertEqual(f.run()[0]["status"],"completed")
         self.assertEqual(f.status(),"completed");self.assertEqual(f.edits,1)
-        self.assertNotEqual(f.raw,"old-key")
+        self.assertNotEqual(f.raw,"old-key");self.assertEqual(f.mime,"application/octet-stream")
         self.assertEqual(f.db.execute("SELECT profile FROM drive_access_sessions").fetchone()[0],"other")
         self.assertNotEqual(f.db.execute("SELECT verifier FROM drive_access_keys").fetchone()[0],"old-verifier")
         self.assertIsNone(f.db.execute("SELECT next_verifier FROM drive_key_rotations").fetchone()[0])
