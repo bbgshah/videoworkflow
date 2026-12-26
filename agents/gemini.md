@@ -5,10 +5,10 @@
 Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 
 ## Every time
-1. For a fresh install start with [README.md](../README.md#fresh-install). Read [AGENTS.md](../AGENTS.md), this card and the files your task requires.
+1. For a fresh install start with [README.md](../README.md#fresh-install). Follow [AGENTS.md](../AGENTS.md). Read the common instructions here and only your current format and step, including inherited defaults.
 2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
-4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
+4. Use `python3 scripts/workflow.py context --run <run> --step <step>`. Plan fetches with `--files-only`, then get the packet without that flag. Add `--known-policy SHA` only for the full blob SHA of AGENTS.md already in context. See [step packets](../docs/mcp.md#step-packets).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Gemini`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
 7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.

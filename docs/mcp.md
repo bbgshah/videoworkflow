@@ -4,7 +4,16 @@
 
 **v4 state and approvals:** Use the controller in a code sandbox (including the Composio execution environment) for all mutations. Never handcraft the evidence-bound approval, checkpoint or artifact fields; use the exact fresh `--expect-revision N` on owner-authorized steps. If code execution is unavailable, stop and ask for a supported execution environment. The manual procedure below applies only to legacy v2/v3 runs.
 
-**With any code sandbox:** fetch `workflow.json`, `AGENTS.md`, `scripts/workflow.py`, `roles/`, `templates/<format>/` (motion and render steps), the `SKILL.md` files your step lists and `runs/<run>/` into the same relative paths, run commands there, then push the changed files. For a new original Short/Video also fetch `codevideo/README.md` and your assigned files listed there at the same SHA. For execution keep `codevideo/`, `skills/short/` and `assets/Pidailey-logo.png.b64` in their repo layout. Restore the font locally. Do not copy example artifacts into a run.
+## Step packets
+
+1. In a clean sandbox for one snapshot, start with `workflow.json`, `scripts/workflow.py` and the fresh run state. Keep repository paths. Pin reads to one commit and reuse identical blobs. Use the connector to sync files into the sandbox without echoing raw JSON, base64, script bodies or revision logs into chat.
+2. Run `python3 scripts/workflow.py context --run R --step S --files-only`. This JSON plan resolves formats and assignments from state. It does not authorize work or check readiness.
+3. Fetch the listed files at that snapshot. Read your policy and card, then use the packet for role text and report inputs. Keep full reports on disk. The packet includes full inputs where required and handoffs elsewhere, falling back to the report if needed. Open only the relevant skill sections. Include the optional lessons file when present.
+4. Keep `live`, `verify_only` and all files in any listed `evidence_trees` available to the controller. If `presets` is listed, fetch that catalog and both records named by the 05 handoff, or both defaults when skipped. For production execution also load the tools, media, templates and assets required by your role. For original animation follow your row in `codevideo/README.md`, preserving the runtime layout and restoring the font when required.
+5. Run `python3 scripts/workflow.py context --run R --step S` for the actual packet. If the complete policy is already in this conversation, append `--known-policy <previous-full-blob-SHA>`. A mismatch prints the full current policy. Never substitute the newly fetched hash for one you have read. Resolve missing evidence and blockers before claiming.
+6. This plan covers one packet. For approvals, mutations, recovery and next-step checks, sync all files required by that operation, including the full current run in the sandbox when needed for complete evidence or handoff checks. Keep the registry current. Never treat a partial snapshot as proof of missing evidence. Re-fetch live state before writes, re-plan on changes and verify the committed diff. Never push the sandbox wholesale.
+
+## Run operations
 
 **Starting a run:** only the step 01 agent (Gemini; Muse for clips). Set `"started_by"` to that agent in `state.json`. Every claimed or done step records its `"agent"`; CI fails on a wrong one.
 

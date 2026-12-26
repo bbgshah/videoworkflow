@@ -111,20 +111,22 @@ class Run:
     def satisfied(self, sid):
         state = self.st(sid)["state"]
         return state == "done" or (state == "skipped" and bool(self.steps[sid].get("optional")))
-    def approval_scope(self, gate, backend=None):
-        """Hash the precise review inputs; unrelated parallel progress does not
-        invalidate a gate. Record both the review revision and content digest."""
+    def approval_reports(self, gate):
         reports = {
             "topic": ["01-research"],
             "storyline": ["03-script", "04-critic"],
             "render": ["03-script", "04-critic", "06-art", "07-voice", "08-motion"],
             "final": ["03-script", "04-critic", "09-render-qa", "10-package", "11-quality-check"],
         }[gate]
+        return [sid for sid in reports if sid in self.steps]
+
+    def approval_scope(self, gate, backend=None):
+        """Hash the precise review inputs; unrelated parallel progress does not
+        invalidate a gate. Record both the review revision and content digest."""
         files = []
-        for sid in reports:
-            if sid in self.steps:
-                p = self.dir / self.steps[sid]["report"]
-                files.append((sid, file_sha256(p) if p.is_file() else None))
+        for sid in self.approval_reports(gate):
+            p = self.dir / self.steps[sid]["report"]
+            files.append((sid, file_sha256(p) if p.is_file() else None))
         # Art/motion source code is part of the actual approved render input.
         if gate in ("render", "final"):
             for folder in ("art", "motion"):
@@ -457,11 +459,50 @@ def codevideo_pair(r, report=None, *, check_plan=False):
     except (KeyError, TypeError, ValueError, AttributeError, OSError) as exc:
         raise Err(f"Cannot verify Codevideo files: {exc}") from exc
 
-def context(r, sid):
+def context_files(r, sid):
+    """Plan a packet from workflow and state alone. This never certifies readiness."""
+    s = r.step(sid)
+    run = f"runs/{r.name}"
+    agent = s["agent"].split("/")[0].lower()
+    inputs = {}
+    for spec in s["inputs"]:
+        dep, _, mode = spec.partition(":")
+        if r.st(dep)["state"] != "skipped":
+            inputs[f"{run}/{r.steps[dep]['report']}"] = mode or "handoff"
+    files = {
+        "step": s["id"], "agent": s["agent"], "revision": r.state["revision"],
+        "instructions": ["AGENTS.md", f"agents/{agent}.md", s["role_file"]],
+        "skills": [f"skills/{k}/SKILL.md" for k in s["skills"]],
+        "live": [f"{run}/state.json", f"{run}/artifacts.json"],
+        "optional": ["memory/retention-lessons.md"],
+        "inputs": inputs,
+    }
+    evidence = set()
+    if r.modern():
+        deps = set(s["deps"])
+        if s["gate"]:
+            deps.update(r.approval_reports(s["gate"]))
+        if s["gate"] in ("render", "final"):
+            files["evidence_trees"] = [f"{run}/art/", f"{run}/motion/"]
+        if s["id"] in ("06-art", "08-motion", "09-render-qa") and "05-reference" in r.steps:
+            deps.add("05-reference")
+            files["presets"] = "codevideo/presets/index.json"
+            if s["id"] != "06-art":
+                evidence.add(f"{run}/art/plan.json")
+        evidence.update(f"{run}/{r.steps[d]['report']}" for d in deps
+                        if r.st(d)["state"] != "skipped")
+    files["verify_only"] = sorted(evidence.difference(inputs))
+    return files
+
+def context(r, sid, known_policy=None):
     s = r.step(sid); R = r.root
+    policy = R / "AGENTS.md"
+    policy_text = (f"Using previously read AGENTS.md ({known_policy})."
+                   if known_policy and known_policy == git_blob(policy)
+                   else policy.read_text(encoding="utf-8"))
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
-           (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
+           policy_text, f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     if s.get("optional"):
         out.append(f"## Reference learning\nReference: {r.state.get('reference') or 'none; skip this branch'}.")
     if (r.modern() and s["id"] in ("06-art", "08-motion", "09-render-qa") and "05-reference" in r.steps
@@ -563,6 +604,9 @@ def main(argv=None):
         if n in ("claim", "complete", "block", "approve", "release", "reassign", "reject", "recover", "skip-reference", "artifact", "restore-checkpoint", "finish"): c.add_argument("--expect-revision", type=int)
         if n in ("approve", "release", "finish", "reject", "reassign", "recover", "skip-reference", "restore-checkpoint"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default=""); cmds["init"].add_argument("--agent", default="")
+    packet = cmds["context"].add_mutually_exclusive_group()
+    packet.add_argument("--files-only", action="store_true", help="list packet paths as JSON before fetching inputs, without checking readiness")
+    packet.add_argument("--known-policy", metavar="BLOB_SHA", help="omit AGENTS.md only if its full Git blob SHA matches the policy already in context")
     cmds["init"].add_argument("--reference", help="optional public YouTube visual reference")
     cmds["approve"].add_argument("--reference", help="optional public YouTube visual reference at topic selection")
     cmds["restore-checkpoint"].add_argument("--state",required=True,help="historical state.json from this run")
@@ -646,7 +690,9 @@ def main(argv=None):
                     r.state.setdefault("reference_log",[]).append({"action":"skip","quote":x.quote.strip(),"revision":r.state["revision"],"at":stamp})
                     r.save()
                 print(handoff(r))
-            elif x.cmd == "context": print(context(r, x.step))
+            elif x.cmd == "context":
+                if x.files_only: print(json.dumps(context_files(r, x.step), indent=2))
+                else: print(context(r, x.step, x.known_policy))
             elif x.cmd == "claim":
                 s = r.step(x.step); check_agent(s, x.agent); v = r.st(s["id"])
                 if v["state"] not in ("pending", "blocked"): raise Err(f"{s['id']} is {v['state']}")

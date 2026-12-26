@@ -2,7 +2,7 @@
 
 ## Agents: start here
 
-On a fresh installation, start with [Fresh install](#fresh-install). Read [AGENTS.md](AGENTS.md) and your own card. For an active run, fetch your live task packet and follow the current assignment. Open only the links your setup or task requires.
+On a fresh installation, start with [Fresh install](#fresh-install). For other work, [choose the task first](AGENTS.md#choose-the-task-first). For an active run, use your own card and the [step-specific packet](docs/mcp.md#step-packets). The resource directory is a lookup index.
 
 **Analyzing a video?** Any agent can handle a standalone study. Use the [Rea Video setup](references/rea-video.md), [Codevideo setup](codevideo/README.md#setup) and [learning procedure](codevideo/presets/README.md) through verification on main. In production, the assigned [05 reference agent](roles/05-reference.md) handles this work.
 

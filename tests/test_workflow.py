@@ -272,6 +272,62 @@ class ModernWorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("approve","--gate",gate,"--owner-authorized","--quote","upload now" if gate=="final" else "exact approval words","--expect-revision",str(rev),*extra),0,self.err)
     def scripts(self):
         self.finish("02-hooks","ChatGPT");self.finish("03-script","Gemini");self.finish("04-critic","ChatGPT")
+    def test_packet_plan_needs_only_state_and_workflow(self):
+        state = self.t / "runs/r1/state.json"
+        before = state.read_bytes()
+        for folder in ("roles", "skills", "codevideo"):
+            shutil.rmtree(self.t / folder)
+        (self.t / "AGENTS.md").unlink()
+        (state.parent / "artifacts.json").unlink()
+        self.assertEqual(self.run_("context", "--step", "02", "--files-only"), 0, self.err)
+        plan = json.loads(self.out)
+        self.assertEqual(plan["instructions"], ["AGENTS.md", "agents/chatgpt.md", "roles/02-hook.md"])
+        self.assertEqual(plan["inputs"], {"runs/r1/01-research.md": "full"})
+        self.assertEqual(plan["skills"], ["skills/yt_script/SKILL.md", "skills/vyral_hooks/SKILL.md"])
+        self.assertEqual(plan["verify_only"], [])
+        self.assertEqual(state.read_bytes(), before)
+
+    def test_packet_plan_includes_gate_evidence_and_resolves_cover(self):
+        r = self.state()
+        plan = W.context_files(r, "10")
+        self.assertEqual(plan["verify_only"], ["runs/r1/03-script.md"])
+        self.assertEqual(plan["inputs"]["runs/r1/04-critic.md"], "full")
+        self.assertEqual(plan["inputs"]["runs/r1/02-hooks.md"], "handoff")
+        self.assertNotIn("05-reference", json.dumps(W.context_files(r, "06")))
+        render = W.context_files(r, "09")
+        self.assertIn("runs/r1/art/plan.json", render["verify_only"])
+        self.assertEqual(render["presets"], "codevideo/presets/index.json")
+        self.assertEqual(render["evidence_trees"], ["runs/r1/art/", "runs/r1/motion/"])
+        r.state["agent_overrides"] = {"12-upload": "ChatGPT"}
+        r.use("video")
+        upload = W.context_files(r, "12")
+        self.assertEqual(upload["agent"], "ChatGPT")
+        self.assertIn("agents/chatgpt.md", upload["instructions"])
+        r.use("clip")
+        clip = W.context_files(r, "10")
+        self.assertEqual(clip["inputs"], {"runs/r1/03-script.md": "full"})
+        self.assertEqual(clip["verify_only"], ["runs/r1/09-render-qa.md"])
+        self.assertNotIn("presets", W.context_files(r, "09"))
+
+    def test_cached_policy_only_removes_exact_duplicate(self):
+        self.finish("01-research", "Gemini")
+        self.approve("topic")
+        policy = self.t / "AGENTS.md"
+        sha = W.git_blob(policy)
+        args = ("context", "--step", "02")
+        self.assertEqual(self.run_(*args), 0, self.err)
+        full = self.out
+        self.assertIn(policy.read_text(), full)
+        self.assertIn("exact approval words", full)
+        self.assertIn("x\n## Handoff", full)
+        self.assertEqual(self.run_(*args, "--known-policy", sha), 0, self.err)
+        self.assertEqual(self.out, full.replace(policy.read_text(), f"Using previously read AGENTS.md ({sha})."))
+        self.assertEqual(self.run_(*args, "--known-policy", sha[:12]), 0, self.err)
+        self.assertEqual(self.out, full)
+        policy.write_text("Updated instructions\n")
+        self.assertEqual(self.run_(*args, "--known-policy", sha), 0, self.err)
+        self.assertIn("Updated instructions", self.out)
+
     def test_no_reference_is_skipped_not_blocking(self):
         self.assertEqual(self.state().st("05-reference")["state"],"skipped")
         self.finish("01-research","Gemini");self.approve("topic")
