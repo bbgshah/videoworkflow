@@ -374,17 +374,14 @@ for(const markup of [staticModuleTemplate,hostedModules]){
  assert(launcher.includes('<strong>Pidailey Workflow</strong>'));assert(launcher.includes('<strong>the gng house</strong>'));
  assert(launcher.includes('<button type="button" class="console-module-card" id="open-pidailey"'));
  const publicTag=launcher.match(/<(?:a|button)\b[^>]*\bid="open-gng-house"[^>]*>/)?.[0];assert(publicTag);
- if(markup===staticModuleTemplate){
-  assert(publicTag.startsWith('<button type="button"'));assert(!publicTag.includes('href='));assert(launcher.includes('Locks Console before opening. Close the public site before signing back in.'));assert(launcher.includes('Lock &amp; open'));
- }else{
-  assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://bbgshah.github.io/?module=gng-house"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
- }
+ assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://bbgshah.github.io/birthday/"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
+ assert(!publicTag.includes('?')&&!publicTag.includes('#'));
  const bow=launcher.match(/class="gng-bow" src="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert(bow);assert.equal(createHash('sha256').update(Buffer.from(bow,'base64')).digest('hex'),'7ddef0ebcaa4cc37fae83bdbfee087d29d5c0ecbf3c71cc0c9b8ae5b6df43733');
- assert(!launcher.includes('https://bbgshah.github.io/birthday/'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));
+ assert(launcher.includes('Public site • shares Pages browser storage.'));assert(!launcher.includes('?module=gng-house'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));assert(!launcher.includes('Locks Console'));assert(!launcher.includes('sign-out check'));
  assert(markup.includes('aria-label="Back to Console modules"'));
 }
-assert(app.includes("typeof window.studioOpenGngHouse!=='function'"));assert(!app.includes('bbgshah.github.io/birthday/'));
-assert(keyCode.includes("location.replace('https://bbgshah.github.io/birthday/')"));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
+assert(!app.includes('studioOpenGngHouse'));assert(!app.includes('bbgshah.github.io/birthday/'));assert(!keyCode.includes('studioOpenGngHouse'));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
+const legacyLink=html.match(/<a[^>]*id="legacy-gng-link"[^>]*>/)?.[0];assert(legacyLink);assert(legacyLink.includes('href="https://bbgshah.github.io/birthday/"'));assert(legacyLink.includes('target="_blank"'));assert(legacyLink.includes('rel="noopener noreferrer"'));assert(legacyLink.includes('referrerpolicy="no-referrer"'));assert(legacyLink.includes('hidden'));
 const hostedCSS=hostedModules.match(/<style>([\s\S]*?)<\/style>/)?.[1];assert.equal(hostedCSS,css);
 for(const detail of ['.console-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))','.console-module-grid{grid-template-columns:1fr','.console-module-card:focus-visible','.console-module-card{display:flex;min-width:0','background-image:radial-gradient(circle,#393939 1px,transparent 1px)','@media(max-width:340px)','min-height:44px'])assert(css.includes(detail),detail);
 assert(html.includes('Pidailey Workflow'));assert(html.includes('id="lock-console"'));assert(html.includes('id="back-console"'));
@@ -400,7 +397,7 @@ vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEl
 routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);assert.equal(focusedRoute,'#open-pidailey');
 routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
-console.log('PASS: hosted and generated Modules launcher, private native button and public no-referrer bridge / sign-out button with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
+console.log('PASS: hosted and generated Modules launcher, private native button and public direct same-origin link with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
 // Closing the application must stop even an already-started dashboard response
 // from restoring private data or causing a second background fetch.
 let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;
@@ -494,46 +491,18 @@ console.log('PASS: hosted and generated lock entrypoints reject unknown/stale/le
 
 assert(app.includes('Login security'));
 
-// Public module shares the Pages origin: no auto sign-out or private fetch on
-// bridge entry. A real click must confirm revocation, remove every remembered
-// Console token from both stores, then navigate in the same tab. Synthetic
-// fixtures intentionally exercise failure, malformed values and races.
-function publicModuleHarness({bridge=true,localValue=null,tabValue=null,lockReply=null,denyStorage=false}={}){
- const requests=[],navigations=[],events={},elements={},removeCalls=[];
- let shown=false;
- const makeStore=(name,value)=>{const values=new Map(value===null?[]:[[STORAGE,value]]);return {
-  getItem(k){if(denyStorage&&name==='local')throw Error('storage unavailable');return values.get(k)??null},setItem(k,v){values.set(k,v)},
-  removeItem(k){removeCalls.push([name,k]);values.delete(k)}
- }};
- const local=makeStore('local',localValue),tabStorage=makeStore('tab',tabValue);
- const element=id=>elements[id]??=({hidden:false,required:false,value:'',disabled:false,textContent:'',events:{},setAttribute(k,v){this[k]=v},addEventListener(n,fn,opt){(this.events[n]??=[]).push({fn,capture:opt===true||opt?.capture===true})},focus(){},remove(){},content:{cloneNode(){return {}}}});
- const window={localStorage:local,sessionStorage:tabStorage,addEventListener(n,fn){events[n]=fn}};window.self=window;window.top=window;
- const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,URLSearchParams,Date,navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',getElementById:element,querySelector:()=>element('title'),addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},
-  location:{pathname:'/',search:bridge?'?module=gng-house':'',replace(url){if(url==='https://bbgshah.github.io/birthday/'){assert.equal(local.getItem(STORAGE),null);assert.equal(tabStorage.getItem(STORAGE),null)}navigations.push(url)}},
-  fetch:async(url,options)=>{const path=new URL(url,fixtureOrigin).pathname;requests.push({path,authorization:options.headers.get('Authorization'),credentials:options.credentials,referrerPolicy:options.referrerPolicy,redirect:options.redirect});
-   assert(['/auth/remember','/auth/lock'].includes(path),'unexpected public bridge read '+path);
-   if(path==='/auth/remember')return {ok:true,status:200,json:async()=>({ok:true})};
-   return lockReply?lockReply({local,tabStorage,events,requests}):{ok:true,status:200,json:async()=>({ok:true})}},console});
+// A cached direct Worker link may still reach the old ?module route.
+ // It is an explicit link-only landing page: no restoration, logout,
+ // provider call or token change occurs until the user navigates normally.
+function legacyModuleHarness(){
+ const local=memory({[STORAGE]:token}),tabStorage=memory({[STORAGE]:'q'.repeat(43)}),requests=[],navigations=[],elements={},storageReads=[];let shown=false;
+ for(const [name,store] of [['local',local],['session',tabStorage]]){const get=store.getItem;store.getItem=function(key){storageReads.push([name,key]);return get.call(this,key)}}
+ const element=id=>elements[id]??=({hidden:false,required:false,value:'',disabled:false,textContent:'',events:{},setAttribute(){},addEventListener(n,fn){(this.events[n]??=[]).push(fn)},focus(){},remove(){},content:{cloneNode(){return {}}}});
+ const window={localStorage:local,sessionStorage:tabStorage,addEventListener(){}};window.self=window;window.top=window;
+ const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,URLSearchParams,Date,navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',getElementById:element,addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},location:{pathname:'/',search:'?module=gng-house',replace:url=>navigations.push(url)},fetch:async(url,options)=>{requests.push(url);throw Error('Unexpected bridge network')},console});
  vm.runInContext(keyCode,ctx);
- async function submit(){for(const h of element('gate').events.submit||[])await h.fn({preventDefault(){}})}
- return {requests,navigations,removeCalls,events,local,tabStorage,elements,element,submit,window,shown:()=>shown};
+ return {local,tabStorage,requests,navigations,element,storageReads,shown:()=>shown};
 }
-const tokenA='a'.repeat(43),tokenB='b'.repeat(43),tokenC='c'.repeat(43),destination='https://bbgshah.github.io/birthday/';
-const bridge=publicModuleHarness({localValue:tokenA,tabValue:tokenB});await wait();
-assert.equal(bridge.requests.length,0);assert(!bridge.shown());assert.equal(bridge.local.getItem(STORAGE),tokenA);assert.equal(bridge.tabStorage.getItem(STORAGE),tokenB);
-assert.equal(bridge.element('go').textContent,'Lock Pages Console & open');assert(bridge.element('message').textContent.includes('signs out any saved Pages Console session first'));
-await bridge.submit();assert.deepEqual(bridge.navigations,[destination]);assert.deepEqual(bridge.requests.map(x=>[x.path,x.authorization]),[['/auth/lock','Bearer '+tokenA],['/auth/lock','Bearer '+tokenB]]);
-assert.deepEqual(bridge.removeCalls,[['local',STORAGE],['tab',STORAGE]]);
-for(const req of bridge.requests){assert.equal(req.credentials,'omit');assert.equal(req.referrerPolicy,'no-referrer');assert.equal(req.redirect,'error')}
-assert(!bridge.navigations[0].includes('?')&&!bridge.navigations[0].includes('#'));assert(!JSON.stringify(bridge.navigations).includes(tokenA));
-const returnAfterBridge=publicModuleHarness({bridge:false});await wait();assert(!returnAfterBridge.shown());assert.equal(returnAfterBridge.requests.length,0);
-const malformed=publicModuleHarness({localValue:'invalid-local',tabValue:'invalid-tab'});await malformed.submit();assert.equal(malformed.requests.length,0);assert.deepEqual(malformed.navigations,[destination]);assert.equal(malformed.local.getItem(STORAGE),null);assert.equal(malformed.tabStorage.getItem(STORAGE),null);
-const stale=publicModuleHarness({localValue:tokenA,tabValue:tokenA});await stale.submit();assert.equal(stale.requests.length,1);assert.deepEqual(stale.navigations,[destination]);
-for(const lockReply of [()=>({ok:false,status:503}),()=>({ok:true,status:200,json:async()=>({ok:false})}),()=>({ok:true,status:200,json:async()=>{throw Error('bad response')}}),()=>{throw Error('transport reset')} ]){
- const blocked=publicModuleHarness({localValue:tokenA,tabValue:tokenB,lockReply});await blocked.submit();assert.equal(blocked.navigations.length,0);assert.equal(blocked.local.getItem(STORAGE),tokenA);assert.equal(blocked.tabStorage.getItem(STORAGE),tokenB);assert(blocked.element('message').textContent.includes('Public site not opened'));assert.equal(blocked.element('go').disabled,false);
-}
-const competing=publicModuleHarness({localValue:tokenA,lockReply:({local,events})=>{local.setItem(STORAGE,tokenC);events.storage({key:STORAGE,newValue:tokenC});return {ok:true,status:200,json:async()=>({ok:true})}}});await competing.submit();assert.equal(competing.navigations.length,0);assert.equal(competing.local.getItem(STORAGE),tokenC);assert(competing.element('message').textContent.includes('sign-in changed'));
-const storageBlocked=publicModuleHarness({localValue:tokenA,denyStorage:true});await storageBlocked.submit();assert.equal(storageBlocked.requests.length,0);assert.equal(storageBlocked.navigations.length,0);assert(storageBlocked.element('message').textContent.includes('Public site not opened'));
-const activePublic=publicModuleHarness({bridge:false,localValue:tokenA});await wait();assert(activePublic.shown());assert.equal(activePublic.requests[0].path,'/auth/remember');
-activePublic.tabStorage.setItem(STORAGE,tokenB);await activePublic.window.studioOpenGngHouse();assert.deepEqual(activePublic.navigations,[destination]);assert.deepEqual(activePublic.requests.map(x=>x.path),['/auth/remember','/auth/lock','/auth/lock']);assert.equal(activePublic.local.getItem(STORAGE),null);assert.equal(activePublic.tabStorage.getItem(STORAGE),null);
-console.log('PASS: explicit public module sign-out bridge; no pre-click restore/data reads; revoke and clear all current remembered tokens before same-tab navigation; malformed/stale tokens, failed sign-out, competing writes and storage denial fail safely; normal auth restoration remains.');
+const legacyModule=legacyModuleHarness();await wait();assert.equal(legacyModule.requests.length,0);assert.equal(legacyModule.navigations.length,0);assert(!legacyModule.shown());assert.equal(legacyModule.storageReads.length,0);
+assert.equal(legacyModule.local.getItem(STORAGE),token);assert.equal(legacyModule.tabStorage.getItem(STORAGE),'q'.repeat(43));assert.equal(legacyModule.element('restore-heading').textContent,'Open the gng house');assert.equal(legacyModule.element('legacy-gng-link').hidden,false);assert.equal(legacyModule.element('gate').hidden,true);assert.equal(legacyModule.element('restore-manual').hidden,true);
+console.log('PASS: legacy public module route shows explicit direct link without restoring, revoking, or transferring Console authorization.');
