@@ -218,7 +218,7 @@ const accessCode=app.slice(app.indexOf('function discardDashboard('),app.indexOf
 const els={},navigations=[],alerts=[];
 const el=k=>els[k]??=( {textContent:'private label',innerHTML:'private content',classList:{add(){},toggle(){}},disabled:false} );
 let accessResponse={ok:false,status:503,json:async()=>({code:'drive_roster_stale'})},clearCount=0,renderCount=0;
-const ac=vm.createContext({data:{account:'profile-fixture',workspace:{runs:[{run:'old-private'}]},events:[]},profile:'profile-fixture',runIndex:0,selectedNode:'old-node',lastPoll:42,accessMode:'drive',tab:'users',studioLocked:false,pollError:false,loading:false,nextPoll:0,Date,window:{studioFetch:async()=>accessResponse},location:{pathname:'/',search:'',replace:x=>navigations.push(x)},document:{querySelectorAll:()=>[]},localStorage:{setItem(){}},$:el,esc:String,clearPrivateDesk:()=>clearCount++,updatePulse(){},canPoll:()=>true,pollDelay:()=>120000,activeRun(){return null},toast:m=>alerts.push(m),ensurePushConfig(){},draftUserEditing:()=>false,render:()=>renderCount++});
+const ac=vm.createContext({data:{account:'profile-fixture',workspace:{runs:[{run:'old-private'}]},events:[]},profile:'profile-fixture',runIndex:0,selectedNode:'old-node',lastPoll:42,accessMode:'drive',tab:'users',studioLocked:false,appOpen:true,consoleRouteEpoch:0,pollError:false,loading:false,nextPoll:0,Date,window:{studioFetch:async()=>accessResponse},location:{pathname:'/',search:'',replace:x=>navigations.push(x)},document:{querySelectorAll:()=>[]},localStorage:{setItem(){}},$:el,esc:String,clearPrivateDesk:()=>clearCount++,updatePulse(){},canPoll:()=>true,pollDelay:()=>120000,activeRun(){return null},toast:m=>alerts.push(m),ensurePushConfig(){},draftUserEditing:()=>false,render:()=>renderCount++});
 vm.runInContext(accessCode,ac);await vm.runInContext('refresh()',ac);
 assert.equal(ac.data,null);assert.equal(ac.accessMode,'drive');assert.equal(ac.studioLocked,false);assert.equal(clearCount,1);assert.equal(navigations.length,0);
 assert(els['#body'].innerHTML.includes('Access resumes automatically'));assert(!els['#body'].innerHTML.includes('private content'));assert.equal(els['#profiles'].textContent,'');
@@ -311,3 +311,32 @@ await vm.runInContext('requestAccountSync()',uctx);assert.equal(accountRequests.
 uctx.accessMode='drive';userView=vm.runInContext('users()',uctx);assert(userView.includes('Refresh saved view'));assert(!userView.includes('Registration pending'));assert(!userView.includes('Request account sync'));
 await vm.runInContext('requestAccountSync()',uctx);assert.equal(accountRequests.length,1);assert.equal(accountReads,2);
 console.log('PASS: account sync queues authoritative owner request; displays truthful registration and stale status; Drive view read-only.');
+
+// Console home is a generic app directory gated by the same login;
+// opening/leaving the sole app pauses refreshing and removes private DOM.
+assert(html.includes('<title>Subhajit’s Console</title>'));
+assert(html.includes('id="console-home"'));assert(html.includes('id="workflow-shell" hidden'));
+assert.equal([...html.matchAll(/data-app="([^"]+)"/g)].map(x=>x[1]).join(','),'pidailey');
+assert(html.includes('Pidailey Workflow'));assert(html.includes('id="lock-console"'));assert(html.includes('id="back-console"'));
+const manifest54=JSON.parse(readFileSync(new URL('../pages/manifest.webmanifest',import.meta.url),'utf8'));
+assert.equal(manifest54.name,'Subhajit’s Console');assert.equal(manifest54.start_url,'/');
+const routeCode=app.slice(app.indexOf('function consoleWantsApp(){'),app.indexOf("$('#open-pidailey')?.addEventListener"));
+const routeEls={};let resumes=0,clears=0,routeHistory=[];
+const routeEl=k=>k==='#reviewPlayer'?null:routeEls[k]??=( {hidden:k==='#workflow-shell',textContent:'private',innerHTML:'private',classList:{add(){}},focus(){}} );
+const routeContext=vm.createContext({URLSearchParams,location:{pathname:'/',search:''},history:{pushState(a,b,url){routeHistory.push(url);routeContext.location.pathname='/';routeContext.location.search=url.includes('?')?'?'+url.split('?')[1]:''}},document:{title:''},$:routeEl,appOpen:true,consoleRouteEpoch:0,studioLocked:false,data:{private:'old'},lastPoll:42,nextPoll:50,pollError:false,relayEpoch:0,relay:{},relayLoading:false,relayAt:1,relayAttemptAt:1,relayError:'',rotationStatus:{},rotationAt:1,rotationError:'',clearProviderTelemetry:()=>clears++,resumeVisible:()=>resumes++,tab:'dashboard',drafts:new Map([['fixture',{title:'unsaved local draft'}]])});
+vm.runInContext(routeCode,routeContext);assert.equal(vm.runInContext('consoleWantsApp()',routeContext),false);
+vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.appOpen,false);assert.equal(routeEls['#workflow-shell'].hidden,true);assert.equal(routeEls['#console-home'].hidden,false);assert.equal(routeContext.data,null);assert.equal(resumes,0);
+vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEls['#workflow-shell'].hidden,false);assert.equal(routeEls['#console-home'].hidden,true);assert.equal(routeHistory.at(-1),'/?app=pidailey');assert.equal(resumes,1);
+routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);
+routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
+routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
+console.log('PASS: single-app console launcher, legacy metrics deep link, navigation, private view clearing and preserved local drafts.');
+// Closing the application must stop even an already-started dashboard response
+// from restoring private data or causing a second background fetch.
+let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;
+const previousRenders=renderCount;ac.window.studioFetch=()=>new Promise(resolve=>releaseAppDashboard=resolve);
+const closingApp=vm.runInContext('refresh()',ac);ac.appOpen=false;ac.consoleRouteEpoch++;
+releaseAppDashboard({ok:true,json:async()=>({account:'profile-fixture',access:'drive',workspace:{runs:[{run:'private-late'}]},events:[]})});await closingApp;
+assert.equal(ac.data,null);assert.equal(renderCount,previousRenders);
+timing.studioLocked=false;vm.runInContext('appOpen=false',timing);assert.equal(vm.runInContext('canPoll()',timing),false);
+console.log('PASS: launcher blocks dashboard polling and ignores late private app response.');

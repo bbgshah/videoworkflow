@@ -1,5 +1,10 @@
 # Companion console synchronization
 
+## Subhajit’s Console
+
+The existing public Pages address and private key gate now open Subhajit’s Console, an authenticated application directory containing only Pidailey Workflow. Open the app to access the existing pipeline, QA, providers, users and owner controls; use its Console button to return. The launcher shows no workflow data and does not poll the dashboard; reopening the app verifies access again, while keeping local unsaved draft data in memory. Existing metrics deep links (including `?view=cloudflare` and the direct Worker `/stats` route) open Pidailey Workflow directly, and `/?app=pidailey` links directly to the app. The same owner key and exact private Drive key-file sign-in, account isolation and approval gates remain unchanged. Leaving the app clears rendered private snapshots and ignores late responses; lock signs out from either view.
+
+
 ## Owner controls
 - **Sync now** requests fresh source reads through the authenticated backend.
 - **Sync provider** on the infrastructure tab requests a fresh Cloudflare read.
