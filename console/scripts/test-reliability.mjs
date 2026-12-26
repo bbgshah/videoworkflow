@@ -6,7 +6,7 @@ const raw=new DatabaseSync(':memory:');
 for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{const r=[];for(const item of items)r.push(await item.run());raw.exec('COMMIT');return r}catch(e){raw.exec('ROLLBACK');throw e}}};
 const env={DB,GITHUB_WEBHOOK_SECRET:'only-a-fictitious-webhook-secret-for-regression-test'};
-const base='https://studio.test',origin='https://bbgshah.github.io',shaA='a'.repeat(40),shaB='b'.repeat(40),shaC='c'.repeat(40);
+const base='https://studio.test',origin='https://pidailey.github.io',shaA='a'.repeat(40),shaB='b'.repeat(40),shaC='c'.repeat(40);
 const proof=Buffer.alloc(32,7).toString('base64url'),newProof=Buffer.alloc(32,9).toString('base64url');
 const hash=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
 raw.prepare('INSERT INTO owner_key(id,salt,verifier) VALUES(1,?,?)').run('fixture-salt',await hash(proof));
@@ -24,14 +24,14 @@ const rootTree='e'.repeat(40),runsTree='f'.repeat(40);
 const githubFetch=async url=>{
  const u=new URL(url);providerCalls++;
  if(httpError)return Response.json({error:'unavailable'},{status:httpError,headers:httpError===429?{'Retry-After':retryHeader}:{}});
- if(u.hostname==='api.github.com'){
+ if(u.hostname==='api.github.com'){assert(u.pathname.startsWith('/repos/pidailey/videoworkflow/'));
   if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:branch,type:'commit'}});
   if(u.pathname.endsWith('/git/commits/'+branch))return Response.json({sha:branch,tree:{sha:rootTree}});
   if(u.pathname.endsWith('/git/trees/'+rootTree))return Response.json({sha:rootTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'runs',sha:runsTree}]});
   if(u.pathname.endsWith('/git/trees/'+runsTree))return Response.json(badRunsTree||{sha:runsTree,truncated:false,tree:listing.map(path=>({path,type:'tree',mode:'040000',sha:'1'.repeat(40)}))});
   throw Error('Unexpected GitHub request');
  }
- assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.includes('/'+branch+'/runs/example/'));readCount++;
+ assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.startsWith('/pidailey/videoworkflow/'));assert(u.pathname.includes('/'+branch+'/runs/example/'));readCount++;
  return Response.json(u.pathname.endsWith('/state.json')?immutableState:{artifacts:[]});
 };
 globalThis.fetch=githubFetch;
@@ -50,7 +50,7 @@ try{
  const eventId=raw.prepare('SELECT id FROM handoffs LIMIT 1').get().id;
  raw.prepare("INSERT INTO push_deliveries(event_id,subscription_id,payload,status,attempts,next_attempt,updated) VALUES(?,?,?,'pending',0,?,?)").run(eventId,'dummy','{}',at,at);
  // Signed deletion arrives late, and reads current main (not older after SHA).
- const hookEvent={repository:{full_name:'bbgshah/videoworkflow'},ref:'refs/heads/main',after:shaA,commits:[{removed:['runs/example/state.json','runs/example/artifacts.json']}]};
+ const hookEvent={repository:{full_name:'pidailey/videoworkflow',id:1510420184,owner:{id:316597086}},ref:'refs/heads/main',after:shaA,commits:[{removed:['runs/example/state.json','runs/example/artifacts.json']}]};
  assert.deepEqual(githubRuns(hookEvent),['example']);
  const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.GITHUB_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
  async function signedHook(event,id){

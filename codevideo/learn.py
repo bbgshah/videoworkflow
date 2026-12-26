@@ -1,4 +1,4 @@
-"""Analyze an authorized video and publish tested controls to bbgshah/videoworkflow main."""
+"""Analyze an authorized video and publish tested controls to pidailey/videoworkflow main."""
 
 import argparse
 import hashlib
@@ -15,7 +15,7 @@ from codevideo.analysis.rea import analyze, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "codevideo/presets/index.json"
-REPO = "https://github.com/bbgshah/videoworkflow.git"
+REPO = "https://github.com/pidailey/videoworkflow.git"
 
 
 def encoded(data):

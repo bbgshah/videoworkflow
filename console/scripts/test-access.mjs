@@ -37,7 +37,7 @@ assert.equal((await call('/api/push/config','GET',undefined,{cookie})).status,20
 assert.equal((await call('/auth/lock','POST',undefined,{cookie})).status,200);
 assert.equal((await call('/api/dashboard','GET',undefined,{cookie})).status,401);
 
-const pages='https://bbgshah.github.io';
+const pages='https://pidailey.github.io';
 const originHead={origin:pages};
 const preflight=await call('/api/request','OPTIONS',undefined,{...originHead,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'authorization,content-type'});assert.equal(preflight.status,204);assert.equal(preflight.headers.get('Access-Control-Allow-Origin'),pages);assert.equal(preflight.headers.get('Access-Control-Allow-Credentials'),null);
 assert.equal((await call('/api/sync','OPTIONS',undefined,{...originHead,'Access-Control-Request-Method':'POST'})).status,403);
@@ -58,6 +58,19 @@ assert.equal((await call('/auth/remember','POST',undefined,{...authorized,origin
 assert.equal((await call('/auth/remember','POST',undefined,{authorization:'Bearer '+bearer})).status,403);
 
 assert.equal((await call('/api/dashboard','GET',undefined,authorized)).status,200);
+// A released GitHub username must not retain any cross-origin login or
+// credentialed API capability. Validate both existing credentials and preflight.
+const oldOrigin='https://bbgshah.github.io',oldHeaders={origin:oldOrigin,authorization:'Bearer '+bearer};
+for(const [path,method,body,expected] of [['/auth/challenge','GET',undefined,401],['/auth/unlock','POST',{proof},403],['/auth/drive-challenge','POST',{email:'fixture@example.test'},403],['/api/dashboard','GET',undefined,401],['/auth/remember','POST',undefined,403],['/auth/lock','POST',undefined,403],['/api/dashboard','OPTIONS',undefined,403]]){
+ const rejected=await call(path,method,body,{...oldHeaders,...(method==='OPTIONS'?{'Access-Control-Request-Method':'GET','Access-Control-Request-Headers':'authorization'}:{})});
+ assert.equal(rejected.status,expected,path);assert.equal(rejected.headers.get('Access-Control-Allow-Origin'),null,path);assert.equal(rejected.headers.get('set-cookie'),null,path);
+}
+const oldCookieLogin=await call('/auth/unlock','POST',{proof});assert.equal(oldCookieLogin.status,200);
+const validCookie=oldCookieLogin.headers.get('set-cookie').split(';')[0];
+assert.equal((await call('/api/dashboard','GET',undefined,{cookie:validCookie})).status,200);
+assert.equal((await call('/api/dashboard','GET',undefined,{cookie:validCookie,origin:oldOrigin})).status,401);
+assert.equal((await call('/auth/lock','POST',undefined,{cookie:validCookie})).status,200);
+
 const fakeStats={status:'ok',checkedAt:'2026-01-01T00:00:00Z',workers:{count:1}};
 raw.prepare('INSERT INTO workspace(id,payload,updated) VALUES(?,?,?)').run('cloudflare_stats',JSON.stringify(fakeStats),fakeStats.checkedAt);
 assert.equal((await call('/api/cloudflare-stats','GET',undefined,originHead)).status,401);
@@ -82,18 +95,30 @@ console.log('PASS: remembered device migration, 30-day expiry, daily renewal cap
 console.log('PASS: exact Pages CORS, preflight, bearer isolated from cookies, no cross-origin service writes, auth revocation.');
 
 const hookEnv={...env,GITHUB_WEBHOOK_SECRET:'test-only-secret-synthetic-123456789012345678'};
-const event={repository:{full_name:'bbgshah/videoworkflow'},ref:'refs/heads/main',after:'a'.repeat(40),commits:[{modified:['runs/example/state.json','runs/example/artifacts.json','unrelated.md']}]};
+const event={repository:{full_name:'pidailey/videoworkflow',id:1510420184,owner:{id:316597086}},ref:'refs/heads/main',after:'a'.repeat(40),commits:[{modified:['runs/example/state.json','runs/example/artifacts.json','unrelated.md']}]};
 const rawHook=JSON.stringify(event);
 const hkey=await crypto.subtle.importKey('raw',new TextEncoder().encode(hookEnv.GITHUB_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
 const sig='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',hkey,new TextEncoder().encode(rawHook))).toString('hex');
 const hook=(signature=sig)=>worker.fetch(new Request(base+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':signature,'X-GitHub-Event':'push','X-GitHub-Delivery':'00000000-1234-5678-9999-000000000000'},body:rawHook}),hookEnv);
 assert.equal((await hook('sha256='+'0'.repeat(64))).status,403);
+async function rejectedHook(repository){const body=JSON.stringify({...event,repository});const signature='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',hkey,new TextEncoder().encode(body))).toString('hex');return worker.fetch(new Request(base+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':signature,'X-GitHub-Event':'push','X-GitHub-Delivery':'00000000-1234-5678-9999-000000000001'},body}),hookEnv)}
+for(const repo of [
+ {...event.repository,full_name:'bbgshah/videoworkflow'},
+ {...event.repository,full_name:'pidailey/other'},
+ {...event.repository,id:1510420185},
+ {...event.repository,id:'1510420184'},
+ {...event.repository,owner:{id:316597087}},
+ {...event.repository,owner:{id:'316597086'}},
+ {full_name:event.repository.full_name,id:event.repository.id}
+])assert.equal((await rejectedHook(repo)).status,403);
+assert.equal(raw.prepare("SELECT COUNT(*) n FROM sync_inbox WHERE id LIKE 'github:%'").get().n,0);
+
 assert.equal((await hook()).status,202);assert.equal((await hook()).status,202);
 assert.equal(raw.prepare("SELECT COUNT(*) n FROM sync_inbox WHERE id LIKE 'github:%'").get().n,1);
 const orig=globalThis.fetch;
 globalThis.fetch=async(url,opts)=>{
  const u=new URL(url);assert.equal(opts.redirect,'error');
- if(u.hostname==='api.github.com'){
+ if(u.hostname==='api.github.com'){assert(u.pathname.startsWith('/repos/pidailey/videoworkflow/'));
   const rt='b'.repeat(40),runs='c'.repeat(40);
   if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:event.after,type:'commit'}});
   if(u.pathname.endsWith('/git/commits/'+event.after))return Response.json({sha:event.after,tree:{sha:rt}});
@@ -101,7 +126,7 @@ globalThis.fetch=async(url,opts)=>{
   if(u.pathname.endsWith('/git/trees/'+runs))return Response.json({sha:runs,truncated:false,tree:[{type:'tree',mode:'040000',path:'example',sha:'d'.repeat(40)}]});
   throw Error('Unexpected GitHub request');
  }
- assert(url.startsWith('https://raw.githubusercontent.com/bbgshah/videoworkflow/'+event.after+'/runs/example/'));return Response.json(url.endsWith('state.json')?{...run,revision:2,steps:{...run.steps,'09-render-qa':{state:'done'}}}:{artifacts:[]})
+ assert(url.startsWith('https://raw.githubusercontent.com/pidailey/videoworkflow/'+event.after+'/runs/example/'));return Response.json(url.endsWith('state.json')?{...run,revision:2,steps:{...run.steps,'09-render-qa':{state:'done'}}}:{artifacts:[]})
 };
 try{await processInbox(hookEnv)}finally{globalThis.fetch=orig}
 assert.equal(raw.prepare("SELECT status FROM sync_inbox WHERE id LIKE 'github:%'").get().status,'done');

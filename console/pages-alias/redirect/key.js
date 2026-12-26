@@ -4,14 +4,14 @@
 (async()=>{
  const current=new URL(location.href), q=current.searchParams;
  const target=new URL(q.get('module')==='gng-house'
-   ? 'https://bbgshah.github.io/birthday/' : 'https://console.subhajits.pages.dev/');
- if(target.hostname==='console.subhajits.pages.dev'){
+   ? 'https://pidailey.github.io/birthday/' : 'https://pidailey.pages.dev/');
+ if(target.hostname==='pidailey.pages.dev'){
    if(q.get('app')==='pidailey') target.searchParams.set('app','pidailey');
    if(q.get('view')==='cloudflare'||current.pathname==='/stats') target.searchParams.set('view','cloudflare');
  }
  const old=new Set(), key='pidailey-pages-session-v1';
  // This HTML must never be used as an authentication frontend on another host.
- if(current.origin!=='https://bbgshah.github.io')return;
+ if(current.origin!=='https://pidailey.github.io')return;
  for(const name of ['localStorage','sessionStorage']){
    try{const s=window[name], v=s.getItem(key);
      if(typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v))old.add(v);
@@ -31,4 +31,4 @@
    finally{clearTimeout(timer)}
  }
  location.replace(target.href);
-})().catch(()=>{location.replace('https://console.subhajits.pages.dev/')});
+})().catch(()=>{location.replace('https://pidailey.pages.dev/')});

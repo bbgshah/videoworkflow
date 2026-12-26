@@ -15,14 +15,14 @@ const sha='a'.repeat(40),rootTree='b'.repeat(40),runsTree='c'.repeat(40),runTree
 let githubCalls=0;
 const gh=async url=>{
  const u=new URL(url);githubCalls++;
- if(u.hostname==='api.github.com'){
+ if(u.hostname==='api.github.com'){assert(u.pathname.startsWith('/repos/pidailey/videoworkflow/'));
   if(u.pathname.endsWith('/git/ref/heads/main'))return fake({ref:'refs/heads/main',object:{sha,type:'commit'}});
   if(u.pathname.endsWith('/git/commits/'+sha))return fake({sha,tree:{sha:rootTree}});
   if(u.pathname.endsWith('/git/trees/'+rootTree))return fake({sha:rootTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'runs',sha:runsTree}]});
   if(u.pathname.endsWith('/git/trees/'+runsTree))return fake({sha:runsTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'example',sha:runTree},{type:'blob',mode:'100644',path:'README.md',sha:'e'.repeat(40)}]});
   throw Error('Unexpected API path');
  }
- assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.includes('/'+sha+'/runs/example/'));
+ assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.startsWith('/pidailey/videoworkflow/'));assert(u.pathname.includes('/'+sha+'/runs/example/'));
  if(u.pathname.endsWith('state.json'))return fake({...data,revision:2,minutes:8});
  return fake({artifacts:[]});
 };
@@ -70,7 +70,7 @@ let total=15,bulkCalls=0;
 const bulk=async(url,opts)=>{
  const u=new URL(url);bulkCalls++;
  if(u.pathname.endsWith('/git/trees/'+runsTree))return fake({sha:runsTree,truncated:false,tree:Array.from({length:total},(_,i)=>({path:'test-'+i,type:'tree',mode:'040000',sha:runTree}))});
- if(u.hostname==='raw.githubusercontent.com'){
+ if(u.hostname==='raw.githubusercontent.com'){assert(u.pathname.startsWith('/pidailey/videoworkflow/'));
   const run=u.pathname.split('/').at(-2);
   return fake(u.pathname.endsWith('state.json')?{...data,run,revision:1}:{artifacts:[]});
  }
@@ -83,7 +83,7 @@ total=16;bulkCalls=0;await assert.rejects(githubReconcile(DB,githubSnapshot,bulk
 const before=await nativeStatus(env);assert.equal(before.sources[1].status,'needs_setup');
 const jobs=await queueNative(env,['github','drive','cloudflare'],123);
 assert.deepEqual(jobs.map(x=>x.status),['queued','needs_setup','needs_setup']);assert.equal((await queueNative(env,['github'],123))[0].status,'pending');
-const base='https://pidailey.test',origin='https://bbgshah.github.io',proof=Buffer.alloc(32,7).toString('base64url');
+const base='https://pidailey.test',origin='https://pidailey.github.io',proof=Buffer.alloc(32,7).toString('base64url');
 const h=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
 raw.prepare('INSERT INTO owner_key(id,salt,verifier) VALUES(1,?,?)').run('test',await h(proof));
 const req=(p,method='GET',body,headers={},ctx)=>worker.fetch(new Request(base+p,{method,headers:{origin,...headers,...(method==='POST'?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined}),env,ctx);

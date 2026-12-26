@@ -11,16 +11,16 @@ const get=async (p,handler=studio)=>handler.fetch(new Request(origin+p,{headers:
 const page=await(await get('/')).text(), locked=await(await get('/',gate)).text();
 const css=page.match(/<style>([\s\S]*?)<\/style>/)[1];
 let markup=page.match(/<body>([\s\S]*?)<script src="\/app.js\?v=[A-Za-z0-9._-]+"><\/script><\/body>/)[1];
-// Owner explicitly chose the direct public project link despite shared Pages
-// browser-origin storage. No credentials, referrer or opener are transferred.
+// Direct public module opens at the separate GitHub Pages birthday address.
+// No Console credentials, referrer or opener are transferred.
 const publicAnchor=markup.match(/<a[^>]*id="open-gng-house"[^>]*>/)?.[0];
-if(!publicAnchor?.includes('href="https://bbgshah.github.io/birthday/"')||!publicAnchor.includes('rel="noopener noreferrer"')||!publicAnchor.includes('referrerpolicy="no-referrer"'))throw Error('Direct public module link missing or unsafe');
+if(!publicAnchor?.includes('href="https://pidailey.github.io/birthday/"')||!publicAnchor.includes('rel="noopener noreferrer"')||!publicAnchor.includes('referrerpolicy="no-referrer"'))throw Error('Direct public module link missing or unsafe');
 const app=(await(await get('/app.js')).text()).replace(/\bfetch\(/g,'window.studioFetch(');
 const assetVersion=createHash('sha256').update(app).update(css).update(markup).update(locked).update(driveUi).update(origin).update(readFileSync(new URL(import.meta.url))).digest('hex').slice(0,16);
 // Start the static entry point in a quiet loading state *before* deferred JS
 // runs. The Worker-hosted lock remains server-authenticated and unchanged.
 const restoreStyle=' .legacy-gng-link{display:block;padding:13px 16px;border:1px solid #56565a;border-radius:11px;color:#f5f5f7;font-weight:650;text-decoration:none} .legacy-gng-link:focus-visible{outline:2px solid #d1d1d6;outline-offset:3px}.restore-panel{display:grid;gap:12px;text-align:center}.restore-panel h1{margin:0;font-size:20px}.restore-panel p{margin:0;color:#b2b2b7}.restore-panel button{min-height:48px}.restore-panel .secondary{margin:0}.restore-mark{width:34px;height:4px;border-radius:4px;background:#a5a5aa;display:block;margin:0 auto 2px}.restore-panel [hidden]{display:none!important}';
-const restoreMarkup='<section id="restore-panel" class="restore-panel" aria-labelledby="restore-heading"><span class="restore-mark" aria-hidden="true"></span><h1 id="restore-heading">Opening Console…</h1><p id="restore-message" role="status" aria-live="polite">Checking this device for a saved sign-in.</p><button id="restore-retry" type="button" hidden>Retry sign-in</button><button id="restore-manual" type="button" class="secondary" hidden>Sign in instead</button><a id="legacy-gng-link" class="legacy-gng-link" href="https://bbgshah.github.io/birthday/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" hidden>Open the gng house</a><noscript><p>JavaScript is required to open Console.</p></noscript></section>';
+const restoreMarkup='<section id="restore-panel" class="restore-panel" aria-labelledby="restore-heading"><span class="restore-mark" aria-hidden="true"></span><h1 id="restore-heading">Opening Console…</h1><p id="restore-message" role="status" aria-live="polite">Checking this device for a saved sign-in.</p><button id="restore-retry" type="button" hidden>Retry sign-in</button><button id="restore-manual" type="button" class="secondary" hidden>Sign in instead</button><a id="legacy-gng-link" class="legacy-gng-link" href="https://pidailey.github.io/birthday/" target="_blank" rel="noopener noreferrer" referrerpolicy="no-referrer" hidden>Open the gng house</a><noscript><p>JavaScript is required to open Console.</p></noscript></section>';
 const staticLock=locked.replace('<h1>Ask Subhajit for an Encryption Key.</h1>','<h1 id="lock-title" hidden>Ask Subhajit for an Encryption Key.</h1>').replace('<form id="gate">','<form id="gate" hidden>').replace('id="drive-mode">','id="drive-mode" hidden>').replace('<p id="message" role="status"></p>',restoreMarkup+'<p id="message" role="status"></p>').replace('</style>',restoreStyle+'</style>');
 const html=staticLock.replace('<style>','<style id="key-style">').replace('<head>','<head><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src \'self\'; script-src \'self\'; style-src \'self\' \'unsafe-inline\'; img-src \'self\' data:; media-src blob:; connect-src '+origin+'; object-src \'none\'; base-uri \'none\'; form-action \'none\'">').replace('<script src="/key.js"></script>', '<template id="studio-template">'+markup+'</template><script src="/key.js?v='+assetVersion+'" defer></script>');
 const keyCode=`'use strict';
@@ -45,7 +45,7 @@ async function derive(key,salt){const raw=await crypto.subtle.importKey('raw',en
 ${driveUi}
 async function showStudio(){if(ready)return;ready=true;const template=document.getElementById('studio-template'),content=template.content.cloneNode(true);document.getElementById('key-style')?.remove();const css=document.createElement('link');css.rel='stylesheet';css.href='/studio.css?v=${assetVersion}';document.head.append(css);document.body.replaceChildren(content);const script=document.createElement('script');script.src='/app.js?v=${assetVersion}';document.body.append(script)}
 if(window.top!==window.self){revealLockForm();form.remove();driveButton.hidden=true;msg.textContent='Open Studio directly in your browser.';}else if(publicBridgeMode){
- showRestorePanel('Open the gng house','This public site shares the Pages browser origin. Opening it does not sign you out.');
+ showRestorePanel('Open the gng house','Open the public site in a separate tab. Console sign-in is unchanged.');
  restoreManual.hidden=true;document.getElementById('legacy-gng-link').hidden=false;
 
 }else{

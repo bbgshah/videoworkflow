@@ -138,7 +138,7 @@ def execute(a):
                     tools=[
                         dict(
                             tool_slug=slug,
-                            arguments=dict(owner="bbgshah", repo="videoworkflow", **params),
+                            arguments=dict(owner="pidailey", repo="videoworkflow", **params),
                         )
                         for slug, params in calls
                     ]

@@ -10,16 +10,16 @@ async function run(url, localValue, sessionValue, options={}){
   await vm.runInNewContext(code,ctx);
   return {calls,navigations,removed,timers};
 }
-let r=await run('https://bbgshah.github.io/?app=pidailey&view=cloudflare&token=SECRET#private',sample,sample);
-assert.deepEqual(r.navigations,['https://console.subhajits.pages.dev/?app=pidailey&view=cloudflare']);
+let r=await run('https://pidailey.github.io/?app=pidailey&view=cloudflare&token=SECRET#private',sample,sample);
+assert.deepEqual(r.navigations,['https://pidailey.pages.dev/?app=pidailey&view=cloudflare']);
 assert.equal(r.calls.length,1);assert.equal(r.calls[0][0],'https://pidailey-studio.subhajits.workers.dev/auth/lock');
 assert.equal(r.calls[0][1].headers.Authorization,'Bearer '+sample);assert.equal(r.calls[0][1].credentials,'omit');assert.equal(r.calls[0][1].method,'POST');
 assert.equal(r.removed.length,2);
-r=await run('https://bbgshah.github.io/?module=gng-house&ref=SECRET',sample,other,{reject:true});
-assert.deepEqual(r.navigations,['https://bbgshah.github.io/birthday/']);assert.equal(r.calls.length,2);
-r=await run('https://bbgshah.github.io/?app=evil&next=https://evil.example#x','bad',null);
-assert.deepEqual(r.navigations,['https://console.subhajits.pages.dev/']);assert.equal(r.calls.length,0);assert.equal(r.timers.length,0);
-r=await run('https://bbgshah.github.io/?view=cloudflare',sample,null,{hang:true});
-assert.deepEqual(r.navigations,['https://console.subhajits.pages.dev/?view=cloudflare']);assert.equal(r.timers[0],1200);
+r=await run('https://pidailey.github.io/?module=gng-house&ref=SECRET',sample,other,{reject:true});
+assert.deepEqual(r.navigations,['https://pidailey.github.io/birthday/']);assert.equal(r.calls.length,2);
+r=await run('https://pidailey.github.io/?app=evil&next=https://evil.example#x','bad',null);
+assert.deepEqual(r.navigations,['https://pidailey.pages.dev/']);assert.equal(r.calls.length,0);assert.equal(r.timers.length,0);
+r=await run('https://pidailey.github.io/?view=cloudflare',sample,null,{hang:true});
+assert.deepEqual(r.navigations,['https://pidailey.pages.dev/?view=cloudflare']);assert.equal(r.timers[0],1200);
 r=await run('https://example.org/',sample,other);assert.equal(r.calls.length,0);assert.equal(r.removed.length,0);assert.equal(r.navigations.length,0);
 console.log('PASS fixed redirect, deep links, origin isolation, scoped legacy session retirement and bounded network failure');

@@ -9,8 +9,8 @@ import html
 import re
 from urllib.parse import urlparse
 
-STUDIO="https://bbgshah.github.io/"
-LOGO="https://bbgshah.github.io/logo.png"
+STUDIO="https://pidailey.pages.dev/"
+LOGO="https://pidailey.pages.dev/logo.png"
 VERSION=1
 KINDS={"welcome","key_replaced","run_update","owner_review","digest","drive_login"}
 
@@ -39,7 +39,7 @@ def layout(category,title,intro,details,closing,reference,*,console=False):
     # A concise responsive, table-based HTML email. Logo is the public brand
     # file; no tracking pixel, scripts, forms, embedded credentials or private URLs.
     brand="Subhajit’s Console" if console else "Pidailey Studio"
-    logo="https://bbgshah.github.io/icon.png" if console else LOGO
+    logo="https://pidailey.pages.dev/icon.png" if console else LOGO
     footer="Account-specific security notification" if console else "Account-specific project notification"
     safety="Subhajit’s Console" if console else "Pidailey"
     return f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta charset="utf-8"><title>{escape(title)}</title></head>

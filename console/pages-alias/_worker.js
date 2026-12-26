@@ -1,5 +1,5 @@
 // Host-only, fail-closed frontend for the existing Console service.
-const HOST='https://console.subhajits.pages.dev';
+const HOST='https://pidailey.pages.dev';
 const GET=new Set(['/','/unlock','/stats','/key.js','/app.js','/icon.svg','/icon.png','/icon-512.png','/logo.png','/manifest.webmanifest','/sw.js','/auth/challenge','/api/dashboard','/api/push/config','/api/cloudflare-stats','/api/native-sync','/api/reliability','/api/reliability/checkpoint','/api/drive-key/rotations','/api/planner-drafts']);
 const POST=new Set(['/auth/unlock','/auth/drive-challenge','/auth/drive-unlock','/auth/lock','/api/request','/api/push/subscribe','/api/push/test','/api/push/unsubscribe','/api/native-sync','/api/reliability/retry','/api/security/revoke','/api/security/rotate-owner','/api/drive-key/rotate','/api/planner-drafts']);
 const blocked=(status=404)=>new Response('Console unavailable', {status,headers:{'cache-control':'no-store','content-type':'text/plain;charset=UTF-8','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});

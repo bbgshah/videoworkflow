@@ -8,7 +8,9 @@ class MailTests(unittest.TestCase):
         self.assertIn("subhajit-workflow",m["html"])
         self.assertIn("auth.subhajitkey",m["html"])
         self.assertIn("<table",m["html"])
-        self.assertIn("https://bbgshah.github.io/",m["html"])
+        self.assertIn('href="https://pidailey.pages.dev/"',m["html"])
+        self.assertIn('src="https://pidailey.pages.dev/logo.png"',m["html"])
+        self.assertNotIn("bbgshah.github.io",m["html"])
         self.assertNotIn("<script",m["html"])
     def test_escaped_workflow_and_no_cross_account(self):
         m=render("run_update","owner@example.test",{"run":"run-test","topic":"<img src=x onerror=alert(1)>","stage":"Script","status":"Ready"},"event-123456")
@@ -32,6 +34,9 @@ class MailTests(unittest.TestCase):
     def test_boxed_console_login_and_plain_equivalent(self):
         m=render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09Z"},"pm-123456789012345678901234")
         self.assertIn("Successful Drive authentication",m["html"])
+        self.assertIn('href="https://pidailey.pages.dev/"',m["html"])
+        self.assertIn('src="https://pidailey.pages.dev/icon.png"',m["html"])
+        self.assertNotIn("bbgshah.github.io",m["plain"])
         self.assertIn("Subhajit’s Console",m["html"])
         self.assertIn("26 December 2026, 10:43:09 UTC",m["html"])
         self.assertIn("26 December 2026, 10:43:09 UTC",m["plain"])

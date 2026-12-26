@@ -10,7 +10,7 @@ these from a deployment environment.
 Use the current Git blob hashes and open only the files for the requested change.
 - Cloudflare Pages alias: [pages-alias/README.md](pages-alias/README.md) for the primary hostname, legacy GitHub redirect and boundary tests.
 - Sign-in, Drive key picker, session or API access: `worker/index.js`, `scripts/test-access.mjs` and `scripts/test-ui.mjs`; `scripts/build-pages.mjs` for the static lock page.
-- Authenticated Console views: `worker/studio.js` and the relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner chose the direct birthday link. The new Console hostname is distinct from the birthday origin; historical GitHub browser credentials may remain on devices that have not visited the redirect. Preserve the fixed link, no opener/referrer or credential parameters. See the linked docs.
+- Authenticated Console views: `worker/studio.js` and the relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner chose the direct birthday link. The new Console hostname is distinct from the birthday origin; historical GitHub browser credentials may remain on devices at the old, no-longer-controlled hostname. Preserve the fixed link, no opener/referrer or credential parameters. See the linked docs.
 - Account provisioning or rotation: `scripts/drive_onboarding.py` or `scripts/drive_rotation.py`, matching Python tests, and [sync/access docs](../docs/console-sync.md). The canonical managed filename is `auth.subhajitkey`; .txt remains rejected.
 - Native sync, reliability or mail: `worker/native-sync.js`, relevant `scripts/test-native-sync.mjs` / `scripts/test-reliability.mjs`, or `scripts/project_mail*.py` and its tests. Use [email docs](../docs/email-notifications.md) only for mail changes.
 - Read run data only if required to reproduce the specific console issue; never claim or alter a production step during maintenance.
@@ -26,7 +26,7 @@ The test suite uses synthetic SQLite and provider fixtures, not real accounts.
 The optional static build writes generated files to `pages/`. For a real build,
 set `PIDAILEY_BACKEND_ORIGIN` to the approved HTTPS backend origin privately.
 The generated full static frontend is for legacy compatibility tests only.
-The primary public entry is the Pages alias via the existing Worker. Do not
+The primary public entry is https://pidailey.pages.dev/ via the existing Worker. Do not
 publish the generated static interface over the GitHub root redirect. Existing
 frontend versions retain compatible authenticated APIs. See the alias README.
 

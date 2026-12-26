@@ -374,14 +374,14 @@ for(const markup of [staticModuleTemplate,hostedModules]){
  assert(launcher.includes('<strong>Pidailey Workflow</strong>'));assert(launcher.includes('<strong>the gng house</strong>'));
  assert(launcher.includes('<button type="button" class="console-module-card" id="open-pidailey"'));
  const publicTag=launcher.match(/<(?:a|button)\b[^>]*\bid="open-gng-house"[^>]*>/)?.[0];assert(publicTag);
- assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://bbgshah.github.io/birthday/"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
+ assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://pidailey.github.io/birthday/"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
  assert(!publicTag.includes('?')&&!publicTag.includes('#'));
  const bow=launcher.match(/class="gng-bow" src="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert(bow);assert.equal(createHash('sha256').update(Buffer.from(bow,'base64')).digest('hex'),'7ddef0ebcaa4cc37fae83bdbfee087d29d5c0ecbf3c71cc0c9b8ae5b6df43733');
- assert(launcher.includes('Public site • shares Pages browser storage.'));assert(!launcher.includes('?module=gng-house'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));assert(!launcher.includes('Locks Console'));assert(!launcher.includes('sign-out check'));
+ assert(launcher.includes('Public site • opens in a separate tab.'));assert(!launcher.includes('?module=gng-house'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));assert(!launcher.includes('Locks Console'));assert(!launcher.includes('sign-out check'));
  assert(markup.includes('aria-label="Back to Console modules"'));
 }
-assert(!app.includes('studioOpenGngHouse'));assert(!app.includes('bbgshah.github.io/birthday/'));assert(!keyCode.includes('studioOpenGngHouse'));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
-const legacyLink=html.match(/<a[^>]*id="legacy-gng-link"[^>]*>/)?.[0];assert(legacyLink);assert(legacyLink.includes('href="https://bbgshah.github.io/birthday/"'));assert(legacyLink.includes('target="_blank"'));assert(legacyLink.includes('rel="noopener noreferrer"'));assert(legacyLink.includes('referrerpolicy="no-referrer"'));assert(legacyLink.includes('hidden'));
+assert(!app.includes('studioOpenGngHouse'));assert(!app.includes('pidailey.github.io/birthday/'));assert(!keyCode.includes('studioOpenGngHouse'));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
+const legacyLink=html.match(/<a[^>]*id="legacy-gng-link"[^>]*>/)?.[0];assert(legacyLink);assert(legacyLink.includes('href="https://pidailey.github.io/birthday/"'));assert(legacyLink.includes('target="_blank"'));assert(legacyLink.includes('rel="noopener noreferrer"'));assert(legacyLink.includes('referrerpolicy="no-referrer"'));assert(legacyLink.includes('hidden'));
 const hostedCSS=hostedModules.match(/<style>([\s\S]*?)<\/style>/)?.[1];assert.equal(hostedCSS,css);
 for(const detail of ['.console-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))','.console-module-grid{grid-template-columns:1fr','.console-module-card:focus-visible','.console-module-card{display:flex;min-width:0','background-image:radial-gradient(circle,#393939 1px,transparent 1px)','@media(max-width:340px)','min-height:44px'])assert(css.includes(detail),detail);
 assert(html.includes('Pidailey Workflow'));assert(html.includes('id="lock-console"'));assert(html.includes('id="back-console"'));
@@ -397,7 +397,7 @@ vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEl
 routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);assert.equal(focusedRoute,'#open-pidailey');
 routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
-console.log('PASS: hosted and generated Modules launcher, private native button and public direct same-origin link with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
+console.log('PASS: hosted and generated Modules launcher, private native button and public direct link with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
 // Closing the application must stop even an already-started dashboard response
 // from restoring private data or causing a second background fetch.
 let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;

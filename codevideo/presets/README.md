@@ -5,7 +5,7 @@
 ## Agent procedure
 
 1. Any of the four agents handles a standalone study without starting a production run. If this is a production reference, the assigned 05 agent works after topic approval alongside script development. Preserve the existing run gates.
-2. Use an up-to-date `bbgshah/videoworkflow` checkout from main and an authorized local video. Obtain supplied links only where permitted. If access fails, report the blocker. Never reconstruct motion from thumbnails. Keep footage, audio, raw reports, OCR, names and source metadata in private scratch outside the checkout. Clean up temporary files under the reference policy.
+2. Use an up-to-date `pidailey/videoworkflow` checkout from main and an authorized local video. Obtain supplied links only where permitted. If access fails, report the blocker. Never reconstruct motion from thumbnails. Keep footage, audio, raw reports, OCR, names and source metadata in private scratch outside the checkout. Clean up temporary files under the reference policy.
 3. Run the command below. It tests motion and style together by default. A narrower standalone request can use `--kind motion` or `--kind style` through the same process. Production 05 always requires both. Review the real frames and summarize limitations using the [visual research guide](../README.md#visual-research).
 4. Return the IDs and verified GitHub revision. If a tool, render, catalog or publication check fails, report exactly what is missing. Do not label a pending bundle or unverified write as saved. In production follow the existing blocker or owner waiver procedure.
 
