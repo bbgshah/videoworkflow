@@ -1,7 +1,7 @@
 # Pidailey Studio console source
 
-Portable source for the authenticated Cloudflare Worker and optional static
-frontend build. This directory deliberately excludes generated Pages files,
+Portable source for the authenticated Cloudflare Worker and historical static
+frontend regression fixture. This directory deliberately excludes generated Pages files,
 deployment identifiers, account selectors, OAuth credentials, owner keys,
 private logs, provider response payloads, and real user data. Do not commit
 these from a deployment environment.
@@ -23,10 +23,11 @@ python -m unittest discover -s scripts -p 'test_*.py'
 ```
 The test suite uses synthetic SQLite and provider fixtures, not real accounts.
 `npm test` already generates the static regression assets in `pages/`;
-run `node scripts/build-pages.mjs` separately only for a standalone build.
-For a real build, set `PIDAILEY_BACKEND_ORIGIN` to the approved HTTPS backend
-origin privately.
-The generated full static frontend is for legacy compatibility tests only.
+run `node scripts/build-pages.mjs` separately only to regenerate those fixtures.
+The generator uses the non-routable `https://studio.example.invalid` origin
+and refuses a different `PIDAILEY_BACKEND_ORIGIN` before writing any assets.
+The generated full static frontend is for legacy compatibility tests only,
+not a production deployment or a recovery entrypoint.
 The primary public entry is https://console.pidailey.workers.dev/ via the existing
 Worker renamed in place to `console`. Preserve its existing D1 database and
 secrets; the database name is not renamed. The former Pages projects are

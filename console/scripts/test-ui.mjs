@@ -1,8 +1,23 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
+import {spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import vm from 'node:vm';
 const app=readFileSync(new URL('../pages/app.js',import.meta.url),'utf8'), html=readFileSync(new URL('../pages/index.html',import.meta.url),'utf8'), css=readFileSync(new URL('../pages/studio.css',import.meta.url),'utf8');
+// A stale operator environment must not turn the historical fixture into a
+// deployable full frontend or modify the synthetic outputs.
+const fixtureFiles=['index.html','key.js','app.js','studio.css'];
+const fixtureBytes=fixtureFiles.map(name=>readFileSync(new URL('../pages/'+name,import.meta.url)));
+for(const obsoleteOrigin of ['https://console.example.invalid','https://studio.example.invalid/path','']){
+  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./build-pages.mjs',import.meta.url))],
+    {encoding:'utf8',env:{PIDAILEY_BACKEND_ORIGIN:obsoleteOrigin},timeout:10000});
+  assert.equal(result.status,1);
+  assert.match(result.stderr,/Legacy static regression fixture cannot use a real backend origin/);
+  for(const [i,name] of fixtureFiles.entries())assert.deepEqual(readFileSync(new URL('../pages/'+name,import.meta.url)),fixtureBytes[i]);
+}
+assert(fixtureBytes[1].includes('https://studio.example.invalid'));
+console.log('PASS: obsolete real-origin static builds denied before regenerating fixture assets.');
 assert(html.includes('Ask Subhajit for an Encryption Key.'));
 assert(html.includes('src="/logo.png"'));assert(html.includes('background:#000'));
 assert(html.includes('data-tab="assignments"'));assert(html.includes('data-tab="live"'));

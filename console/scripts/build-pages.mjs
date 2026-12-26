@@ -2,11 +2,11 @@ import {writeFileSync,mkdirSync,readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import studio from '../worker/studio.js';
 import gate,{driveUi} from '../worker/index.js';
+// Historical static UI regression fixture only. Never create a deployable
+// cross-origin auth frontend; the live Console is server-authenticated.
+const origin='https://studio.example.invalid';
+if(process.env.PIDAILEY_BACKEND_ORIGIN!==undefined&&process.env.PIDAILEY_BACKEND_ORIGIN!==origin)throw Error('Legacy static regression fixture cannot use a real backend origin.');
 const out=new URL('../pages/',import.meta.url);mkdirSync(out,{recursive:true});
-const rawOrigin=process.env.PIDAILEY_BACKEND_ORIGIN||'https://studio.example.invalid';
-const backend=new URL(rawOrigin);
-if(backend.protocol!=='https:'||backend.username||backend.password||backend.pathname!=='/'||backend.search||backend.hash)throw Error('PIDAILEY_BACKEND_ORIGIN must be an HTTPS origin without credentials or path');
-const origin=backend.origin;
 const get=async (p,handler=studio)=>handler.fetch(new Request(origin+p,{headers:{'oai-authenticated-user-id':'build-only'}}),{});
 const page=await(await get('/')).text(), locked=await(await get('/',gate)).text();
 const css=page.match(/<style>([\s\S]*?)<\/style>/)[1];
@@ -95,4 +95,4 @@ for(const [name,data] of [['index.html',html],['key.js',keyCode],['studio.css',c
 for(const [name,path] of [['manifest.webmanifest','/manifest.webmanifest'],['sw.js','/sw.js']])writeFileSync(new URL(name,out),await(await get(path)).text());
 for(const name of ['icon.png','icon-512.png','logo.png'])writeFileSync(new URL(name,out),Buffer.from(await(await get('/'+name)).arrayBuffer()));
 new Function(keyCode);new Function(app);
-console.log('Generated static assets, no database data or secrets.');
+console.log('Generated synthetic static UI regression fixture, never deploy.');
