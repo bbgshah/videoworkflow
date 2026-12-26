@@ -51,3 +51,30 @@ assert.equal((await call('/','GET')).status,200);
 assert.equal((await call('/manifest.webmanifest')).status,200);
 const js=await (await call('/app.js')).text();new Function(js);
 console.log('PASS: auth, account isolation, queue dedupe, revision guard, handoffs, stale-sync rejection, PWA and browser script parse.');
+
+// A manual authoritative account refresh is workspace-scoped, repeatable only
+// after the previous request was resolved, and visible from any owner profile.
+const accountReq={kind:'refresh',value:'accounts',profile:'workspace',confirmed:true};
+const queue1=await (await call('/api/request','POST',accountReq)).json();
+assert.equal(queue1.status,'pending');
+const queue2=await (await call('/api/request','POST',accountReq)).json();assert.equal(queue2.id,queue1.id);
+const ownerView=await(await call('/api/dashboard?profile=googledrive_a')).json();
+assert(ownerView.requests.some(x=>x.id===queue1.id),'workspace account sync request not visible from selected profile');
+assert.equal((await call('/api/service/resolve','POST',{id:queue1.id,status:'applied',result:'Verified roster checked'},null)).status,200);
+const queue3=await(await call('/api/request','POST',accountReq)).json();
+assert.notEqual(queue3.id,queue1.id,'completed account refresh cannot be re-requested');
+assert.equal(raw.prepare("SELECT COUNT(*) n FROM requests WHERE kind='refresh' AND status='pending'").get().n,1);
+console.log('PASS: workspace-scoped account refresh dedupe, status visible to owner, repeat after resolution.');
+// Registration indicators derive exclusively from exact active identity and
+// recorded verifier metadata; no verifier, folder, or key file identifiers leave the owner route.
+const currentOwner=await(await call('/api/dashboard?profile=googledrive_a')).json();
+assert.equal(currentOwner.roster.accessState,'fresh');assert.equal(currentOwner.profiles[0].accessKeyRegistered,false);
+raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run('googledrive_a','first@example.com','synthetic-verifier-hidden','hidden-root','hidden-key-file','fixture');
+const registered=await(await call('/api/dashboard?profile=googledrive_a')).json();
+assert.equal(registered.profiles[0].accessKeyRegistered,true);
+assert(!JSON.stringify(registered).includes('synthetic-verifier-hidden'));assert(!JSON.stringify(registered).includes('hidden-key-file'));assert(!JSON.stringify(registered).includes('hidden-root'));
+raw.prepare('UPDATE workspace SET updated=? WHERE id=\'drive_roster\'').run(new Date(Date.now()-71*60000).toISOString());
+const staleRoster=await(await call('/api/dashboard?profile=googledrive_a')).json();assert.equal(staleRoster.roster.accessState,'paused');
+raw.prepare('UPDATE drive_profiles SET email=? WHERE id=?').run('reassociated@example.test','googledrive_a');
+const reassociated=await(await call('/api/dashboard?profile=googledrive_a')).json();assert.equal(reassociated.profiles[0].accessKeyRegistered,false);
+console.log('PASS: owner-only registration truth, paused roster, reassociation safety and no private key material.');

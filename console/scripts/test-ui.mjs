@@ -295,3 +295,19 @@ const crossTab=restoreHarness([()=>new Promise(r=>resolveSuccess=r)]);await wait
 crossTab.local.setItem(STORAGE,newToken);crossTab.events.storage({key:STORAGE,newValue:newToken});resolveSuccess({ok:true,status:200});await wait();assert(!crossTab.shown());assert.equal(crossTab.local.getItem(STORAGE),newToken);assert.equal(crossTab.reloads.length,1);
 const driveChoice=restoreHarness([503,200]);await wait();driveChoice.fire('drive-mode','click');await driveChoice.advance(240000);assert.equal(driveChoice.requests.length,1);assert.equal(driveChoice.elements.email.hidden,false);
 console.log('PASS: no hidden/offline reads, bounded retry, permanent revoke, manual entry cancellation, cross-tab stale completion rejection, no anonymous probes.');
+
+// The Users view requests the coordinator, not a native read that cannot
+// verify the authoritative For You roster. Drive users can only read snapshots.
+const usersCode=app.slice(app.indexOf('let accountSyncBusy=false'),app.indexOf('// Owner-only planning desk'));
+const accountRequests=[],accountToasts=[];let accountReads=0;
+const uctx=vm.createContext({data:{roster:{accessState:'fresh',syncedAt:'2026-12-26T10:00:00Z'},profiles:[{id:'googledrive_a',label:'Primary',email:'a@example.test',accessKeyRegistered:true},{id:'googledrive_b',label:'Secondary',accessKeyRegistered:false}],requests:[],drive:{files:[]}},profile:'googledrive_a',tab:'users',accessMode:'owner',telemetryEpoch:0,canPoll:()=>true,render(){},toast:x=>accountToasts.push(x),refresh:async()=>{accountReads++},esc:dctx.esc,card:dctx.card,pill:dctx.pill,fmt:dctx.fmt,link:()=>'',window:{studioFetch:async(path,opts)=>{accountRequests.push([path,JSON.parse(opts.body)]);return {ok:true,json:async()=>({ok:true,id:'account-fixture',message:'Account sync queued'})}}}});
+vm.runInContext(usersCode,uctx);
+let userView=vm.runInContext('users()',uctx);assert(userView.includes('Request account sync'));assert(userView.includes('Roster verified'));assert(userView.includes('Key registered'));assert(userView.includes('Registration pending'));
+await vm.runInContext('requestAccountSync()',uctx);
+assert.equal(accountRequests.length,1);assert.equal(accountRequests[0][0],'/api/request');assert.deepEqual(accountRequests[0][1],{kind:'refresh',value:'accounts',profile:'workspace',confirmed:true});
+vm.runInContext("data.requests=[{kind:'refresh',value:'accounts',status:'pending',created:'2026-12-26T10:02:00Z'}];data.roster.accessState='paused'",uctx);
+assert(vm.runInContext('users()',uctx).includes('Drive access paused'));assert(vm.runInContext('users()',uctx).includes('Account sync queued'));
+await vm.runInContext('requestAccountSync()',uctx);assert.equal(accountRequests.length,1);
+uctx.accessMode='drive';userView=vm.runInContext('users()',uctx);assert(userView.includes('Refresh saved view'));assert(!userView.includes('Registration pending'));assert(!userView.includes('Request account sync'));
+await vm.runInContext('requestAccountSync()',uctx);assert.equal(accountRequests.length,1);assert.equal(accountReads,2);
+console.log('PASS: account sync queues authoritative owner request; displays truthful registration and stale status; Drive view read-only.');
