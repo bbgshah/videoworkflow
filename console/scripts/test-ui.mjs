@@ -44,9 +44,9 @@ vm.runInContext(statsCode,statsContext);
 const fixture={status:'ok',checkedAt:new Date().toISOString(),window:{todayUTC:'2026-12-25',start:'2026-12-25T06:00:00Z',end:'2026-12-26T06:00:00Z'},workers:{count:1,today:{requests:42},last24h:{requests:42,errors:0,subrequests:2,cpuP50Ms:2.4,cpuP99Ms:8.9},studio:{requests:12,errors:0,cpuP50Ms:1.2,cpuP99Ms:6.8},hourly:[{time:'2026-12-25T21:00Z',requests:42,cpuP50Ms:2.1,cpuP99Ms:9.2},{time:'2026-12-25T22:00Z',requests:0,cpuP50Ms:null,cpuP99Ms:null}],outcomes:[{status:'success',requests:42,errors:0}],items:[{name:'synthetic-worker',publicEndpoint:true}]},d1:{count:1,storageBytes:131072,days:[{date:'2026-12-25',database:'example',rowsRead:88,rowsWritten:11,readQueries:5,writeQueries:2,p90Ms:0.5}],items:[]},limits:{requestsDaily:100000,d1ReadsDaily:5000000,d1WritesDaily:100000,d1StorageBytes:5000000000,cpuMs:10},deployments:[],cron:[],build:{has_reached_build_minutes_limit:false}};
 statsContext.fixture=fixture;vm.runInContext('infra=fixture',statsContext);
 const statsHtml=vm.runInContext('cloudflare()',statsContext);
-for(const part of ['Resource Monitor','Workers · last 24 hours','42 Requests','12 Studio requests','Request activity','Free-tier quota reference','D1 query activity','0.04%','Cloudflare dashboard','2.4 ms Account CPU p50','6.8 ms Studio CPU p99','CPU time by observed hour','Memory / RAM','GPU / VRAM','Not reported by current source','UTC observation window: 2026-12-25T06:00:00Z','5 Read queries today','128.0 KiB Inventory storage','0.5 ms','Billing plan and quota limits are not independently verified.'])assert(statsHtml.includes(part),part);
+for(const part of ['Resource Monitor','Workers · last 24 hours','42 Requests','12 Studio requests','Request activity','Free-tier quota reference','D1 query activity','0.04%','Cloudflare dashboard','2.4 ms Account CPU p50','6.8 ms Studio CPU p99','CPU time by observed hour','Configured hardware profile','Configured profile • not live hardware','128 GB','NVIDIA RTX PRO 6000 Blackwell Workstation Edition','96 GB GDDR7','Intel Xeon Platinum 8592+','64 cores / 128 threads','12 TB','UTC observation window: 2026-12-25T06:00:00Z','5 Read queries today','128.0 KiB Inventory storage','0.5 ms','Billing plan and quota limits are not independently verified.'])assert(statsHtml.includes(part),part);
 assert(html.includes('data-tab="cloudflare" hidden><b>☁</b> Resource Monitor'));assert(html.includes('data-tab="api" hidden><b>≋</b> API Monitor'));assert(app.includes("location.pathname==='/stats'"));
-assert(statsHtml.includes('CPU budget used (%)'));assert(statsHtml.includes('Active per-request CPU limit not verified'));assert(statsHtml.includes('CPU time ÷ verified per-request CPU limit × 100'));assert(!statsHtml.includes('89%'));assert(statsHtml.includes('performance-layout'));assert(statsHtml.includes('Latest reported resource values'));assert(statsHtml.includes('plot-grid'));assert(statsHtml.includes('class="plot-trace"'));assert(statsHtml.includes('D1 row activity · observed UTC days'));assert(statsHtml.includes('2026-12-25T00:00:00.000Z'));assert(statsHtml.includes('Exact observations'));assert(css.includes('@media(max-width:760px){.performance-layout{grid-template-columns:1fr}'));
+for(const removed of ['CPU budget used','Active per-request CPU limit not verified','CPU time ÷ verified per-request CPU limit × 100','GPU / VRAM','No GPU telemetry','Hardware availability','CPU utilization / cores','Cloudflare Workers are serverless','local VM telemetry','Not reported by current source'])assert(!statsHtml.includes(removed),removed);assert(statsHtml.includes('CPU execution'));assert(statsHtml.includes('D1 storage'));assert(!statsHtml.includes('89%'));assert(statsHtml.includes('performance-layout'));assert(statsHtml.includes('Latest reported resource values'));assert(statsHtml.includes('plot-grid'));assert(statsHtml.includes('class="plot-trace"'));assert(statsHtml.includes('D1 row activity · observed UTC days'));assert(statsHtml.includes('2026-12-25T00:00:00.000Z'));assert(statsHtml.includes('Exact observations'));assert(css.includes('@media(max-width:760px){.performance-layout{grid-template-columns:1fr}'));
 const gaps=[{time:'2026-12-25T21:00:00Z',cpuP50Ms:2,cpuP99Ms:5},{time:'2026-12-25T22:00:00Z',cpuP50Ms:null,cpuP99Ms:0},{time:'2026-12-26T00:00:00Z',cpuP50Ms:3,cpuP99Ms:7}];
 statsContext.gaps=gaps;const gapPlot=vm.runInContext('cpuHourlyChart(gaps)',statsContext);
 const traces=[...gapPlot.matchAll(/class="plot-trace"[^>]*d="([^"]+)"/g)].map(x=>x[1]);assert.equal(traces.length,2);assert.equal((traces[0].match(/M/g)||[]).length,2);assert(!traces[0].includes('L'));assert.equal((traces[1].match(/M/g)||[]).length,2);assert(traces[1].includes('L'));assert(gapPlot.includes('0 ms'));assert(gapPlot.includes('2026-12-26T00:00:00.000Z'));assert(gapPlot.includes('gaps not filled with zero'));
@@ -54,7 +54,7 @@ assert(!statsHtml.includes('aria-label="Workers deployed" aria-valuemin'));asser
 const missing={status:'ok',checkedAt:'not-a-date',workers:{last24h:{requests:0},hourly:[{time:'2026-12-25T22:00Z',cpuP50Ms:null,cpuP99Ms:null}]},d1:{},limits:{}};
 statsContext.missing=missing;vm.runInContext('infra=missing',statsContext);
 const missingHtml=vm.runInContext('cloudflare()',statsContext);
-assert(missingHtml.includes('Snapshot stale or unverified'));assert(missingHtml.includes('No hourly CPU percentile observations returned.'));assert(missingHtml.includes('— Account CPU p99'));assert(missingHtml.includes('— Inventory storage'));assert(!missingHtml.includes('0% Account CPU'));assert(!missingHtml.includes('aria-valuenow="0"'));
+assert(missingHtml.includes('Snapshot stale or unverified'));assert(missingHtml.includes('No hourly CPU percentile observations returned.'));assert(missingHtml.includes('— Account CPU p99'));assert(missingHtml.includes('— Inventory storage'));assert(!missingHtml.includes('CPU budget used'));assert(!missingHtml.includes('GPU / VRAM'));assert(missingHtml.includes('Configured profile • not live hardware'));assert(!missingHtml.includes('0% Account CPU'));assert(!missingHtml.includes('aria-valuenow="0"'));
 assert(!statsHtml.includes('Composio usage & billing'));assert(statsHtml.includes('Open API Monitor'));const emptyApi=vm.runInContext('apiMonitor()',statsContext);assert(emptyApi.includes('No verified Composio billing observation'));assert(emptyApi.includes('Unavailable Wallet balance (USD)'));assert(emptyApi.includes('Unavailable Calls by provider'));assert(emptyApi.includes('Unavailable Calls by tool'));
 const billAccount={id:'account-1',observedAt:new Date().toISOString(),toolCallsTotal:733,walletBalanceUsdCents:1265,chargedLast30DaysUsdCents:0,toolCallsPeriod:null,quotaRemaining:null,platform:{plan:'Hobby',monthlyToolCallLimit:9999,last7DaysToolCalls:13},providerBreakdown:null,toolBreakdown:null,connectionBreakdown:null};
 const billingFixture={...fixture,composioUsage:{source:'dashboard_observation',observedAt:new Date().toISOString(),stale:false,accounts:[billAccount]}};
@@ -73,9 +73,9 @@ billingFixture.composioUsage.accounts=[{...accountObservation,id:'secret@example
 billingFixture.composioUsage.accounts=null;assert(vm.runInContext('apiMonitor()',statsContext).includes('No verified Composio billing observation'));billingFixture.composioUsage.source='unknown';assert(vm.runInContext('apiMonitor()',statsContext).includes('No verified Composio billing observation'));
 billingFixture.composioUsage.source='dashboard_observation';billingFixture.composioUsage.accounts=[billAccount];statsContext.accessMode='drive';statsContext.data={access:'drive',monitorAccess:'none'};assert(vm.runInContext('apiMonitor()',statsContext).includes('Monitor access is not enabled'));assert(!vm.runInContext('apiMonitor()',statsContext).includes('USD 0.00'));statsContext.data.monitorAccess='read_only';assert(vm.runInContext('apiMonitor()',statsContext).includes('USD 0.00 Charged · last 30 days'));statsContext.data.monitorAccess='full';assert(vm.runInContext('apiMonitor()',statsContext).includes('USD 0.00 Charged · last 30 days'));
 statsContext.accessMode='owner';console.log('PASS: owner-only observed Composio billing panel with unknown fallback, true zero charges, source and period labels, staleness, separate plan and no quota arithmetic.');
-statsContext.accessMode='drive';statsContext.data={access:'drive',monitorAccess:'none'};vm.runInContext('infra=fixture',statsContext);const resourceDenied=vm.runInContext('cloudflare()',statsContext);assert(resourceDenied.includes('Monitor access is not enabled'));assert(!resourceDenied.includes('synthetic-worker'));assert(!resourceDenied.includes('CPU time by observed hour'));statsContext.data.monitorAccess='read_only';const readOnlyResource=vm.runInContext('cloudflare()',statsContext);assert(readOnlyResource.includes('CPU time by observed hour'));assert(readOnlyResource.includes('Refresh saved metrics'));assert(!readOnlyResource.includes('Sync provider'));statsContext.data.monitorAccess='full';assert(vm.runInContext('cloudflare()',statsContext).includes('Sync provider'));statsContext.data.roster={accessState:'paused'};assert(!vm.runInContext('cloudflare()',statsContext).includes('CPU time by observed hour'));statsContext.data=null;assert(!vm.runInContext('cloudflare()',statsContext).includes('CPU time by observed hour'));
-statsContext.accessMode='owner';
-console.log('PASS: owner-only Resource Monitor, verified CPU quantiles and distinct account/Studio workload, D1 query/storage/latency, explicit unavailable hardware and quotas, stale observations, legacy authenticated route.');
+statsContext.accessMode='drive';statsContext.data={access:'drive',monitorAccess:'none'};vm.runInContext('infra=fixture',statsContext);const resourceDenied=vm.runInContext('cloudflare()',statsContext);assert(resourceDenied.includes('Monitor access is not enabled'));assert(!resourceDenied.includes('synthetic-worker'));assert(!resourceDenied.includes('CPU time by observed hour'));assert(!resourceDenied.includes('Configured hardware profile'));statsContext.data.monitorAccess='read_only';const readOnlyResource=vm.runInContext('cloudflare()',statsContext);assert(readOnlyResource.includes('CPU time by observed hour'));assert(readOnlyResource.includes('Refresh saved metrics'));assert(!readOnlyResource.includes('Sync provider'));statsContext.data.monitorAccess='full';assert(vm.runInContext('cloudflare()',statsContext).includes('Sync provider'));statsContext.data.roster={accessState:'paused'};assert(!vm.runInContext('cloudflare()',statsContext).includes('CPU time by observed hour'));statsContext.data=null;assert(!vm.runInContext('cloudflare()',statsContext).includes('CPU time by observed hour'));
+statsContext.accessMode='owner';vm.runInContext('infra=null',statsContext);const noMetricsWithProfile=vm.runInContext('cloudflare()',statsContext);assert(noMetricsWithProfile.includes('Configured profile • not live hardware'));assert(noMetricsWithProfile.includes('96 GB GDDR7'));assert(!noMetricsWithProfile.includes('CPU time by observed hour'));vm.runInContext('infra=fixture',statsContext);
+console.log('PASS: Resource Monitor permissions, measured CPU/traffic/D1, separately labeled static hardware profile, unknown quota and stale observations, legacy authenticated route.');
 
 // Exercise the generated entry script across fresh tab lifecycles; no real key or browser data.
 const keyCode=readFileSync(new URL('../pages/key.js',import.meta.url),'utf8');
@@ -132,6 +132,24 @@ statsContext.accessMode='drive';vm.runInContext('clearProviderTelemetry()',stats
 releaseNative({ok:true,json:async()=>({sources:[{source:'private-owner-only'}]})});
 await lateNative;assert.equal(vm.runInContext('nativeSources',statsContext),null);
 await vm.runInContext('readNative(true)',statsContext);statsContext.accessMode='owner';
+// Google Drive's authorized Composio policy is not evidence of a live
+// connection. Render roster freshness separately and leave other sources unchanged.
+statsContext.accessMode='owner';statsContext.data={roster:{accessState:'fresh',syncedAt:new Date().toISOString()}};
+statsContext.pill=(tone,label)=>'<span data-tone="'+tone+'">'+label+'</span>';
+const driveManagedFixture={sources:[{source:'github',status:'done',configured:true,message:'GitHub reconciled'},{source:'drive',status:'needs_setup',configured:false,message:'Provider credential setup required'},{source:'cloudflare',status:'done',configured:true,message:'Cloudflare checked'}]};
+statsContext.driveManagedFixture=driveManagedFixture;vm.runInContext('nativeSources=driveManagedFixture',statsContext);
+let managed=vm.runInContext('nativeStatusCard()',statsContext);
+assert(managed.includes('Google Drive</strong><span data-tone="pending">Composio only</span>'));assert(managed.includes('Roster verified at last check'));assert(managed.includes('Managed through Composio'));assert(!managed.includes('Provider credential setup required'));assert(!managed.includes('needs setup'));assert(managed.includes('GitHub reconciled'));assert(managed.includes('Cloudflare checked'));
+statsContext.data.roster.accessState='paused';managed=vm.runInContext('nativeStatusCard()',statsContext);assert(managed.includes('Roster stale or access paused'));assert(!managed.includes('Roster verified at last check'));
+statsContext.data.roster={accessState:'fresh',syncedAt:new Date(Date.now()-71*60000).toISOString()};assert(vm.runInContext('nativeStatusCard()',statsContext).includes('Roster stale or access paused'));
+statsContext.data.roster={accessState:'unknown'};assert(vm.runInContext('nativeStatusCard()',statsContext).includes('Roster not yet verified'));
+driveManagedFixture.sources[2]={source:'cloudflare',status:'needs_setup',configured:false};managed=vm.runInContext('nativeStatusCard()',statsContext);assert(managed.includes('Cloudflare</strong><span data-tone="warning">needs setup</span>'));assert(managed.includes('Provider credential setup required'));
+driveManagedFixture.sources[1]={source:'drive',status:'done',configured:true,updated:new Date().toISOString(),lastSuccessAt:new Date().toISOString()};managed=vm.runInContext('nativeStatusCard()',statsContext);assert(managed.includes('Optional Composio-backed native read: done'));assert(managed.includes('Roster not yet verified'));assert(managed.includes('Google Drive</strong><span data-tone="pending">Composio only</span>'));
+statsContext.setTimeout=()=>1;statsContext.clearTimeout=()=>{};statsContext.refresh=async()=>{};statsContext.render=()=>{};statsContext.tab='live';
+statsContext.window.studioFetch=async(path,opts)=>({ok:true,json:async()=>opts.method==='POST'?{jobs:[{source:'github',status:'queued'},{source:'drive',status:'needs_setup'},{source:'cloudflare',status:'queued'}]}:driveManagedFixture});
+await vm.runInContext('sourceSync("all")',statsContext);assert(messages.at(-1).includes('Google Drive is managed through Composio'));assert(!messages.at(-1).includes('setup'));
+statsContext.pill=(tone,label)=>label;
+console.log('PASS: Drive Composio-only policy and truthful authoritative roster freshness, no misleading Drive setup prompt; unchanged GitHub and Cloudflare status.');
 const roleRequests=[];statsContext.accessMode='drive';statsContext.tab='cloudflare';statsContext.data={access:'drive',monitorAccess:'full'};statsContext.setTimeout=()=>1;statsContext.clearTimeout=()=>{};statsContext.refresh=async()=>{};statsContext.render=()=>{};
 statsContext.window.studioFetch=async(path,opts)=>{roleRequests.push([path,opts.method||'GET',opts.body||null]);return {ok:true,json:async()=>path==='/api/native-sync'?(opts.method==='POST'?{jobs:[]}:{sources:[{source:'cloudflare',status:'done'},{source:'drive',status:'done',message:'private-drive-not-authorized'}]}):fixture}};
 await vm.runInContext('readNative(true)',statsContext);assert.equal(roleRequests.length,1);assert(!vm.runInContext('nativeStatusCard()',statsContext).includes('private-drive-not-authorized'));assert(!vm.runInContext('nativeStatusCard()',statsContext).includes('Sync now'));
@@ -180,96 +198,74 @@ assert.equal(vm.runInContext('normalizeDraft("templates",{name:"A",format:"short
 assert.equal(vm.runInContext('normalizeDraft("assets",{name:"A",kind:"Footage",rights:"Owner authorized",source:"javascript:alert(1)"})',dctx),null);
 assert.equal(vm.runInContext('normalizeDraft("ideas",{title:"A",why:"B",hook:4,fit:3,confidence:2}).score',dctx),9);
 assert.equal(vm.runInContext('normalizeDraft("ideas",{title:"A",why:"B",hook:6,fit:3,confidence:2})',dctx),null);
-assert(vm.runInContext('planner().includes("Owner gates")',dctx));
-vm.runInContext('desk().ideas.push({title:"<script>private</script>",why:"original",hook:4,fit:3,confidence:2,score:9});deskSection="ideas"',dctx);
-assert(!vm.runInContext('planner()',dctx).includes('<script>private</script>'));
-assert(vm.runInContext('planner()',dctx).includes('&lt;script&gt;'));
+vm.runInContext('desk().ideas.push({title:"<script>private</script>",why:"original",hook:4,fit:3,confidence:2,score:9})',dctx);
+assert(vm.runInContext('persistedDesk(desk()).ideas.length',dctx)===1);
 dctx.profile='profile-b';assert.equal(vm.runInContext('desk().ideas.length',dctx),0);
 dctx.profile='profile-a';assert.equal(vm.runInContext('desk().ideas.length',dctx),1);
 dctx.accessMode='drive';assert.equal(vm.runInContext('desk()',dctx),null);
-assert(!vm.runInContext('planner()',dctx).includes('private</script>'));
 assert(vm.runInContext('review()',dctx).includes('Owner key required'));
-assert(vm.runInContext('reliability()',dctx).includes('Owner key required'));
-let blockedReads=0;dctx.window.studioFetch=()=>{blockedReads++};await vm.runInContext('readReliability(true)',dctx);assert.equal(blockedReads,0);
-dctx.accessMode='owner';assert(vm.runInContext('agents()',dctx).includes('Verified assignments'));
+assert.equal(vm.runInContext('securityControls()',dctx),'');
+assert.equal(vm.runInContext('checkpointControls()',dctx),'');
+let blockedReads=0;dctx.window.studioFetch=()=>{blockedReads++};await vm.runInContext('readOwnerMaintenance(true)',dctx);assert.equal(blockedReads,0);
+dctx.accessMode='owner';dctx.tab='users';assert(vm.runInContext('agents()',dctx).includes('Verified assignments'));
 assert(vm.runInContext('review()',dctx).includes('local video'));
-assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is not zero'));
-assert(vm.runInContext('reliability()',dctx).includes('Verified Composio connections'));
-assert(vm.runInContext('reliability()',dctx).includes('No verified connector metadata yet'));
-assert(vm.runInContext('reliability()',dctx).includes('Email delivery journal not yet verified'));
-vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:2,cancelled:0},acceptedByKind:{welcome:2,drive_login:1},unresolved:{pending:0,sending:0,uncertain:1}}}',dctx);
-const emailView=vm.runInContext('reliability()',dctx);
-assert(emailView.includes('Project email delivery'));assert(emailView.includes('Acceptance is not a delivery/read receipt'));
-assert(emailView.includes('never automatically resent'));
-assert(emailView.includes('Login-specific journal details are not yet available'));
-assert(emailView.includes('— Login pending'));assert(emailView.includes('Last login accepted by Gmail: Unknown'));
-// Actual generated Reliability view consumes only aggregate login fields.
-vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:5,cancelled:0},acceptedByKind:{welcome:3,drive_login:2},unresolved:{pending:4,sending:5,uncertain:7},loginSecurity:{accepted:2,lastAccepted:"2026-12-26T10:43:09Z",unresolved:{pending:3,sending:4,uncertain:5},recipient:"not-rendered@example.test"}}}',dctx);
-const loginView=vm.runInContext('reliability()',dctx);
-assert(loginView.includes('3 Login pending'));assert(loginView.includes('4 Login in flight'));assert(loginView.includes('5 Login uncertain'));assert(loginView.includes('2 Login accepted in period'));
-assert(loginView.includes('Last login accepted by Gmail: 2026-12-26T10:43:09Z'));
-assert(loginView.includes('Pending means not yet accepted by Gmail'));
-assert(loginView.includes('Acceptance is not inbox delivery or a read receipt'));
-assert(!loginView.includes('not-rendered@example.test'));assert(!loginView.includes('Login-specific journal details are not yet available'));
-vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",loginSecurity:{accepted:0,lastAccepted:null,unresolved:{pending:0,sending:0,uncertain:0}}}}',dctx);
-const emptyLoginView=vm.runInContext('reliability()',dctx);
-assert(emptyLoginView.includes('0 Login pending'));assert(emptyLoginView.includes('0 Login accepted in period'));assert(emptyLoginView.includes('Last login accepted by Gmail: None in this period'));
-vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",loginSecurity:{accepted:1,lastAccepted:"invalid",unresolved:{pending:0,sending:0,uncertain:0}}}}',dctx);
-assert(vm.runInContext('reliability()',dctx).includes('Last login accepted by Gmail: Unknown'));
-console.log('PASS: login-specific aggregate status, old-backend unknown state, no inbox claim or recipient rendering.');
-vm.runInContext('relay={sources:[{source:"github",status:"failed",stale:true,cooldownUntil:"2099-01-01T00:00:00.000Z"}],githubObservation:{source:"coordinator",observedAt:"2026-12-26T03:33:00Z",head:"abcd1234"},queue:{deadLetter:[{source:"github",status:"failed",nextAttempt:"2099-01-01T00:00:00Z"}]}}',dctx);
-const cooldownUI=vm.runInContext('reliability()',dctx);
-assert(cooldownUI.includes('Cooling down'));assert(cooldownUI.includes('Verified connector fallback'));assert(cooldownUI.includes('abcd1234'));assert(!cooldownUI.includes('data-relay-retry="github"'));
-
-dctx.accessMode='drive';assert(!vm.runInContext('reliability()',dctx).includes('Project email delivery'));dctx.accessMode='owner';
-
-for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
+vm.runInContext('relay={security:{ownerSessions:1,driveSessions:[{profile:"profile-a",count:2}]},checkpoints:[{id:"checkpoint-fixture",created:"2026-12-26T10:43:09Z",runCount:1}],mailDelivery:{privateRecipient:"not-rendered@example.test"},providerRegistry:{privateTool:"not-rendered-tool"},queue:{deadLetter:[{error:"not-rendered-error"}]}}',dctx);
+const securityView=vm.runInContext('securityControls()',dctx);
+assert(securityView.includes('Authenticated sessions'));assert(securityView.includes('Revoke owner sessions'));assert(securityView.includes('Revoke profile sessions'));assert(securityView.includes('Drive key rotation'));assert(securityView.includes('Rotation service not yet verified'));
+assert(!securityView.includes('Private recovery checkpoints'));assert(!securityView.includes('Project email delivery'));assert(!securityView.includes('not-rendered@example.test'));assert(!securityView.includes('not-rendered-tool'));assert(!securityView.includes('not-rendered-error'));
+dctx.tab='recovery';const checkpointView=vm.runInContext('checkpointControls()',dctx);assert(checkpointView.includes('Export private checkpoint'));assert(checkpointView.includes('checkpoint-fixture'));assert(!checkpointView.includes('Revoke owner sessions'));assert(!checkpointView.includes('not-rendered-error'));
+dctx.accessMode='drive';assert.equal(vm.runInContext('securityControls()+checkpointControls()',dctx),'');dctx.accessMode='owner';
+for(const id of ['agents','review'])assert(html.includes('data-tab="'+id+'" hidden'));
+assert(!html.includes('data-tab="reliability"'));assert(!app.includes('function reliability(){'));assert(!app.includes('data-relay-retry='));assert(!html.includes('data-tab="planner"'));assert(!app.includes('function planner(){'));assert(!app.includes('data-desk-action'));
+console.log('PASS: owner session and key maintenance preserved in Users; checkpoint export in Recovery; standalone Reliability pane removed.');
 assert(html.includes('media-src blob:'));const assetVersion=html.match(/key\.js\?v=([a-f0-9]{16})/)[1];assert(keyCode.includes('app.js?v='+assetVersion));assert(keyCode.includes('studio.css?v='+assetVersion));
 assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));
 console.log('PASS: validated local proposals, safe URL and judgment scoring, cycle rejection, escaped content, account isolation, owner-only provider reads, draft review and release navigation.');
 
-// Reliability view: automatic reads only when visible and due; retain last
+// Users/Recovery maintenance reads only when visible and due; retain last
 // actual verified timestamps on failure and block stale rotation controls.
 const rctx=vm.createContext({URL,data:{profiles:[{id:'profile-a',label:'Primary'}],workspace:{runs:[]}},profile:'profile-a',accessMode:'owner',activeRun:()=>null,esc:dctx.esc,card:dctx.card,stat:dctx.stat,pill:dctx.pill,fmt:dctx.fmt,link:dctx.link,usageCard:dctx.usageCard,statusLabel:dctx.statusLabel,canPoll:()=>true,toast(){},render(){},clearProviderTelemetry(){},console,window:{studioFetch(){throw Error('unexpected request')}},Date});
 vm.runInContext(toolsCode,rctx);
 let clock=Date.now(),relayReads=[],relayVisible=true,relayFailure=false,rotationFailure=false;
 class RelayDate extends Date{static now(){return clock}}
-rctx.Date=RelayDate;rctx.tab='reliability';rctx.canPoll=()=>relayVisible;rctx.render=()=>{};
+rctx.Date=RelayDate;rctx.tab='users';rctx.canPoll=()=>relayVisible;rctx.render=()=>{};
 const relayFixture={queue:{pending:1,processing:0},sources:[{source:'github',status:'pending',cooldownUntil:'2099-01-01T00:00:00Z'}]};
 rctx.window.studioFetch=async(url,opts)=>{relayReads.push(url);assert.equal(opts.cache,'no-store');if(url.includes('rotations'))return {ok:!rotationFailure,status:503,json:async()=>({jobs:[]})};return {ok:!relayFailure,status:503,json:async()=>relayFixture}};
-await vm.runInContext('relevantReliability()',rctx);
+await vm.runInContext('relevantOwnerMaintenance()',rctx);
 assert.deepEqual(relayReads,['/api/reliability','/api/drive-key/rotations']);
 assert.equal(vm.runInContext('relayAt',rctx),clock);assert.equal(vm.runInContext('rotationAt',rctx),clock);
-assert.equal(vm.runInContext('reliabilityDelay()',rctx),300000); // pending backoff is not busy
-vm.runInContext('relay.queue.recent=[{status:"pending",source:"coordinator"}]',rctx);assert.equal(vm.runInContext('reliabilityDelay()',rctx),120000);vm.runInContext('relay.queue.recent=[]',rctx);
+assert.equal(vm.runInContext('maintenanceDelay()',rctx),300000); // provider work alone does not trigger maintenance polling
+vm.runInContext('relay.queue.recent=[{status:"pending",source:"coordinator"}]',rctx);assert.equal(vm.runInContext('maintenanceDelay()',rctx),300000);
+vm.runInContext('rotationStatus.jobs=[{status:"pending"}]',rctx);assert.equal(vm.runInContext('maintenanceDelay()',rctx),120000);vm.runInContext('rotationStatus.jobs=[]',rctx);
 assert(vm.runInContext('rotationCurrent()',rctx));
-clock+=299999;await vm.runInContext('relevantReliability()',rctx);assert.equal(relayReads.length,2);
-clock++;await vm.runInContext('relevantReliability()',rctx);assert.equal(relayReads.length,4);
+clock+=299999;await vm.runInContext('relevantOwnerMaintenance()',rctx);assert.equal(relayReads.length,2);
+clock++;await vm.runInContext('relevantOwnerMaintenance()',rctx);assert.equal(relayReads.length,4);
 const confirmedAt=vm.runInContext('relayAt',rctx);
-relayFailure=true;clock+=300000;await vm.runInContext('relevantReliability()',rctx);
+relayFailure=true;clock+=300000;await vm.runInContext('relevantOwnerMaintenance()',rctx);
 assert.equal(relayReads.length,5);assert.equal(vm.runInContext('relayAt',rctx),confirmedAt);
-assert.equal(vm.runInContext('relayAttemptAt',rctx),clock);assert.equal(vm.runInContext('reliabilityDelay()',rctx),120000);
-assert(!vm.runInContext('rotationCurrent()',rctx));assert(vm.runInContext('reliability()',rctx).includes('Last confirmed snapshot shown'));
-relayFailure=false;rotationFailure=true;clock+=120000;await vm.runInContext('relevantReliability()',rctx);
+assert.equal(vm.runInContext('relayAttemptAt',rctx),clock);assert.equal(vm.runInContext('maintenanceDelay()',rctx),120000);
+assert(!vm.runInContext('rotationCurrent()',rctx));assert(vm.runInContext('securityControls()',rctx).includes('Last confirmed snapshot shown'));
+relayFailure=false;rotationFailure=true;clock+=120000;await vm.runInContext('relevantOwnerMaintenance()',rctx);
 assert.equal(relayReads.length,7);assert.equal(vm.runInContext('relayAt',rctx),clock);
 assert.equal(vm.runInContext('rotationAt',rctx),confirmedAt);
-assert(vm.runInContext('reliability()',rctx).includes('Key replacement controls disabled until verified'));
+assert(vm.runInContext('securityControls()',rctx).includes('Key replacement controls disabled until verified'));
 assert(!vm.runInContext('rotationCurrent()',rctx));
-rotationFailure=false;clock+=120000;await vm.runInContext('relevantReliability()',rctx);
+rotationFailure=false;clock+=120000;await vm.runInContext('relevantOwnerMaintenance()',rctx);
 assert.equal(relayReads.length,9);assert(vm.runInContext('rotationCurrent()',rctx));
-rctx.tab='dashboard';clock+=600000;await vm.runInContext('readReliability(true)',rctx);assert.equal(relayReads.length,9);
-rctx.tab='reliability';relayVisible=false;await vm.runInContext('readReliability(true)',rctx);assert.equal(relayReads.length,9);
-assert(vm.runInContext('reliability()',rctx).includes('Refresh paused'));
+rctx.tab='recovery';clock+=600000;await vm.runInContext('relevantOwnerMaintenance()',rctx);assert.equal(relayReads.length,10);assert.equal(relayReads.at(-1),'/api/reliability');assert(!vm.runInContext('rotationCurrent()',rctx));
+rctx.tab='dashboard';clock+=600000;await vm.runInContext('readOwnerMaintenance(true)',rctx);assert.equal(relayReads.length,10);
+rctx.tab='users';relayVisible=false;await vm.runInContext('readOwnerMaintenance(true)',rctx);assert.equal(relayReads.length,10);
+assert(vm.runInContext('securityControls()',rctx).includes('Refresh paused'));
 relayVisible=true;
 let releaseRelay;
 rctx.window.studioFetch=()=>new Promise(resolve=>releaseRelay=resolve);
-const lateRelay=vm.runInContext('readReliability(true)',rctx);
+const lateRelay=vm.runInContext('readOwnerMaintenance(true)',rctx);
 rctx.accessMode='drive';vm.runInContext('clearPrivateDesk()',rctx);
 releaseRelay({ok:true,json:async()=>relayFixture});await lateRelay;
 assert.equal(vm.runInContext('relay',rctx),null);assert.equal(vm.runInContext('rotationStatus',rctx),null);
 assert.equal(vm.runInContext('relayAt',rctx),0);assert.equal(vm.runInContext('rotationAt',rctx),0);
 rctx.accessMode='owner';rctx.Date=Date;
-console.log('PASS: visible-only reliability polling, truthful freshness, independent rotation status, owner-epoch late response rejection.');
+console.log('PASS: Users/Recovery-only saved maintenance polling, no provider-health tab, truthful freshness, independent rotation status, owner-epoch late response rejection.');
 
 
 // Explicit owner-only persistence: no autosave, safe revision compare, local changes retained.
@@ -283,7 +279,7 @@ await vm.runInContext('savedDesk("save")',dctx);assert(notices.at(-1).includes('
 dctx.accessMode='drive';let denied=0;dctx.window.studioFetch=async()=>{denied++};await vm.runInContext('savedDesk("save")',dctx);assert.equal(denied,0);
 dctx.accessMode='owner';dctx.window.studioFetch=async()=>({ok:true,json:async()=>({profile:'profile-a',revision:2,drafts:{ideas:[{title:'Restored',why:'Evidence',hook:2,fit:3,confidence:4}]}})});
 await vm.runInContext('savedDesk("load")',dctx);assert.equal(vm.runInContext('desk().ideas[0].title',dctx),'Restored');assert.equal(vm.runInContext('desk().ideas[0].score',dctx),9);assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),2);
-assert(keyCode.includes('planner-drafts'));assert(vm.runInContext('planner()',dctx).includes('no autosave'));
+assert(keyCode.includes('planner-drafts'));assert(!html.includes('data-tab="planner"'));
 console.log('PASS: owner-only explicit profile-isolated save/load, verified CAS revision, unvalidated fields excluded, stale save conflict preserves local work and invalid access performs no write.');
 
 // An authoritative stale-roster pause or real revocation clears already
@@ -399,7 +395,7 @@ console.log('PASS: static first paint shows discreet loading, offline/stale reta
 
 // The Users view requests the coordinator, not a native read that cannot
 // verify the authoritative For You roster. Drive users can only read snapshots.
-const usersCode=app.slice(app.indexOf('let accountSyncBusy=false'),app.indexOf('// Owner-only planning desk'));
+const usersCode=app.slice(app.indexOf('let accountSyncBusy=false'),app.indexOf('// Owner-only saved draft and review compatibility logic'));
 const accountRequests=[],accountToasts=[];let accountReads=0;
 const uctx=vm.createContext({data:{roster:{accessState:'fresh',syncedAt:'2026-12-26T10:00:00Z'},profiles:[{id:'googledrive_a',label:'Primary',email:'a@example.test',accessKeyRegistered:true},{id:'googledrive_b',label:'Secondary',accessKeyRegistered:false}],requests:[],drive:{files:[]}},profile:'googledrive_a',tab:'users',accessMode:'owner',telemetryEpoch:0,canPoll:()=>true,render(){},toast:x=>accountToasts.push(x),refresh:async()=>{accountReads++},esc:dctx.esc,card:dctx.card,pill:dctx.pill,fmt:dctx.fmt,link:()=>'',window:{studioFetch:async(path,opts)=>{accountRequests.push([path,JSON.parse(opts.body)]);return {ok:true,json:async()=>({ok:true,id:'account-fixture',message:'Account sync queued'})}}}});
 vm.runInContext(usersCode,uctx);
@@ -455,7 +451,18 @@ for(const markup of [staticModuleTemplate,hostedModules]){
 assert(!app.includes('studioOpenGngHouse'));assert(!app.includes('pidailey.github.io/birthday/'));assert(!keyCode.includes('studioOpenGngHouse'));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
 const legacyLink=html.match(/<a[^>]*id="legacy-gng-link"[^>]*>/)?.[0];assert(legacyLink);assert(legacyLink.includes('href="https://pidailey.github.io/birthday/"'));assert(legacyLink.includes('target="_blank"'));assert(legacyLink.includes('rel="noopener noreferrer"'));assert(legacyLink.includes('referrerpolicy="no-referrer"'));assert(legacyLink.includes('hidden'));
 const hostedCSS=hostedModules.match(/<style>([\s\S]*?)<\/style>/)?.[1];assert.equal(hostedCSS,css);
-for(const detail of ['.console-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))','.console-module-grid{grid-template-columns:1fr','.console-module-card:focus-visible','.console-module-card{display:flex;min-width:0','background-image:radial-gradient(circle,#393939 1px,transparent 1px)','@media(max-width:340px)','min-height:44px'])assert(css.includes(detail),detail);
+for(const detail of ['.console-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))','.console-module-grid{grid-template-columns:1fr','.console-module-card:focus-visible','.console-module-card{display:flex;min-width:0','background-image:radial-gradient(circle,#303030 1px,transparent 1px)','@media(max-width:340px)','min-height:44px'])assert(css.includes(detail),detail);
+// OLED palette: every literal CSS color is grayscale (alpha may vary); preserve semantic patterns and legible critical text.
+for(const [color] of css.matchAll(/#[0-9a-f]{8}\b|#[0-9a-f]{6}\b|#[0-9a-f]{4}\b|#[0-9a-f]{3}\b/gi)){
+ const h=color.slice(1),n=h.length<=4?1:2;assert(h.slice(0,n)===h.slice(n,n*2)&&h.slice(0,n)===h.slice(n*2,n*3),color);
+}
+for(const detail of ['--bg:#000','--panel:#101010','--text:#fff','--muted:#b8b8b8','border-style:dashed','border-style:double','outline:2px solid #fff'])assert(css.includes(detail),detail);
+assert(!html.includes('Private workspace · adaptive refresh · GitHub push'));
+assert(app.includes('stroke-dasharray'));assert(app.includes('data-dash'));
+const relativeLuminance=hex=>{const v=parseInt(hex,16)/255;return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)};
+const contrast=(a,b)=>(relativeLuminance(a)+.05)/(relativeLuminance(b)+.05);
+assert(contrast('ff','10')>=4.5);assert(contrast('b8','18')>=4.5);assert(contrast('f0','08')>=4.5);
+console.log('PASS: OLED neutral palette, high contrast text, pattern-distinct status/series and footer removed.');
 assert(html.includes('Pidailey Workflow'));assert(!html.includes('id="lock-console"'));assert(html.includes('id="lock-mobile"'));assert(html.includes('id="lock-studio"'));assert(html.includes('id="back-console"'));
 const manifest54=JSON.parse(readFileSync(new URL('../pages/manifest.webmanifest',import.meta.url),'utf8'));
 assert.equal(manifest54.name,'Subhajit’s Console');assert.equal(manifest54.start_url,'/');
@@ -469,6 +476,8 @@ vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEl
 routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);assert.equal(focusedRoute,'#open-pidailey');
 routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
 routeContext.location.search='?app=pidailey&view=api';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'api');assert.equal(resumes,3);routeContext.location.search='?view=api';assert(vm.runInContext('consoleWantsApp()',routeContext));
+routeContext.history.replaceState=(a,b,url)=>{routeHistory.push(url);routeContext.location.search='?'+url.split('?')[1]};
+for(const retired of ['reliability','planner','planning']){routeContext.location.search='?view='+retired;assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'dashboard');assert.equal(routeHistory.at(-1),'/?app=pidailey')}
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
 console.log('PASS: hosted and generated Modules launcher, private native button and public direct link with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
 // The actual hosted/generated shell has the same role-gated grouped navigation
@@ -478,19 +487,19 @@ for(const markup of [staticModuleTemplate,hostedModules]){
  assert(shell.includes('id="section-menu"'));assert(shell.includes('aria-expanded="false"'));assert(shell.includes('aria-controls="section-nav"'));assert(shell.includes('id="section-sidebar" data-menu-open="false"'));
  assert(shell.includes('<p class="nav-label">Workflow</p>'));assert(shell.includes('<p class="nav-label">Monitoring</p>'));assert(shell.includes('<p class="nav-label">Settings</p>'));assert.equal((shell.match(/id="refresh" title=/g)||[]).length,1);
  assert(!shell.includes('title="Queue a source sync">Sync</button>'));assert(shell.includes('id="lock-studio"'));assert(shell.includes('id="lock-mobile"'));
- const markupTabs=[...shell.matchAll(/<button data-tab="([^"]+)"([^>]*)>/g)];assert.equal(markupTabs.length,14);assert.equal(new Set(markupTabs.map(x=>x[1])).size,14);
+ const markupTabs=[...shell.matchAll(/<button data-tab="([^"]+)"([^>]*)>/g)];assert.equal(markupTabs.length,12);assert.equal(new Set(markupTabs.map(x=>x[1])).size,12);assert(!markupTabs.some(x=>['planner','reliability'].includes(x[1])));
  for(const row of markupTabs)if(!['dashboard','live','qa','users'].includes(row[1]))assert(row[2].includes('hidden'),row[1]+' visible before validated session');
 }
-for(const detail of ['#workflow-shell{--bg:#111820','grid-template-columns:216px minmax(0,1fr)','#workflow-shell .nav-group','#workflow-shell .sidebar[data-menu-open="true"] .nav{display:flex}','@media(max-width:860px)','@media(max-width:360px)','#workflow-shell .account select{flex:1 1 130px','min-height:44px','#workflow-shell .infra-table{max-width:100%','overflow-x:auto','font-variant-numeric:tabular-nums','#workflow-shell .primary','#workflow-shell :is(button,a,select,input,textarea,summary):focus-visible'])assert(css.includes(detail),detail);
+for(const detail of ['#workflow-shell{--bg:#000','grid-template-columns:216px minmax(0,1fr)','#workflow-shell .nav-group','#workflow-shell .sidebar[data-menu-open="true"] .nav{display:flex}','@media(max-width:860px)','@media(max-width:360px)','#workflow-shell .account select{flex:1 1 130px','min-height:44px','#workflow-shell .infra-table{max-width:100%','overflow-x:auto','font-variant-numeric:tabular-nums','#workflow-shell .primary','#workflow-shell :is(button,a,select,input,textarea,summary):focus-visible'])assert(css.includes(detail),detail);
 const navRoleCode=app.slice(app.indexOf('function mobileSections(){'),app.indexOf("document.addEventListener('click',e=>{let b"));
 const menuListenerCode=app.slice(app.indexOf("$('#section-menu')?.addEventListener"),app.indexOf("window.addEventListener('popstate'"));
-const roleIds=['dashboard','live','handoffs','assignments','recovery','qa','agents','planner','review','analytics','cloudflare','api','reliability','users'];
+const roleIds=['dashboard','live','handoffs','assignments','recovery','qa','agents','review','analytics','cloudflare','api','users'];
 const menuHarness=(width)=>{
  let focused=null;const listeners={},actions={},els={},buttons=roleIds.map(id=>({dataset:{tab:id},hidden:true,attrs:{},classList:{toggle(){}},closest:()=>({}),setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},focus(){focused=id}}));
- const groups=[buttons.slice(0,9),buttons.slice(9,13),buttons.slice(13)].map(arr=>({hidden:false,querySelectorAll:()=>arr}));
- const element=k=>els[k]??=({dataset:{menuOpen:'false'},attrs:{},hidden:false,textContent:'',innerHTML:'',classList:{toggle(){}},setAttribute(name,val){this.attrs[name]=val},focus(){focused=k},addEventListener(n,fn){actions[k+':'+n]=fn},insertAdjacentHTML(){},contains(x){return buttons.includes(x)||x===els['#section-menu']},querySelector(sel){return sel.includes('aria-current')?buttons.find(x=>x.attrs['aria-current']==='page'&&!x.hidden):buttons.find(x=>!x.hidden)}});
+ const groups=[buttons.slice(0,8),buttons.slice(8,11),buttons.slice(11)].map(arr=>({hidden:false,querySelectorAll:()=>arr}));
+ const element=k=>els[k]??=({dataset:{menuOpen:'false'},attrs:{},hidden:false,textContent:'',innerHTML:'',classList:{toggle(){}},setAttribute(name,val){this.attrs[name]=val},focus(){focused=k},addEventListener(n,fn){actions[k+':'+n]=fn},insertAdjacentHTML(position,content){this.innerHTML+=content},contains(x){return buttons.includes(x)||x===els['#section-menu']},querySelector(sel){return sel.includes('aria-current')?buttons.find(x=>x.attrs['aria-current']==='page'&&!x.hidden):buttons.find(x=>!x.hidden)}});
  const doc={activeElement:null,querySelectorAll(sel){if(sel==='.nav-group')return groups;if(sel==='[data-tab]')return buttons;return []},addEventListener(n,fn){listeners[n]=fn}};
- const stub=()=>'',ctx=vm.createContext({window:{matchMedia:q=>({matches:width<=860}),innerWidth:width},document:doc,$:element,appOpen:true,studioLocked:false,tab:'api',accessMode:'owner',data:{workspace:{runs:[]},profiles:[],access:'owner'},profile:'fixture',STUDIO_NAMES:{agents:'Agent control center',planner:'Planning desk',review:'Video review',reliability:'Reliability & providers'},esc:String,fmt:String,monitorAccess(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},monitorNativeAccess(){return ctx.accessMode==='owner'||ctx.data?.monitorAccess==='full'},current:stub,live:stub,handoffs:stub,assignments:stub,recovery:stub,qa:stub,analytics:stub,cloudflare:stub,apiMonitor:stub,users:stub,agents:stub,planner:stub,review:stub,reliability:stub,nativeStatusCard:stub,refreshInfra(){},refreshMonitorPermissions(){},relevantReliability(){},requestAnimationFrame(){},drawGraph(){}});
+ const stub=()=>'',ctx=vm.createContext({window:{matchMedia:q=>({matches:width<=860}),innerWidth:width},document:doc,$:element,appOpen:true,studioLocked:false,tab:'api',accessMode:'owner',data:{workspace:{runs:[]},profiles:[],access:'owner'},profile:'fixture',STUDIO_NAMES:{agents:'Agent control center',review:'Video review'},esc:String,fmt:String,monitorAccess(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},monitorNativeAccess(){return ctx.accessMode==='owner'||ctx.data?.monitorAccess==='full'},current:stub,live:stub,handoffs:stub,assignments:stub,recovery:stub,qa:stub,analytics:stub,cloudflare:stub,apiMonitor:stub,users:stub,agents:stub,review:stub,securityControls:()=>'<p>owner-security-fixture</p>',checkpointControls:()=>'<p>owner-checkpoint-fixture</p>',nativeStatusCard:stub,refreshInfra(){},refreshMonitorPermissions(){},relevantOwnerMaintenance(){},requestAnimationFrame(){},drawGraph(){}});
  // No review video exists in this fixture.
  ctx.$=k=>k==='#reviewPlayer'?null:element(k);vm.runInContext(navRoleCode,ctx);vm.runInContext(menuListenerCode,ctx);
  return {ctx,buttons,groups,els,element,actions,listeners,focus:()=>focused}
@@ -507,6 +516,10 @@ for(const width of [320,375,390,1440]){
  if(width<=860){assert.equal(h.focus(),'api');assert.equal(h.element('#section-sidebar').dataset.menuOpen,'true');let prevented=false;h.listeners.keydown({key:'Escape',preventDefault(){prevented=true}});assert(prevented);assert.equal(h.element('#section-menu').attrs['aria-expanded'],'false');assert.equal(h.focus(),'#section-menu');h.actions['#section-menu:click']();h.listeners.click({target:{}});assert.equal(h.element('#section-menu').attrs['aria-expanded'],'false');h.actions['#section-menu:click']();vm.runInContext("setSectionMenu(false,'heading')",h.ctx);assert.equal(h.focus(),'#heading')}
  else assert.equal(h.element('#section-sidebar').dataset.menuOpen,'false');
  h.ctx.tab='dashboard';vm.runInContext('render()',h.ctx);assert.equal(h.element('#refresh').hidden,false);assert.equal(h.element('#refresh').textContent,'Sync now');
+ h.ctx.tab='users';vm.runInContext('render()',h.ctx);assert(h.element('#body').innerHTML.includes('owner-security-fixture'));assert(!h.element('#body').innerHTML.includes('owner-checkpoint-fixture'));
+ h.ctx.tab='recovery';vm.runInContext('render()',h.ctx);assert(h.element('#body').innerHTML.includes('owner-checkpoint-fixture'));assert(!h.element('#body').innerHTML.includes('owner-security-fixture'));
+ for(const retired of ['reliability','planner']){h.ctx.tab=retired;vm.runInContext('render()',h.ctx);assert.equal(h.ctx.tab,'dashboard');assert.equal(h.element('#heading').textContent,'Pipeline')}
+ h.ctx.accessMode='drive';h.ctx.tab='users';vm.runInContext('render()',h.ctx);assert(!h.element('#body').innerHTML.includes('owner-security-fixture'));
 }
 console.log('PASS: grouped role-filtered control-panel navigation; 320/375/390 disclosure and focus, Escape/outside close and desktop state, single workflow refresh and monitor-specific controls.');
 
@@ -601,7 +614,7 @@ for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCo
 }
 console.log('PASS: hosted and generated lock entrypoints reject unknown/stale/legacy email challenges and gate local filename/size/content, preserve invalid selection, guide iOS rename, allow owner switching, retry lost transport with same attempt proof, and accept old/new valid files.');
 
-assert(app.includes('Login security'));
+assert(!app.includes('Login security notices'));
 
 // A cached direct Worker link may still reach the old ?module route.
  // It is an explicit link-only landing page: no restoration, logout,
