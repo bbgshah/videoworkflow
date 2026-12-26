@@ -89,7 +89,11 @@ At most three pending login notices per recipient per sync are attempted;
 pre-authorization and over-48-hour pending login notices are cancelled on a
 bounded age sweep. Ambiguous or interrupted delivery is never automatically
 resent. Accepted means Gmail accepted the message, not that it was read or
-even delivered. The owner-only Reliability card shows aggregate **Login
-security** counts only, without recipient or session data. No actual key,
+even delivered. The owner-only Reliability card separately shows aggregate **Login
+security** pending, in-flight and uncertain counts (all ages), and accepted
+count and last Gmail acceptance within the displayed period. Pending is
+not accepted; acceptance is not proof of inbox delivery. An older backend
+without these fields displays them as unknown. No recipient or session data
+is exposed. No actual key,
 proof, session token, IP address, private file, other account or analytics
 is included in the notice or its private journal.

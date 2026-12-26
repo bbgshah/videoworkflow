@@ -131,19 +131,31 @@ try{
  assert(!JSON.stringify(reliability.providerRegistry).includes('malicious'));
  assert.equal(reliability.mailDelivery.available,true);
  assert.equal(reliability.mailDelivery.totals.sent,0);
+ assert.deepEqual(reliability.mailDelivery.loginSecurity,{accepted:0,lastAccepted:null,unresolved:{pending:0,sending:0,uncertain:0}});
  const mailInsert=raw.prepare('INSERT INTO project_mail_events(event_key,profile,recipient,kind,template_version,status,created,updated,message_id) VALUES(?,?,?,?,?,?,?,?,?)');
- const mailAt=new Date().toISOString();
+ const mailAt=new Date().toISOString(),loginAt=new Date(Date.now()-5*60000).toISOString(),earlierLoginAt=new Date(Date.now()-3600000).toISOString(),oldMailAt='2020-01-01T00:00:00Z';
  mailInsert.run('private-ref-1','private-profile','private@example.test','welcome',1,'sent',mailAt,mailAt,'private-provider-message');
- mailInsert.run('private-ref-login','other-private-profile','other-private@example.test','drive_login',1,'sent',mailAt,mailAt,'other-private-provider-message');
+ // Multiple accepted logins from different profiles and separate ages;
+ // the latest welcome must not masquerade as the latest accepted login.
+ mailInsert.run('private-ref-login','other-private-profile','other-private@example.test','drive_login',1,'sent',loginAt,loginAt,'other-private-provider-message');
+ mailInsert.run('private-ref-login-earlier','private-profile','private@example.test','drive_login',1,'sent',earlierLoginAt,earlierLoginAt,'private-provider-message-earlier');
+ mailInsert.run('private-ref-login-outside-period','private-profile','private@example.test','drive_login',1,'sent',oldMailAt,oldMailAt,'private-provider-message-old');
+ // Open counts include every unresolved age and remain separate from
+ // historical accepted or cancelled entries and other mail kinds.
+ for(const [n,status,at] of [[1,'pending',mailAt],[2,'pending',oldMailAt],[3,'sending',oldMailAt],[4,'uncertain',mailAt],[5,'uncertain',oldMailAt],[6,'cancelled',mailAt]]){
+  mailInsert.run('private-ref-login-open-'+n,'private-profile','private@example.test','drive_login',1,status,at,at,null);
+ }
  mailInsert.run('private-ref-2','private-profile','private@example.test','run_update',1,'uncertain',mailAt,mailAt,null);
  mailInsert.run('private-ref-3','private-profile','private@example.test','key_replaced',1,'sending','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z',null);
  reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
- assert.equal(reliability.mailDelivery.totals.sent,2);
+ assert.equal(reliability.mailDelivery.totals.sent,3);
  assert.equal(reliability.mailDelivery.acceptedByKind.welcome,1);
- assert.equal(reliability.mailDelivery.acceptedByKind.drive_login,1);
+ assert.equal(reliability.mailDelivery.acceptedByKind.drive_login,2);
+ assert.deepEqual(reliability.mailDelivery.loginSecurity,{accepted:2,lastAccepted:loginAt,unresolved:{pending:2,sending:1,uncertain:2}});
  assert.equal(reliability.mailDelivery.lastAccepted,mailAt);
- assert.equal(reliability.mailDelivery.unresolved.uncertain,1);
- assert.equal(reliability.mailDelivery.unresolved.sending,1);
+ assert.deepEqual(reliability.mailDelivery.unresolved,{pending:2,sending:2,uncertain:3});
+ assert.equal(reliability.mailDelivery.totals.pending,1);
+ assert.equal(reliability.mailDelivery.totals.uncertain,2);
  assert.equal(reliability.mailDelivery.totals.sending,0);
  for(const secret of ['private-ref','private-profile','private@example.test','private-provider-message'])assert(!JSON.stringify(reliability.mailDelivery).includes(secret));
  assert(reliability.queue.failed>=3);assert(reliability.queue.deadLetter.some(j=>j.source==='github'));assert.equal(reliability.quota.status,'unknown');
@@ -185,6 +197,7 @@ try{
  raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profile.id,profile.email,await hash(newProof),'fixture-root','fixture-key',date);
  const dLogin=await(await req('/auth/drive-unlock','POST',{email:profile.email,proof:newProof})).json();
  assert.equal(dLogin.access,'drive');const driveHeaders={authorization:'Bearer '+dLogin.token};
+ const driveMailDash=await(await req('/api/dashboard','GET',null,driveHeaders)).json();assert(!Object.hasOwn(driveMailDash,'mailDelivery'));assert(!JSON.stringify(driveMailDash).includes('loginSecurity'));
  for(const path of ['/api/reliability','/api/reliability/checkpoint?id='+checkpoint.id,'/api/drive-key/rotations','/api/planner-drafts?profile='+profile.id])assert.equal((await req(path,'GET',null,driveHeaders)).status,403);
  for(const path of ['/api/security/revoke','/api/security/rotate-owner','/api/reliability/retry','/api/drive-key/rotate','/api/planner-drafts'])assert.equal((await req(path,'POST',{confirmed:true},driveHeaders)).status,403);
  assert.equal((await req('/api/drive-key/rotations','GET',null,ownerHeaders())).status,200);

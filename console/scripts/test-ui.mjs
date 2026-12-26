@@ -142,6 +142,22 @@ vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{
 const emailView=vm.runInContext('reliability()',dctx);
 assert(emailView.includes('Project email delivery'));assert(emailView.includes('Acceptance is not a delivery/read receipt'));
 assert(emailView.includes('never automatically resent'));
+assert(emailView.includes('Login-specific journal details are not yet available'));
+assert(emailView.includes('— Login pending'));assert(emailView.includes('Last login accepted by Gmail: Unknown'));
+// Actual generated Reliability view consumes only aggregate login fields.
+vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:5,cancelled:0},acceptedByKind:{welcome:3,drive_login:2},unresolved:{pending:4,sending:5,uncertain:7},loginSecurity:{accepted:2,lastAccepted:"2026-12-26T10:43:09Z",unresolved:{pending:3,sending:4,uncertain:5},recipient:"not-rendered@example.test"}}}',dctx);
+const loginView=vm.runInContext('reliability()',dctx);
+assert(loginView.includes('3 Login pending'));assert(loginView.includes('4 Login in flight'));assert(loginView.includes('5 Login uncertain'));assert(loginView.includes('2 Login accepted in period'));
+assert(loginView.includes('Last login accepted by Gmail: 2026-12-26T10:43:09Z'));
+assert(loginView.includes('Pending means not yet accepted by Gmail'));
+assert(loginView.includes('Acceptance is not inbox delivery or a read receipt'));
+assert(!loginView.includes('not-rendered@example.test'));assert(!loginView.includes('Login-specific journal details are not yet available'));
+vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",loginSecurity:{accepted:0,lastAccepted:null,unresolved:{pending:0,sending:0,uncertain:0}}}}',dctx);
+const emptyLoginView=vm.runInContext('reliability()',dctx);
+assert(emptyLoginView.includes('0 Login pending'));assert(emptyLoginView.includes('0 Login accepted in period'));assert(emptyLoginView.includes('Last login accepted by Gmail: None in this period'));
+vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",loginSecurity:{accepted:1,lastAccepted:"invalid",unresolved:{pending:0,sending:0,uncertain:0}}}}',dctx);
+assert(vm.runInContext('reliability()',dctx).includes('Last login accepted by Gmail: Unknown'));
+console.log('PASS: login-specific aggregate status, old-backend unknown state, no inbox claim or recipient rendering.');
 vm.runInContext('relay={sources:[{source:"github",status:"failed",stale:true,cooldownUntil:"2099-01-01T00:00:00.000Z"}],githubObservation:{source:"coordinator",observedAt:"2026-12-26T03:33:00Z",head:"abcd1234"},queue:{deadLetter:[{source:"github",status:"failed",nextAttempt:"2099-01-01T00:00:00Z"}]}}',dctx);
 const cooldownUI=vm.runInContext('reliability()',dctx);
 assert(cooldownUI.includes('Cooling down'));assert(cooldownUI.includes('Verified connector fallback'));assert(cooldownUI.includes('abcd1234'));assert(!cooldownUI.includes('data-relay-retry="github"'));

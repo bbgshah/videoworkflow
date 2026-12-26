@@ -58,8 +58,12 @@ ownership must be verified by the coordinator immediately before actual sends.
 
 The owner-only Reliability & providers panel shows the last 30 UTC dates of
 journal counts and accepted messages by template, plus all unresolved pending,
-sending or uncertain events regardless of age. These are Gmail acceptance
-records, not delivery or read receipts. Missing/unavailable journal data never
-appears as zero. The panel has no recipient addresses, provider message IDs,
+sending or uncertain events regardless of age. **Login security notices**
+separately show queued (pending), in-flight and uncertain Drive sign-in
+notices, including older unresolved entries, and the count and last time
+Gmail accepted a login notice during the displayed period. These are
+journal aggregates, not individual sign-in or inbox records. Pending means
+not yet accepted. Gmail acceptance is not delivery or a read receipt. Missing/unavailable journal data and older backends without login-specific
+fields never appear as zero or a false last-login time. The panel has no recipient addresses, provider message IDs,
 raw event references, keys, content or retry/send control. No extra provider
 requests are made by viewing the journal.

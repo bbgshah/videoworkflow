@@ -460,16 +460,25 @@ async function mailDeliveryStatus(db){
  const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
  try{
   const rows=(await db.prepare("SELECT kind,status,COUNT(*) n,MAX(updated) last FROM project_mail_events WHERE status IN ('pending','sending','sent','uncertain','cancelled') AND updated>=? GROUP BY kind,status").bind(since).all()).results;
-  let lastAccepted=null;
+  let lastAccepted=null,lastLoginAccepted=null;
   for(const r of rows){
    if(!Object.hasOwn(kinds,r.kind)||!Object.hasOwn(totals,r.status)||!Number.isSafeInteger(r.n)||r.n<0)continue;
    totals[r.status]+=r.n;
-   if(r.status==='sent'){kinds[r.kind]+=r.n;if(isTime(r.last)&&(!lastAccepted||Date.parse(r.last)>Date.parse(lastAccepted)))lastAccepted=r.last}
+   if(r.status==='sent'){
+    kinds[r.kind]+=r.n;
+    if(isTime(r.last)&&(!lastAccepted||Date.parse(r.last)>Date.parse(lastAccepted)))lastAccepted=r.last;
+    if(r.kind==='drive_login'&&isTime(r.last)&&(!lastLoginAccepted||Date.parse(r.last)>Date.parse(lastLoginAccepted)))lastLoginAccepted=r.last;
+   }
   }
-  const unresolved=(await db.prepare("SELECT status,COUNT(*) n FROM project_mail_events WHERE status IN ('pending','sending','uncertain') GROUP BY status").all()).results;
-  const open={pending:0,sending:0,uncertain:0};
-  for(const r of unresolved)if(Object.hasOwn(open,r.status)&&Number.isSafeInteger(r.n)&&r.n>=0)open[r.status]=r.n;
-  return {available:true,since,totals,acceptedByKind:kinds,lastAccepted,unresolved:open};
+  // The existing all-age aggregate now groups by kind as well as status.
+  // This keeps the same two journal reads, with no event or recipient rows.
+  const unresolved=(await db.prepare("SELECT kind,status,COUNT(*) n FROM project_mail_events WHERE status IN ('pending','sending','uncertain') GROUP BY kind,status").all()).results;
+  const open={pending:0,sending:0,uncertain:0},loginOpen={pending:0,sending:0,uncertain:0};
+  for(const r of unresolved)if(Object.hasOwn(open,r.status)&&Number.isSafeInteger(r.n)&&r.n>=0){
+   open[r.status]+=r.n;
+   if(r.kind==='drive_login')loginOpen[r.status]+=r.n;
+  }
+  return {available:true,since,totals,acceptedByKind:kinds,lastAccepted,unresolved:open,loginSecurity:{accepted:kinds.drive_login,lastAccepted:lastLoginAccepted,unresolved:loginOpen}};
  }catch{return {available:false}}
 }
 async function reliabilityStatus(env){
