@@ -12,18 +12,23 @@ const sources=['github','drive','cloudflare'];
 const hasScopedCloudflareToken=env=>typeof env.CLOUDFLARE_READ_TOKEN==='string'&&env.CLOUDFLARE_READ_TOKEN.length>=20;
 const composioConfigured=env=>!!(typeof env.COMPOSIO_API_KEY==='string'&&env.COMPOSIO_API_KEY.length>16&&typeof env.COMPOSIO_USER_ID==='string'&&env.COMPOSIO_USER_ID.trim()&&connectionID(env));
 export function configured(env,source){return source==='github'||(source==='cloudflare'&&!!accountID(env)&&(hasScopedCloudflareToken(env)||composioConfigured(env)))||(source==='drive'&&composioConfigured(env));}
-async function readJson(url,options={},fetcher=fetch){
+export async function readJson(url,options={},fetcher=fetch,maxLength=1500000){
  const r=await fetcher(url,{...options,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(25000)});
  if(!r.ok){
-  // GitHub explicitly signals rate-limit exhaustion with its remaining header;
-  // ordinary permission-denial 403s are terminal, never bypassed.
-  const limited=r.status===403&&r.headers.get('x-ratelimit-remaining')==='0',err=Error('Provider returned HTTP '+(limited?429:r.status));
+  // GitHub primary or explicit secondary throttling. A bare permission
+  // denial remains terminal; only a valid retry directive on GitHub can turn
+  // a 403 into bounded backoff (never alternate access or credentials).
   const retry=r.headers.get('retry-after'),reset=Number(r.headers.get('x-ratelimit-reset'));
-  if(retry){const ms=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now();if(Number.isFinite(ms)&&ms>0)err.retryAfterMs=ms}
+  const rawDelay=retry?(/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now()):NaN;
+  const delay=Number.isFinite(rawDelay)&&rawDelay>0&&Number.isFinite(new Date(Date.now()+rawDelay).getTime())?rawDelay:0;
+  const githubHost=['api.github.com','raw.githubusercontent.com'].includes(new URL(url).hostname);
+  const limited=r.status===403&&(r.headers.get('x-ratelimit-remaining')==='0'||(githubHost&&delay>0));
+  const err=Error('Provider returned HTTP '+(limited?429:r.status));
+  if(delay)err.retryAfterMs=delay;
   if((limited||r.status===429)&&Number.isFinite(reset)&&reset*1000>Date.now())err.retryAfterMs=Math.max(err.retryAfterMs||0,reset*1000-Date.now());
   throw err;
  }
- const body=await r.text();if(body.length>1500000)throw Error('Provider response exceeds safety limit');
+ const body=await r.text();if(body.length>maxLength)throw Error('Provider response exceeds safety limit');
  try{return JSON.parse(body)}catch{throw Error('Invalid provider response')}
 }
 const GIT_SHA=/^[a-f0-9]{40}$/;

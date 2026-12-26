@@ -38,6 +38,47 @@ for(const malformed of [
 await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>fake({error:'unauthorized'},403)));
 const reset=Math.ceil(Date.now()/1000)+3600;
 await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>new Response('{}',{status:429,headers:{'x-ratelimit-reset':String(reset)}})),e=>e.retryAfterMs>3590000);
+// Immutable raw file reads share metadata rate-limit classification, deadline
+// propagation, and timeout; the stricter original 500k file bound remains.
+const rawFailure=(status,headers)=>async(url,opts)=>{
+ if(url.endsWith('/artifacts.json')){
+  assert.equal(opts.redirect,'error');assert.equal(opts.cache,'no-store');assert(opts.signal instanceof AbortSignal);
+  return new Response('{}',{status,headers});
+ }
+ return gh(url,opts);
+};
+await assert.rejects(githubReconcile(DB,githubSnapshot,rawFailure(429,{'Retry-After':'3600'})),e=>e.message.includes('HTTP 429')&&e.retryAfterMs>=3600000);
+await assert.rejects(githubReconcile(DB,githubSnapshot,rawFailure(403,{'x-ratelimit-remaining':'0','x-ratelimit-reset':String(Math.ceil(Date.now()/1000)+7200)})),e=>e.message.includes('HTTP 429')&&e.retryAfterMs>7190000);
+await assert.rejects(githubReconcile(DB,githubSnapshot,rawFailure(403,{})),e=>e.message.includes('HTTP 403')&&!e.retryAfterMs);
+await assert.rejects(githubReconcile(DB,githubSnapshot,rawFailure(403,{'Retry-After':'1800','x-ratelimit-remaining':'5'})),e=>e.message.includes('HTTP 429')&&e.retryAfterMs>=1800000);
+await assert.rejects(githubReconcile(DB,githubSnapshot,async(url,opts)=>{
+ if(url.endsWith('/state.json'))return new Response('{}',{status:429,headers:{'Retry-After':'180'}});
+ if(url.endsWith('/artifacts.json')){await new Promise(r=>setTimeout(r,10));return new Response('{}',{status:429,headers:{'Retry-After':'7200'}})}
+ return gh(url,opts);
+}),e=>e.message.includes('HTTP 429')&&e.retryAfterMs>=7200000);
+await assert.rejects(githubReconcile(DB,githubSnapshot,async(url,opts)=>{
+ if(url.endsWith('/state.json'))return new Response('{}',{status:404});
+ if(url.endsWith('/artifacts.json'))return new Response('{}',{status:429,headers:{'Retry-After':'3600'}});
+ return gh(url,opts);
+}),e=>e.message.includes('HTTP 429')&&e.retryAfterMs>=3600000);
+
+
+await assert.rejects(githubReconcile(DB,githubSnapshot,async(url,opts)=>url.endsWith('/artifacts.json')?new Response(' '.repeat(500001)):gh(url,opts)),/exceeds safety limit/);
+// Enforce the exact existing bound. A complete 15-run snapshot needs 34
+// reads; 16 entries fail after only four metadata reads with no file reads.
+let total=15,bulkCalls=0;
+const bulk=async(url,opts)=>{
+ const u=new URL(url);bulkCalls++;
+ if(u.pathname.endsWith('/git/trees/'+runsTree))return fake({sha:runsTree,truncated:false,tree:Array.from({length:total},(_,i)=>({path:'test-'+i,type:'tree',mode:'040000',sha:runTree}))});
+ if(u.hostname==='raw.githubusercontent.com'){
+  const run=u.pathname.split('/').at(-2);
+  return fake(u.pathname.endsWith('state.json')?{...data,run,revision:1}:{artifacts:[]});
+ }
+ return gh(url,opts);
+};
+const full=await githubReconcile(DB,githubSnapshot,bulk);assert.equal(full.runs.length,15);assert.equal(bulkCalls,34);
+total=16;bulkCalls=0;await assert.rejects(githubReconcile(DB,githubSnapshot,bulk),/too large/);assert.equal(bulkCalls,4);
+
 
 const before=await nativeStatus(env);assert.equal(before.sources[1].status,'needs_setup');
 const jobs=await queueNative(env,['github','drive','cloudflare'],123);

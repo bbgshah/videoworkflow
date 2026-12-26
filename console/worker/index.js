@@ -3,7 +3,7 @@
 import studio,{ingest,deliverPush,applyRoster,driveDashboard,validateSnapshot} from './studio.js';
 import {driveKeyApi} from './drive-key.js';
 import {plannerDraftApi} from './planner-drafts.js';
-import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown} from './native-sync.js';
+import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
 const iso=()=>new Date().toISOString();
@@ -148,8 +148,21 @@ async function githubSnapshot(db,event,fetcher=fetch){
  const oldRow=await db.prepare("SELECT payload FROM workspace WHERE id='workflow'").first();
  const old=oldRow?JSON.parse(oldRow.payload):{runs:[],qa:{}},map=new Map((old.runs||[]).map(s=>[s.run,s])),qa={...(old.qa||{})};let changed=false;
  for(const run of event.runs){
-  const fetchFile=async file=>{const url='https://raw.githubusercontent.com/bbgshah/videoworkflow/'+event.sha+'/runs/'+encodeURIComponent(run)+'/'+file;const r=await fetcher(url,{redirect:'error',cache:'no-store',headers:{'User-Agent':'Pidailey-Studio-Webhook/1.0'}});if(!r.ok)throw Error('GitHub state read '+r.status);const raw=await r.text();if(raw.length>500000)throw Error('GitHub file too large');return JSON.parse(raw)};
-  const [state,art]=await Promise.all([fetchFile('state.json'),fetchFile('artifacts.json')]);
+  const fetchFile=file=>readJson('https://raw.githubusercontent.com/bbgshah/videoworkflow/'+event.sha+'/runs/'+encodeURIComponent(run)+'/'+file,{headers:{'User-Agent':'Pidailey-Studio-Webhook/1.0'}},fetcher,500000);
+  const pair=await Promise.allSettled([fetchFile('state.json'),fetchFile('artifacts.json')]);
+  const errors=pair.filter(x=>x.status==='rejected').map(x=>x.reason);
+  if(errors.length){
+   // Both immutable reads were already started. Keep the longest explicit
+   // retry horizon from the pair rather than the first response to settle.
+   const rateLimited=errors.find(e=>String(e?.message).includes('HTTP 429'));
+   if(rateLimited){
+    rateLimited.retryAfterMs=Math.max(0,...errors.map(e=>Number.isFinite(e?.retryAfterMs)?e.retryAfterMs:0));
+    throw rateLimited;
+   }
+   const ranked=errors.filter(e=>Number.isFinite(e?.retryAfterMs)&&e.retryAfterMs>0&&/HTTP (408|5[0-9]{2})/.test(String(e?.message))).sort((a,b)=>b.retryAfterMs-a.retryAfterMs);
+   throw ranked[0]||errors[0];
+  }
+  const [state,art]=pair.map(x=>x.value);
   if(state.run!==run||!Number.isSafeInteger(state.revision)||state.revision<1||!state.steps||typeof state.steps!=='object'||Array.isArray(state.steps)||Object.keys(state.steps).length>12||!Array.isArray(art.artifacts)||art.artifacts.length>250)throw Error('Invalid GitHub run state');
   const previous=map.get(run);if(previous&&state.revision<previous.revision)throw Error('GitHub revision regressed');
   const {topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url}=state;const artifacts=art.artifacts.map(({type,file,location,verified,duration})=>({type,file,location,verified,duration}));
