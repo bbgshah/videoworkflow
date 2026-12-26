@@ -19,13 +19,17 @@ const queue=(id,payload,at=new Date().toISOString())=>raw.prepare("INSERT INTO s
 const status=id=>raw.prepare('SELECT status,attempts,next_attempt,payload,failure_kind,result FROM sync_inbox WHERE id=?').get(id);
 const workflow=()=>JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload);
 const actualFetch=globalThis.fetch;
-let branch=shaA,listing=['example'],readCount=0,providerCalls=0,httpError=0,retryHeader='300',immutableState={...run};
+let branch=shaA,listing=['example'],readCount=0,providerCalls=0,httpError=0,retryHeader='300',immutableState={...run},badRunsTree=null;
+const rootTree='e'.repeat(40),runsTree='f'.repeat(40);
 const githubFetch=async url=>{
  const u=new URL(url);providerCalls++;
  if(httpError)return Response.json({error:'unavailable'},{status:httpError,headers:httpError===429?{'Retry-After':retryHeader}:{}});
  if(u.hostname==='api.github.com'){
-  if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:branch}});
-  assert.equal(u.searchParams.get('ref'),branch);return Response.json(listing.map(name=>({name,type:'dir'})));
+  if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:branch,type:'commit'}});
+  if(u.pathname.endsWith('/git/commits/'+branch))return Response.json({sha:branch,tree:{sha:rootTree}});
+  if(u.pathname.endsWith('/git/trees/'+rootTree))return Response.json({sha:rootTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'runs',sha:runsTree}]});
+  if(u.pathname.endsWith('/git/trees/'+runsTree))return Response.json(badRunsTree||{sha:runsTree,truncated:false,tree:listing.map(path=>({path,type:'tree',mode:'040000',sha:'1'.repeat(40)}))});
+  throw Error('Unexpected GitHub request');
  }
  assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.includes('/'+branch+'/runs/example/'));readCount++;
  return Response.json(u.pathname.endsWith('/state.json')?immutableState:{artifacts:[]});
@@ -36,6 +40,11 @@ try{
  let at=new Date().toISOString();
  queue('coord-start',{runs:[run],qa:{},roster:[profile],drives:[{...profile,files:[]}],githubHead:shaA,observedAt:at},at);
  await processInbox(env);assert.equal(status('coord-start').status,'done');assert.equal(workflow().runs.length,1);
+ // Malformed/truncated or nonregular runs trees cannot imply deletion.
+ branch=shaB;badRunsTree={sha:runsTree,truncated:true,tree:[]};
+ queue('native:github:truncated-tree',{native:'github'});await processInbox(env);
+ assert.equal(status('native:github:truncated-tree').status,'failed');assert.equal(workflow().runs.length,1);
+ badRunsTree=null;branch=shaA;
  assert.equal((await req('/api/request','POST',{kind:'render_backend',value:'internal',profile:profile.id,run:run.run,revision:1,confirmed:true},ownerHeaders())).status,200);
  const pending=raw.prepare("SELECT id FROM requests WHERE status='pending'").get().id;
  const eventId=raw.prepare('SELECT id FROM handoffs LIMIT 1').get().id;
@@ -52,6 +61,15 @@ try{
  branch=shaB;listing=[];
  assert.equal((await signedHook(hookEvent,deletionID)).status,202);await processInbox(env);
  assert.equal(status('github:'+deletionID).status,'done');assert.equal(workflow().runs.length,0);assert.equal(readCount,0);
+ const observation=()=>JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='github_observation'").get().payload);
+ const nativeProof=observation().nativeEvidence;assert.equal(nativeProof.schema,1);assert.equal(nativeProof.runsTree,runsTree);assert.match(nativeProof.projectionSha256,/^[a-f0-9]{64}$/);
+ // Same-head stamped coordinator enrichment preserves trusted proof; injected
+ // evidence cannot overwrite the verified tree or survive a changed commit.
+ const cacheAt=new Date().toISOString();queue('coord-same-tree',{runs:[],githubHead:shaB,observedAt:cacheAt,nativeEvidence:{schema:1,runsTree:'2'.repeat(40)}},cacheAt);
+ await processInbox(env);assert.equal(status('coord-same-tree').status,'done');assert.deepEqual(observation().nativeEvidence,nativeProof);
+ let cachedCalls=providerCalls;queue('native:github:cache-tree',{native:'github'});await processInbox(env);
+ assert.equal(status('native:github:cache-tree').status,'done');assert.equal(providerCalls-cachedCalls,1);
+
  assert.equal(raw.prepare('SELECT status FROM requests WHERE id=?').get(pending).status,'cancelled');
  assert.equal(raw.prepare('SELECT status FROM push_deliveries WHERE event_id=?').get(eventId).status,'failed');
  let dash=await(await req('/api/dashboard','GET',null,ownerHeaders())).json();
@@ -159,7 +177,7 @@ try{
  const badAt=new Date().toISOString();queue('coord-inconsistent',{runs:[],githubHead:shaC,observedAt:badAt},badAt);await processInbox(env);
  assert.equal(status('coord-inconsistent').status,'failed');assert.equal(workflow().runs.length,1);
  const validAt=new Date().toISOString();queue('coord-delete',{runs:[],githubHead:'d'.repeat(40),observedAt:validAt},validAt);await processInbox(env);
- assert.equal(status('coord-delete').status,'done');assert.equal(workflow().runs.length,0);
+ assert.equal(status('coord-delete').status,'done');assert.equal(workflow().runs.length,0);assert(!('nativeEvidence' in observation()));
  // Drive key actions remain owner-only, and only explicit owner confirmation
  // creates a simulated rotation request. No real external operation occurs.
  raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profile.id,profile.email,await hash(newProof),'fixture-root','fixture-key',date);

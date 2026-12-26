@@ -88,7 +88,14 @@ assert.equal(raw.prepare("SELECT COUNT(*) n FROM sync_inbox WHERE id LIKE 'githu
 const orig=globalThis.fetch;
 globalThis.fetch=async(url,opts)=>{
  const u=new URL(url);assert.equal(opts.redirect,'error');
- if(u.hostname==='api.github.com'){if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:event.after}});return Response.json([{type:'dir',name:'example'}]);}
+ if(u.hostname==='api.github.com'){
+  const rt='b'.repeat(40),runs='c'.repeat(40);
+  if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({ref:'refs/heads/main',object:{sha:event.after,type:'commit'}});
+  if(u.pathname.endsWith('/git/commits/'+event.after))return Response.json({sha:event.after,tree:{sha:rt}});
+  if(u.pathname.endsWith('/git/trees/'+rt))return Response.json({sha:rt,truncated:false,tree:[{type:'tree',mode:'040000',path:'runs',sha:runs}]});
+  if(u.pathname.endsWith('/git/trees/'+runs))return Response.json({sha:runs,truncated:false,tree:[{type:'tree',mode:'040000',path:'example',sha:'d'.repeat(40)}]});
+  throw Error('Unexpected GitHub request');
+ }
  assert(url.startsWith('https://raw.githubusercontent.com/bbgshah/videoworkflow/'+event.after+'/runs/example/'));return Response.json(url.endsWith('state.json')?{...run,revision:2,steps:{...run.steps,'09-render-qa':{state:'done'}}}:{artifacts:[]})
 };
 try{await processInbox(hookEnv)}finally{globalThis.fetch=orig}

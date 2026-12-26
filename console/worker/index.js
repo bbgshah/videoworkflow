@@ -152,8 +152,8 @@ async function githubSnapshot(db,event,fetcher=fetch){
   const [state,art]=await Promise.all([fetchFile('state.json'),fetchFile('artifacts.json')]);
   if(state.run!==run||!Number.isSafeInteger(state.revision)||state.revision<1||!state.steps||typeof state.steps!=='object'||Array.isArray(state.steps)||Object.keys(state.steps).length>12||!Array.isArray(art.artifacts)||art.artifacts.length>250)throw Error('Invalid GitHub run state');
   const previous=map.get(run);if(previous&&state.revision<previous.revision)throw Error('GitHub revision regressed');
-  const {topic,format,version,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url}=state;const artifacts=art.artifacts.map(({type,file,location,verified,duration})=>({type,file,location,verified,duration}));
-  const next={run,topic,format,version,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,artifacts};
+  const {topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url}=state;const artifacts=art.artifacts.map(({type,file,location,verified,duration})=>({type,file,location,verified,duration}));
+  const next={run,topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,artifacts};
   if(previous&&JSON.stringify(previous)===JSON.stringify(next))continue;
   if(steps['09-render-qa']?.state!=='done'||previous?.steps?.['09-render-qa']?.state!=='done'||JSON.stringify(previous?.artifacts?.filter(a=>a.type==='final_video'))!==JSON.stringify(artifacts.filter(a=>a.type==='final_video')))delete qa[run];
   map.set(run,next);changed=true;
@@ -190,6 +190,12 @@ async function saveObservation(db,data,source){
  const t=iso(),payload={sha:data.githubHead,observedAt:data.observedAt,source,runs:data.runs.map(r=>({run:r.run,revision:r.revision}))};
  const prev=await githubObservation(db);
  if(prev&&Date.parse(prev.observedAt)>Date.parse(payload.observedAt))return;
+ // Only the trusted native/webhook tree reader can create this marker.
+ // A stamped coordinator observation of the same exact head may preserve it
+ // but cannot inject a new marker or carry it across a changed run/revision.
+ const evidence=(source==='native'||source==='webhook')?data.nativeEvidence:
+  prev?.sha===payload.sha&&Array.isArray(prev.runs)&&sameIDs(prev.runs,payload.runs)&&payload.runs.every(r=>prev.runs.some(p=>p.run===r.run&&p.revision===r.revision))?prev.nativeEvidence:null;
+ if(evidence?.schema===1&&typeof evidence.runsTree==='string'&&evidence.runsTree.length===40&&/^[a-f0-9]{40}$/.test(evidence.runsTree)&&typeof evidence.projectionSha256==='string'&&evidence.projectionSha256.length===64&&/^[a-f0-9]{64}$/.test(evidence.projectionSha256))payload.nativeEvidence={schema:1,runsTree:evidence.runsTree,projectionSha256:evidence.projectionSha256};
  await db.prepare("INSERT INTO workspace(id,payload,updated) VALUES('github_observation',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind(JSON.stringify(payload),t).run();
 }
 async function saveCheckpoint(db){

@@ -26,33 +26,69 @@ async function readJson(url,options={},fetcher=fetch){
  const body=await r.text();if(body.length>1500000)throw Error('Provider response exceeds safety limit');
  try{return JSON.parse(body)}catch{throw Error('Invalid provider response')}
 }
+const GIT_SHA=/^[a-f0-9]{40}$/;
+const gitSHA=s=>typeof s==='string'&&s.length===40&&GIT_SHA.test(s);
+const validRunID=s=>typeof s==='string'&&RUN.exec(s)?.[0]===s;
+const projectionDigest=async runs=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(runs)))),b=>b.toString(16).padStart(2,'0')).join('');
+const regularBlob=e=>e.type==='blob'&&['100644','100755'].includes(e.mode);
+const gitTree=e=>e.type==='tree'&&e.mode==='040000';
+function checkedTree(value,sha){
+ // Git tree modes distinguish regular files from untrusted symlinks/gitlinks;
+ // Contents API directory listings cannot reliably distinguish every type.
+ if(value?.sha!==sha||value.truncated!==false||!Array.isArray(value.tree)||value.tree.length>=1000)throw Error('GitHub tree unavailable or incomplete');
+ const seen=new Set();
+ for(const e of value.tree){
+  if(!e||typeof e.path!=='string'||!e.path||e.path.includes('/')||['.','..'].includes(e.path)||!gitSHA(e.sha)||seen.has(e.path))throw Error('Invalid or duplicate GitHub tree entry');
+  seen.add(e.path);
+ }
+ return value.tree;
+}
+async function matchesNativeEvidence(source,old,sha){
+ if(source?.sha!==sha||source.nativeEvidence?.schema!==1||!gitSHA(source.nativeEvidence.runsTree)||typeof source.nativeEvidence.projectionSha256!=='string'||!/^[a-f0-9]{64}$/.test(source.nativeEvidence.projectionSha256)||!Array.isArray(source.runs)||!Array.isArray(old?.runs)||old.runs.length!==source.runs.length||source.runs.length>15)return false;
+ if(new Set(source.runs.map(x=>x?.run)).size!==source.runs.length||new Set(old.runs.map(x=>x?.run)).size!==old.runs.length)return false;
+ return old.runs.every(r=>r&&validRunID(r.run)&&Number.isSafeInteger(r.revision)&&r.revision>0&&source.runs.some(x=>x?.run===r.run&&x.revision===r.revision))&&await projectionDigest(old.runs)===source.nativeEvidence.projectionSha256;
+}
 export async function githubReconcile(db,snapshot,fetcher=fetch){
  const observedAt=date(),headers={'User-Agent':'Pidailey-Studio/1.0','Accept':'application/vnd.github+json'};
- const ref=await readJson(GH+'/git/ref/heads/main',{headers},fetcher),sha=ref.object?.sha;
- if(!/^[a-f0-9]{40}$/.test(sha||''))throw Error('Invalid GitHub branch reference');
- const entries=await readJson(GH+'/contents/runs?ref='+sha,{headers},fetcher);
- if(!Array.isArray(entries)||entries.length>=1000)throw Error('GitHub run directory unavailable or incomplete');
- const runs=entries.filter(x=>x.type==='dir').map(x=>x.name);
- // Bound native subrequests for the Workers free-tier. A trusted coordinator can
- // still submit a complete authoritative snapshot of a larger collection.
- if(runs.length>15||!runs.every(x=>RUN.test(x))||new Set(runs).size!==runs.length)throw Error('Unexpected or too large GitHub run listing');
+ const ref=await readJson(GH+'/git/ref/heads/main',{headers},fetcher),sha=ref?.object?.sha;
+ if(!gitSHA(sha)||ref?.object?.type!=='commit'||ref?.ref!=='refs/heads/main')throw Error('Invalid GitHub branch reference');
  const source=await db.prepare("SELECT payload FROM workspace WHERE id='github_observation'").first();
  const current=await db.prepare("SELECT payload FROM workspace WHERE id='workflow'").first();
  let oldSource,old;try{oldSource=JSON.parse(source?.payload||'{}');old=JSON.parse(current?.payload||'{}')}catch{}
- let data;
- // The complete immutable commit and exact run set have already been read.
- // No additional raw-file reads on unchanged native observations.
- if(oldSource?.sha===sha&&Array.isArray(old?.runs)&&old.runs.length===runs.length&&old.runs.every(r=>runs.includes(r.run))){
+ let data,runsTree;const cached=await matchesNativeEvidence(oldSource,old,sha);
+ // A fresh branch check plus a previously validated exact immutable tree is
+ // sufficient on unchanged HEAD. Require the same complete run/revision set.
+ // Legacy, partial and mismatched observations never take this fast path.
+ if(cached){
+  runsTree=oldSource.nativeEvidence.runsTree;
   data={runs:old.runs,qa:old.qa||{}};
- }else if(!runs.length){data={runs:[],qa:{}}}
- else{
-  data=await snapshot(db,{sha,runs},fetcher);
-  data.runs=data.runs.filter(x=>runs.includes(x.run));
-  data.qa=Object.fromEntries(Object.entries(data.qa||{}).filter(([key])=>runs.includes(key)));
-  if(data.runs.length!==runs.length)throw Error('Incomplete immutable GitHub state');
+ }else{
+  const commit=await readJson(GH+'/git/commits/'+sha,{headers},fetcher);
+  if(commit?.sha!==sha||!gitSHA(commit.tree?.sha))throw Error('Invalid immutable GitHub commit');
+  const root=checkedTree(await readJson(GH+'/git/trees/'+commit.tree.sha,{headers},fetcher),commit.tree.sha);
+  const entry=root.find(e=>e.path==='runs');
+  if(!entry||!gitTree(entry))throw Error('Committed runs directory missing or not a tree');
+  runsTree=entry.sha;
+  const entries=checkedTree(await readJson(GH+'/git/trees/'+runsTree,{headers},fetcher),runsTree);
+  const runs=[];
+  for(const e of entries){
+   if(gitTree(e))runs.push(e.path);
+   else if(!regularBlob(e))throw Error('Unexpected nonregular entry in runs tree');
+  }
+  // Bound native subrequests (4 metadata + 2 per run <= 34). A trusted
+  // coordinator can still submit a larger complete authoritative snapshot.
+  if(runs.length>15||!runs.every(validRunID))throw Error('Unexpected or too large GitHub run listing');
+  if(!runs.length)data={runs:[],qa:{}};
+  else{
+   data=await snapshot(db,{sha,runs},fetcher);
+   data.runs=data.runs.filter(x=>runs.includes(x.run));
+   data.qa=Object.fromEntries(Object.entries(data.qa||{}).filter(([key])=>runs.includes(key)));
+   if(data.runs.length!==runs.length||new Set(data.runs.map(x=>x.run)).size!==runs.length)throw Error('Incomplete immutable GitHub state');
+  }
  }
  data.githubHead=sha;data.observedAt=observedAt;
- data.syncNote='Cloudflare native GitHub reconciliation · '+sha.slice(0,8)+(runs.length?'':' · no active runs');
+ data.nativeEvidence={schema:1,runsTree,projectionSha256:cached?oldSource.nativeEvidence.projectionSha256:await projectionDigest(data.runs)};
+ data.syncNote='Cloudflare native GitHub reconciliation · '+sha.slice(0,8)+(data.runs.length?'':' · no active runs')+(cached?' · immutable cache reused':'');
  return data;
 }
 async function accounts(env,toolkit,fetcher){

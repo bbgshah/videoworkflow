@@ -11,18 +11,30 @@ const env={DB},data={run:'example',topic:'Test',format:'short',revision:1,steps:
 const profile={id:'googledrive_test',email:'one@example.test',label:'Test'};
 await ingest(DB,{runs:[data],qa:{example:{verdict:'pass'}},roster:[profile],drives:[{...profile,files:[{id:'old',name:'Old inventory'}]}]},env);
 const fake=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'content-type':'application/json'}});
-const sha='a'.repeat(40);
+const sha='a'.repeat(40),rootTree='b'.repeat(40),runsTree='c'.repeat(40),runTree='d'.repeat(40);
+let githubCalls=0;
 const gh=async url=>{
- const u=new URL(url);
+ const u=new URL(url);githubCalls++;
  if(u.hostname==='api.github.com'){
-  if(u.pathname.endsWith('/git/ref/heads/main'))return fake({object:{sha}});
-  assert.equal(u.searchParams.get('ref'),sha);return fake([{type:'dir',name:'example'},{type:'file',name:'README.md'}]);
+  if(u.pathname.endsWith('/git/ref/heads/main'))return fake({ref:'refs/heads/main',object:{sha,type:'commit'}});
+  if(u.pathname.endsWith('/git/commits/'+sha))return fake({sha,tree:{sha:rootTree}});
+  if(u.pathname.endsWith('/git/trees/'+rootTree))return fake({sha:rootTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'runs',sha:runsTree}]});
+  if(u.pathname.endsWith('/git/trees/'+runsTree))return fake({sha:runsTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'example',sha:runTree},{type:'blob',mode:'100644',path:'README.md',sha:'e'.repeat(40)}]});
+  throw Error('Unexpected API path');
  }
  assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.includes('/'+sha+'/runs/example/'));
- if(u.pathname.endsWith('state.json'))return fake({...data,revision:2});
+ if(u.pathname.endsWith('state.json'))return fake({...data,revision:2,minutes:8});
  return fake({artifacts:[]});
 };
-const snap=await githubReconcile(DB,githubSnapshot,gh);assert.equal(snap.runs[0].revision,2);
+const snap=await githubReconcile(DB,githubSnapshot,gh);assert.equal(snap.runs[0].revision,2);assert.equal(snap.runs[0].minutes,8);assert.equal(githubCalls,6);
+assert.equal(snap.nativeEvidence.schema,1);assert.equal(snap.nativeEvidence.runsTree,runsTree);assert.match(snap.nativeEvidence.projectionSha256,/^[a-f0-9]{64}$/);
+for(const malformed of [
+ {sha:runsTree,truncated:true,tree:[]},{sha:'f'.repeat(40),truncated:false,tree:[]},
+ {sha:runsTree,truncated:false,tree:[{type:'blob',mode:'120000',path:'link',sha:runTree}]},
+ {sha:runsTree,truncated:false,tree:[{type:'commit',mode:'160000',path:'submodule',sha:runTree}]},
+ {sha:runsTree,truncated:false,tree:[{type:'tree',mode:'040000',path:'example',sha:runTree},{type:'tree',mode:'040000',path:'example',sha:runTree}]}
+])await assert.rejects(githubReconcile(DB,githubSnapshot,async(url,opts)=>url.endsWith('/git/trees/'+runsTree)?fake(malformed):gh(url,opts)));
+
 await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>fake({error:'unauthorized'},403)));
 const reset=Math.ceil(Date.now()/1000)+3600;
 await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>new Response('{}',{status:429,headers:{'x-ratelimit-reset':String(reset)}})),e=>e.retryAfterMs>3590000);
@@ -54,6 +66,22 @@ assert.equal(legacyCooldown.status,'deferred_backoff');assert.equal(Date.parse(l
 raw.prepare("DELETE FROM sync_inbox WHERE id='native:github:legacy-terminal'").run();
 
 assert.equal(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload).runs[0].revision,2);
+const obs=()=>JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='github_observation'").get().payload);
+assert.deepEqual(obs().nativeEvidence,snap.nativeEvidence);
+let calls=githubCalls;const cached=await githubReconcile(DB,githubSnapshot,gh);
+assert.equal(githubCalls-calls,1);assert.equal(cached.runs[0].minutes,8);assert.deepEqual(cached.nativeEvidence,snap.nativeEvidence);
+// A mismatched saved run revision cannot reuse the proof.
+const oldObservation=obs(),mismatch={...oldObservation,runs:[{run:'example',revision:1}]};
+raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(mismatch));
+calls=githubCalls;await githubReconcile(DB,githubSnapshot,gh);assert.equal(githubCalls-calls,6);
+raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(oldObservation));
+// Same run and revision but changed projection fails the content digest check.
+const oldWorkflow=raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload;
+const changed=JSON.parse(oldWorkflow);changed.runs[0].topic='changed cache';
+raw.prepare("UPDATE workspace SET payload=? WHERE id='workflow'").run(JSON.stringify(changed));
+calls=githubCalls;const reread=await githubReconcile(DB,githubSnapshot,gh);assert.equal(githubCalls-calls,6);assert.equal(reread.runs[0].topic,data.topic);
+raw.prepare("UPDATE workspace SET payload=? WHERE id='workflow'").run(oldWorkflow);
+
 // Owner-scoped credentials are needed, no secret can be set through the UI.
 const privateEnv={DB,COMPOSIO_API_KEY:'test-credential-not-a-real-secret',COMPOSIO_USER_ID:'verified-owner',CLOUDFLARE_ACCOUNT_ID:'1'.repeat(32),CLOUDFLARE_CONNECTION_ID:'cloudflare_test'};
 raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profile.id,profile.email,'fixture-verifier','root-test','key-test','2026-01-01');
