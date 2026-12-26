@@ -58,7 +58,7 @@ try{
 
  assert.equal(raw.prepare("SELECT COUNT(*) n FROM project_mail_events").get().n,mailCount);
  // Fails closed for stale confirmation, extra payload, non-owner, and other origins.
- assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},a)).status,409);
+ assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},a)).status,403);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'none',revision:initial[0].revision,confirmed:true},ownerCookie,{origin:'https://evil.test'})).status,403);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'admin',revision:initial[0].revision,confirmed:true},ownerCookie)).status,400);
  assert.equal((await call('/api/monitor-permissions','POST',{profile:A.id,mode:'full',revision:initial[0].revision,confirmed:false},ownerCookie)).status,400);
@@ -74,6 +74,51 @@ try{
  assert.equal(ownerStats.workers.items[1].name,'Worker 2');assert.equal(ownerStats.workers.items[1].url,null);assert.equal(ownerStats.deployments[0].message,'Deployment');assert.equal(ownerStats.deployments[0].versions[0].id,'Version 1');
  assert.equal((await read(c)).status,403);
  assert.equal(ownerStats.composioAccountIdentities,undefined);
+ // Independently verified, paired Drive storage data is visible to an actual
+ // owner and live Full only; the separate owner provider row never joins it.
+ {
+  const rosterAt=raw.prepare("SELECT updated FROM workspace WHERE id='drive_roster'").get().updated;
+  const storage={schema:1,source:'drive_storage_quota_verified',period:'point_in_time',observedAt:t,accounts:[{id:'drive-1',profile:A.id,email:A.email,observedAt:t,rosterVerifiedAt:rosterAt,limitBytes:100,usageBytes:50,usageInDriveBytes:20,usageInDriveTrashBytes:0},{id:'drive-2',profile:B.id,email:B.email,observedAt:t,rosterVerifiedAt:rosterAt,limitBytes:200,usageBytes:120,usageInDriveBytes:30,usageInDriveTrashBytes:1}]};
+  const upsert=(data=storage)=>raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('drive_storage_observation',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").run(JSON.stringify(data),t);
+  upsert();
+  const ownerObservation={schema:1,observedAt:t,github:{source:'github_oauth_rate_limit',period:'current_rate_limit_window',observedAt:t,buckets:{core:{limit:10,used:1,remaining:9,resetAt:new Date(Date.now()+600000).toISOString()},graphql:null,search:null,code_search:null}},drive:null,vidiq:null};
+  raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('provider_observations',?,?)").run(JSON.stringify(ownerObservation),t);
+  let reads=0;beforeRead=async sql=>{if(sql.includes('AS rosterProfiles'))reads++};
+  for(const who of [ownerCookie,a]){
+   const res=await read(who),data=await res.json();assert.equal(res.status,200);assert.match(res.headers.get('cache-control'),/no-store/);
+   assert.deepEqual(data.driveProviderObservations.accounts.map(x=>[x.id,x.email,x.usageBytes]),[['drive-1',A.email,50],['drive-2',B.email,120]]);
+   assert(!JSON.stringify(data.driveProviderObservations).includes(A.id));assert(!JSON.stringify(data.driveProviderObservations).includes(B.id));assert.equal(data.driveProviderObservations.accounts[0].rosterVerifiedAt,undefined);
+   assert.equal(data.providerObservations.github.buckets.core.remaining,9);
+  }
+  assert.equal(reads,2);
+  for(const [who,code] of [[b,200],[c,403],[null,401]]){const res=await read(who);assert.equal(res.status,code);const d=await res.json();if(who===b){assert.deepEqual(d.driveProviderObservations.accounts.map(x=>[x.id,x.usageBytes]),[['drive-1',50],['drive-2',120]]);assert(d.driveProviderObservations.accounts.every(x=>!Object.hasOwn(x,'email')));assert.equal(d.providerObservations.github.buckets.core.remaining,9)}else assert.equal(d.driveProviderObservations,undefined)}
+  assert.equal(reads,3);beforeRead=null; // no None/anonymous paired query
+  const evil=await call('/api/cloudflare-stats','GET',undefined,ownerCookie,{origin:'https://evil.test'});assert.equal(evil.status,401);assert.equal((await evil.json()).driveProviderObservations,undefined);
+  upsert({...storage,token:'fixture-secret'});assert.equal((await(await read(ownerCookie)).json()).driveProviderObservations,undefined);upsert();
+  // Full downgrade during the paired data read wins the final authority fence.
+  beforeRead=async sql=>{if(sql.includes('AS rosterProfiles')){beforeRead=null;raw.prepare("UPDATE monitor_permissions SET mode='read_only' WHERE profile=?").run(A.id)}};
+  assert.equal((await(await read(a)).json()).driveProviderObservations,undefined);assert.equal((await set(A.id,'full')).status,200);
+  // Target disconnect/reassociation in-flight hides data; later reads keep only
+  // the unaffected pair. Existing Full requester remains active.
+  beforeRead=async sql=>{if(sql.includes('AS rosterProfiles')){beforeRead=null;raw.prepare("UPDATE drive_profiles SET active=0 WHERE id=?").run(B.id)}};
+  assert.equal((await(await read(a)).json()).driveProviderObservations,undefined);
+  assert.deepEqual((await(await read(a)).json()).driveProviderObservations.accounts.map(x=>x.email),[A.email]);
+  raw.prepare("UPDATE drive_profiles SET active=1 WHERE id=?").run(B.id);
+  // The existing disconnect trigger deliberately deletes the role; restore
+  // the fixture only through the actual owner's authorized role path.
+  assert.equal((await set(B.id,'read_only')).status,200);
+  raw.prepare("UPDATE workspace SET updated=? WHERE id='drive_roster'").run(new Date(Date.now()-71*60000).toISOString());
+  assert.equal((await(await read(ownerCookie)).json()).driveProviderObservations,undefined);
+  raw.prepare("UPDATE workspace SET updated=? WHERE id='drive_roster'").run(rosterAt);
+  // Session revocation between data read and send cannot release the email pair.
+  const transient=await login(A),transientId=await hash('drive:cookie:'+transient.split('=')[1]);
+  beforeRead=async sql=>{if(sql.includes('AS rosterProfiles')){beforeRead=null;raw.prepare('DELETE FROM drive_access_sessions WHERE id=?').run(transientId)}};
+  assert.equal((await(await read(transient)).json()).driveProviderObservations,undefined);
+  raw.prepare("DELETE FROM workspace WHERE id='drive_storage_observation'").run();
+  raw.prepare("DELETE FROM workspace WHERE id='provider_observations'").run();
+  console.log('PASS Drive storage pair: Full emails, Read-only numeric aliases, None denied, private IDs omitted, stale/revoked and concurrent role/profile/session fences');
+ }
+
  const identity={schema:1,source:'owner_verified',accounts:[{id:'account-1',email:'verified-account@example.test'},{id:'account-2',email:'not-observed@example.test'}]};
  raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('composio_account_identities',?,?)").run(JSON.stringify(identity),t);
  for(const cookie of [ownerCookie,a]){const x=await(await read(cookie)).json();assert.deepEqual(x.composioAccountIdentities,[{id:'account-1',email:'verified-account@example.test'}]);assert.equal(Object.hasOwn(x.composioUsage.accounts[0],'email'),false);assert(!JSON.stringify(x).includes('not-observed@example.test'));assert(!JSON.stringify(x).includes('private@example.test'))}
@@ -87,13 +132,14 @@ try{
  raw.prepare("UPDATE workspace SET payload=?,updated=? WHERE id='composio_account_identities'").run(JSON.stringify(identity),new Date(Date.now()+60000).toISOString());assert.equal((await(await read(ownerCookie)).json()).composioAccountIdentities,undefined);
  raw.prepare("UPDATE workspace SET updated=? WHERE id='composio_account_identities'").run(t);
  // Sync control limited exactly to Full Cloudflare source; no other privileges.
- for(const source of ['all','github','drive'])assert.equal((await call('/api/native-sync','POST',{source},a)).status,403);
+ for(const source of ['github','drive'])assert.equal((await call('/api/native-sync','POST',{source},a)).status,202);
+ raw.prepare("DELETE FROM sync_inbox WHERE id LIKE 'native:%'").run();
  assert.equal((await cloudSync(b)).status,403);assert.equal((await cloudSync(c)).status,403);assert.equal(count(),0);
  const job=await cloudSync(a);assert.equal(job.status,202);assert.equal((await job.json()).jobs[0].source,'cloudflare');assert.equal(count(),1);
  assert.equal((await cloudSync(a)).status,202);assert.equal(count(),1);
- const status=await(await call('/api/native-sync','GET',undefined,a)).json();assert.deepEqual(status.sources.map(x=>x.source),['cloudflare']);assert.equal((await call('/api/native-sync','GET',undefined,b)).status,200);
+ const status=await(await call('/api/native-sync','GET',undefined,a)).json();assert.deepEqual(status.sources.map(x=>x.source),['github','drive','cloudflare']);assert.equal((await call('/api/native-sync','GET',undefined,b)).status,200);
  assert.equal((await(await call('/api/native-sync','GET',undefined,ownerCookie)).json()).sources.length,3);
- for(const [path,method,body] of [['/api/request','POST',{}],['/api/reliability/checkpoint','GET'],['/api/security/rotate-owner','POST',{}],['/api/planner-drafts','GET'],['/api/push/config','GET']])assert.equal((await call(path,method,body,a)).status,403,path);
+ for(const [path,method,body,status] of [['/api/request','POST',{},400],['/api/reliability/checkpoint','GET',undefined,400],['/api/security/rotate-owner','POST',{},403],['/api/planner-drafts','GET',undefined,200],['/api/push/config','GET',undefined,200]])assert.equal((await call(path,method,body,a)).status,status,path);
  assert.equal((await call('/api/cloudflare-stats','GET',undefined,a,{origin:'https://evil.test'})).status,401);
  assert.equal((await call('/api/native-sync','POST',{source:'cloudflare'},a,{origin:'https://evil.test'})).status,403);
  // Quota guard still applies to Full users.
@@ -136,5 +182,5 @@ try{
  assert.equal((await set(C.id,'full',ownerRevision)).status,401);
  assert.equal(raw.prepare('SELECT mode FROM monitor_permissions WHERE profile=?').get(C.id),undefined);
 
- console.log('PASS monitor ACL: default None, exact initial seed, owner CAS, shared sanitized telemetry, Full Cloudflare quota/queue guard only, read-only, stale/revoked/disconnect/reassociation and same-identity rotation.');
+ console.log('PASS monitor ACL: default None, exact initial seed, owner CAS, shared sanitized telemetry, Full provider refresh quota/queue guard, read-only, stale/revoked/disconnect/reassociation and same-identity rotation.');
 }finally{globalThis.fetch=originalFetch}

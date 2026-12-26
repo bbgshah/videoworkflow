@@ -1,6 +1,10 @@
-# Workflow Studio coordinated release
+# Workflow Studio coordinated release (historical)
 
-This release combines workflow/controller changes, console source, and local
+This is the original release inventory, not the current Console navigation or
+workflow specification. Refer to [the live workflow definition](../workflow.json)
+and [Console guidance](../console/README.md) for current behavior.
+
+This release combined workflow/controller changes, console source, and local
 production utilities. GitHub remains authoritative for run state. The owner
 approval, exact revision, assigned-agent, rights, private-account, and zero
 unapproved-spend rules in AGENTS.md still apply. No tool or dashboard action may
@@ -17,7 +21,8 @@ authorize itself.
   against the intended account; an unconfigured provider is unavailable.
 * Reference analysis is optional for Shorts/Videos. Muse may analyze an
   owner-provided existing YouTube reference for visual characteristics and
-  inspiration in parallel with Gemini's script work. It is not a license to
+  inspiration. The initial release allowed parallel script work; new runs now
+  complete or skip reference learning before Gemini begins research. It is not a license to
   copy protected material, footage, characters, music, hooks, or assets.
   Without a reference the branch is skipped; original assets are produced
   according to the approved creative brief.
@@ -86,8 +91,9 @@ not represent completed production runs.
 | 20. Provider registry | Owner-authorized source status and planned primary/fallback routing |
 
 **41. Optional Rea Video visual research:** completed-or-skipped dependency in
-v4, parallel with script development. Clear scope, no copied footage/assets,
-and legacy v2/v3 run semantics retained.
+v4, initially parallel with script development. New runs now follow the
+pre-research creative flow; older runs retain their recorded graph. Clear
+scope, no copied footage/assets.
 
 ## Cleanup
 Retained pinned upstream skills, their license copies, generated agent cards

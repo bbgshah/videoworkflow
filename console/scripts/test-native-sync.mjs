@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import worker,{processInbox,githubSnapshot} from '../worker/index.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus} from '../worker/native-sync.js';
 import {ingest} from '../worker/studio.js';
 import {projectRunCreative} from '../worker/creative-projection.js';
 import {projectCloudflare} from '../worker/monitor.js';
 const raw=new DatabaseSync(':memory:');
-for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
 const env={DB},data={run:'example',topic:'Test',format:'short',revision:1,steps:{'01-research':{state:'done'}},approvals:{topic:'approved'},artifacts:[]};
 const profile={id:'googledrive_test',email:'one@example.test',label:'Test'};

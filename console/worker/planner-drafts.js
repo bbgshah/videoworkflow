@@ -1,3 +1,4 @@
+import {technicalGuard,technicalBindings,technicalAllowed,driveRosterBounds} from './monitor.js';
 // Owner-only routes. index.js must authenticate session and check POST origin.
 const MAX=100_000;
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
@@ -45,13 +46,16 @@ async function read(db,profile){
  if(!row)return {profile,revision:0,drafts:null,updated:null};
  return {profile,revision:row.revision,drafts:JSON.parse(row.payload),updated:row.updated};
 }
-export async function plannerDraftApi(req,env,path){
+export async function plannerDraftApi(req,env,path,actor=null){
  if(path!=='/api/planner-drafts')return json({error:'Not found'},404);
- const db=env.DB;
+ const db=env.DB,delegated=actor?.scope==='drive',write=req.method!=='GET',full=actor?.role==='full',guard=delegated?technicalGuard(actor,write||full):'1=1';
+ const args=()=>delegated?technicalBindings(actor,driveRosterBounds()):[];
+ if(delegated&&!await technicalAllowed(db,actor,driveRosterBounds(),write||full))return json({error:'Full access required'},403);
  if(req.method==='GET'){
-  const u=new URL(req.url),p=u.searchParams.get('profile')||'workspace';
+  const u=new URL(req.url),p=u.searchParams.get('profile')||(delegated&&!full?actor.profile:'workspace');
+  if(delegated&&!full&&p!==actor.profile)return json({error:'Own account only'},403);
   if([...u.searchParams.keys()].some(k=>k!=='profile')||u.searchParams.getAll('profile').length>1||!profileOK(p)||!await active(db,p))return json({error:'Profile not active'},409);
-  return json(await read(db,p));
+  const result=await read(db,p);return !delegated||await technicalAllowed(db,actor,driveRosterBounds(),full)?json(result):json({error:'Authorization changed'},403);
  }
  if(req.method!=='POST')return json({error:'Method not allowed'},405);
  if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>MAX)return json({error:'Invalid or oversized draft'},400);
@@ -59,10 +63,15 @@ export async function plannerDraftApi(req,env,path){
  if(!plain(body)||Object.keys(body).sort().join(',')!=='confirmed,drafts,expectedRevision,profile'||body.confirmed!==true||!profileOK(body.profile)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!validDrafts(body.drafts))return json({error:'Invalid draft or missing confirmation'},400);
  if(!await active(db,body.profile))return json({error:'Profile not active'},409);
  const {profile,expectedRevision,drafts}=body,payload=JSON.stringify(drafts),at=new Date().toISOString();
+ const target=delegated&&profile!=='workspace'?await db.prepare("SELECT k.email,k.created FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND p.active=1 AND lower(p.email)=k.email WHERE k.profile=? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=k.email)=1").bind(profile).first():null;
+ if(delegated&&profile!=='workspace'&&!target)return json({error:'Target account changed'},409);
+ const targetGuard=delegated&&profile!=='workspace'?" AND EXISTS(SELECT 1 FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND p.active=1 AND lower(p.email)=k.email WHERE k.profile=? AND k.email=? AND k.created=? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=k.email)=1)":"";
+ const targetArgs=target?[profile,target.email,target.created]:[];
  const current=await read(db,profile);
  if(current.revision!==expectedRevision)return json({error:'Draft changed in another session; load or export local edits before saving.',currentRevision:current.revision},409);
- if(expectedRevision===0)await db.prepare('INSERT OR IGNORE INTO studio_planner_drafts(profile,revision,payload,updated) VALUES(?,1,?,?)').bind(profile,payload,at).run();
- else await db.prepare('UPDATE studio_planner_drafts SET revision=revision+1,payload=?,updated=? WHERE profile=? AND revision=?').bind(payload,at,profile,expectedRevision).run();
+ if(expectedRevision===0)await db.prepare('INSERT OR IGNORE INTO studio_planner_drafts(profile,revision,payload,updated) SELECT ?,1,?,? WHERE '+guard+targetGuard).bind(profile,payload,at,...args(),...targetArgs).run();
+ else await db.prepare('UPDATE studio_planner_drafts SET revision=revision+1,payload=?,updated=? WHERE profile=? AND revision=? AND '+guard+targetGuard).bind(payload,at,profile,expectedRevision,...args(),...targetArgs).run();
+ if(delegated&&!await technicalAllowed(db,actor,driveRosterBounds(),write||full))return json({error:'Full access required'},403);
  const saved=await read(db,profile);
  if(saved.revision!==expectedRevision+1||JSON.stringify(saved.drafts)!==payload||saved.updated!==at)return json({error:'Concurrent draft change; preserve your local copy.',currentRevision:saved.revision},409);
  return json(saved);

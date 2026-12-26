@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
+import { readFileSync,readdirSync } from 'node:fs';
 import worker,{statusFor,validateSnapshot} from '../worker/studio.js';
-const raw=new DatabaseSync(':memory:');raw.exec(readFileSync(new URL('../migrations/0000_studio.sql',import.meta.url),'utf8'));raw.exec(readFileSync(new URL('../migrations/0001_dynamic_drive_users.sql',import.meta.url),'utf8'));raw.exec(readFileSync(new URL('../migrations/0002_web_push.sql',import.meta.url),'utf8'));raw.exec(readFileSync(new URL('../migrations/0005_drive_access.sql',import.meta.url),'utf8'));
+const raw=new DatabaseSync(':memory:');for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const prep=raw.prepare(sql);const bind=(...a)=>({first:async()=>prep.get(...a),all:async()=>({results:prep.all(...a)}),run:async()=>({meta:prep.run(...a)})});return {bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
 const base='https://pidailey-studio.test';
 const call=async(path,method='GET',payload,actor='owner',origin=base)=>{let headers={};if(actor)headers['oai-authenticated-user-id']=actor;if(method==='POST')headers.origin=origin;return worker.fetch(new Request(base+path,{method,headers,body:payload===undefined?undefined:JSON.stringify(payload)}),{DB})};

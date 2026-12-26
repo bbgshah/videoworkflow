@@ -77,63 +77,123 @@ projected and validated only through owner reliability routes. Never store
 emails, selectors, OAuth tokens, or provider data in that record. A connected
 toolkit is not proof of live API health, remaining quota or provider cost.
 
-## Technical access policy
+## Console access policy
 
-On the canonical cookie-authenticated Worker only, the actual owner always
-has Full technical access. Existing registered Drive roles now govern
-technical administration, without granting the master owner credential,
-owner session revocation, recovery/checkpoint export, workflow approvals,
-global GitHub/Drive workflow sync or access to another profile's workflow
-files or private inventory.
+There are exactly three viewer-facing roles. The existing master-key
+credential is an internal authenticated principal with implicit Full access,
+not a separate role. Registered Drive accounts keep their explicit grants.
+No migration assigns or changes anyone's role; new/missing grants are None.
 
-- **Full** (`full`): read Resource Monitor, API Monitor and safe technical
-  Users/session status. Request a Cloudflare-only metadata refresh/retry
-  subject to the existing cooldown, deduplication and quota guard. Explicitly
-  manage a selected verified Drive account's technical role, key rotation,
-  revoke/generate lifecycle and sessions (never bulk or owner-session revoke).
-- **Read-only** (`read_only`): the same technical saved views, including
-  Cloudflare status, but no technical mutation or provider refresh.
-- **None** (`none`): own workflow view only; no technical read or write.
-  Missing grants, including newly registered accounts, default to None.
+- **Full**: all Console sections and authorized controls, including selected
+  cross-profile workflow/inventory, technical accounts and key lifecycle,
+  provider refresh, recovery, checkpoint export, notifications and session
+  management. Existing workflow revision, provider quota, review and
+  confirmation gates still apply; no service/MCP or raw credentials.
+- **Read-only**: all safe section views, existing workflow summary and own
+  Drive inventory. No mutation or refresh. Numeric provider/Drive storage
+  observations are available with aliases; private account emails and
+  other users' session/device/location details are Full-only. Own saved
+  planner draft may be read, not changed; private checkpoint export is Full.
+- **None**: existing Workflow section view and own Drive inventory only.
+  No Monitoring or Settings, no workflow mutation. Do not infer run
+  access from mirrored Drive folders.
 
-| Canonical route | Full Drive | Read-only Drive | Actual owner |
+| Canonical browser route | Full | Read-only | None |
 | --- | --- | --- | --- |
-| GET /api/cloudflare-stats, /api/native-sync | Yes, Cloudflare-only status | Yes, Cloudflare-only status | Yes |
-| POST /api/native-sync, /api/reliability/retry | Cloudflare only | No | Yes |
-| GET /api/monitor-permissions, /api/drive-key/rotations, /api/drive-key/lifecycle | Yes | Yes | Yes |
-| GET /api/reliability | Safe technical projection | Safe technical projection | Full owner status |
-| POST /api/monitor-permissions, /api/drive-key/rotate, /api/drive-key/lifecycle | Exact selected account | No | Yes |
-| POST /api/security/revoke | Exact selected Drive profile only | No | Yes |
-| Owner key replacement, owner or bulk session revoke, checkpoint export, other-profile workflow, global GitHub/Drive sync, workflow approvals | No | No | Actual owner only |
+| GET /api/dashboard | All selected profiles | Own inventory + existing workflow | Own inventory + existing workflow |
+| GET /api/cloudflare-stats, /api/native-sync, /api/reliability | Yes | Safe numeric/aggregate only | No |
+| GET /api/monitor-permissions, /api/drive-key/rotations, /api/drive-key/lifecycle | Yes | View only | No |
+| GET /api/planner-drafts | Selected profile | Own profile only | No |
+| GET /api/discord/notifications | Full setup status | Safe status, no guild/channel IDs | No |
+| GET /api/reliability/checkpoint | Yes | No | No |
+| POST /api/request, /api/planner-drafts, /api/native-sync, /api/reliability/retry, /api/push/*, /api/discord/verify | Explicit Full controls | No | No |
+| POST role/key/session changes, master recovery, Discord setup/config/delete | Full + fresh action-bound proof for delegated Drive Full | No | No |
+| POST /api/service/*, /api/sync, /api/roster or unsigned hooks | Never browser-authorized | No | No |
 
-Both the owner and technical viewers receive the same strictly projected
-aggregate Cloudflare/Composio response. Provider data is measured or explicitly
-unknown. The projection excludes credentials, raw provider responses,
-deployment notes and raw version IDs; resource names/URLs are bounded and
-sanitized. Composio observations use nonpersonal account/connection aliases.
-Technical status deliberately shares global measured usage, billing and wallet
-observations but not private run checkpoints, raw queue records, GitHub
-observations, or other Drive inventory.
+All roles require the exact active registered identity and current key
+generation, valid session, unique active email and authoritative roster
+fresh within 70 minutes. Full does not impersonate the master credential:
+each request retains its actual actor. Downgrades, disconnection, identity
+reassociation, expired sessions and key replacement invalidate stale actions.
+Same-identity ordinary key rotation retains role; a new identity defaults
+to None. Explicit signing in with one credential retires only this browser's
+alternate valid session/cookie; ambiguous dual live cookies cannot authorize
+a dashboard or action.
 
-Migration `0011_monitor_permissions.sql` creates the private role table and
-identity invalidation triggers without assigning grants. The existing stored
-roles continue to apply; no additional grants are seeded for this release.
-A Full technical actor (including the actual owner) can explicitly change a
-verified registered account through the same-origin
-`POST /api/monitor-permissions` with
-`{profile, mode, revision, confirmed:true}`. GET returns only active technical
-account selectors, bounded labels, modes and opaque revision tokens. Writes
-compare-and-swap the exact current role, identity and key generation and
-revalidate the authenticated actor's session and current Full role in the
-same SQL operation. A changed role or registration requires reload. No raw
-verifier or email is returned, and role changes send no email.
-Disconnection or identity reassociation resets the grant to None; ordinary
-key rotation and explicit revoke/generate for the same active identity retain
-the role but invalidate old key sessions. Every technical Drive request
-revalidates exact live session, key generation, unique active identity and
-fresh authoritative roster (70 minutes). Self-demotion/revocation takes
-effect immediately; technical controls can never modify or revoke the actual
-owner root credential/session.
+Migration `0011_monitor_permissions.sql` remains the role table; migration
+`0015_console_roles.sql` adds action-bound challenges, queued actor/target
+evidence and claim columns, signed Discord setup actor scope, transactional
+master-session invalidation, and device-scoped push handling. No existing
+role, credential or provider binding is changed by the migration. Legacy
+canonical master push subscriptions without a session association are paused
+without deleting their rows/history. New Full opt-in is session-bound;
+only the exact inactive prior endpoint and matching subscription keys can
+rebind after explicit opt-in, with its undelivered old queue retired. Private
+Site subscription actors remain unchanged.
+
+### Fresh confirmation for delegated Full
+
+Critical mutations require a second, fresh own registered Drive-key proof.
+Use same-origin POST `/api/security/step-up/challenge` with
+`{action,payloadHash}`, where the action is the exact allowlisted route and
+payloadHash is SHA-256 of the final JSON request text. The two-minute
+challenge and salt are returned once; derive proof locally using the
+existing Drive-file key algorithm. Send the unchanged confirmed JSON
+body to the selected action with `X-Console-Step-Up` and
+`X-Console-Step-Up-Proof`. Only challenge hash, action/body digest, exact
+actor role/key generation and expiry are retained; raw keys/proofs are
+never stored, logged or echoed. Challenge and proof attempts have separate
+bounded rate buckets. Missing, consumed, changed, expired or invalid proof
+fails closed. Privileged write SQL separately checks the current live actor.
+
+The master credential's existing rotate route still requires current
+master proof; delegated Full can use `POST /api/security/recover-owner` with
+`{confirmed:true,newProof,newSalt}` and the above fresh own key confirmation.
+The new key is generated locally. The current master verifier revision
+must still match the challenge, and the replacement compare-and-swap
+atomically revokes prior master sessions; no master session or old key is
+returned. Master recovery does not revoke other Drive sessions or modify
+their keys. Selected or bulk session revocation is explicitly confirmed;
+a delegated actor can revoke master sessions without obtaining its credential.
+
+### Trusted coordinator cutover for delegated requests
+
+Before enabling this release, install migration 0015 and update the existing
+private coordinator (no new provider or schedule). The browser never receives
+actor session hashes, target emails, internal claim IDs or key generations.
+For discovery select the safe pending request fields plus
+`actor_session IS NOT NULL AS delegated` and `actor_run_head`, retaining
+legacy root rows and requiring `delegatedRequestGuard` from
+`worker/console-roles.js`. Legacy private Site request status/resolve does
+not expose delegated rows. The coordinator must:
+
+1. Verify the exact existing approved request and target GitHub revision.
+   Delegated run-specific requests pin exact observed GitHub HEAD, active
+   run generation, revision and selected target identity/key generation.
+   A fresh remote GitHub HEAD must equal the pin before applying; even
+   unrelated HEAD drift requires a newly confirmed request. Account-only
+   refresh has no run/HEAD pin.
+2. Atomically claim a delegated pending request using
+   `DELEGATED_CLAIM_SQL` with bindings
+   `[claimId,id,profile,run,revision,kind,value,created,actor_run_head||'']`.
+   Generate a random opaque claim ID; the claim expires after five minutes.
+   No fallback to an unguarded update or legacy path.
+3. Immediately before actual external apply, run `DELEGATED_PREAPPLY_SQL`
+   with `[id,claimId]`, compare exact returned request and remote current
+   HEAD/revision, and stop if missing/changed. The pre-apply check is the
+   authority boundary; external GitHub mutation cannot be atomic with D1.
+   A role change after dispatch cannot retract the in-flight operation.
+4. On definitive result only, run `DELEGATED_RESOLVE_SQL` with
+   `[status,result,id,claimId]` (terminal status only: applied, reviewed,
+   blocked, cancelled; bounded sanitized result). Failure or ambiguity
+   is blocked for explicit reconciliation, never blindly retried.
+   Expired applying claims are automatically marked blocked, not pending.
+   Existing owner-root pending requests retain their established flow.
+   Role/session changes cancel stale pending delegated requests, and the
+   existing cron checks bounded expired/changed requests.
+
+The prior workflow approval gates, provider cooldown and quota guard remain.
+No new external permission, cost, approval bypass or provider call is implied.
 
 For an explicitly authorized initial deployment, an existing trusted D1
 operator may seed only individually verified active registered identities.
@@ -303,7 +363,7 @@ history is maintained.
 
 ## Discord notification setup (disabled by default)
 
-The existing owner-only Discord bot identity check is unchanged. The separate
+The fixed Discord bot identity check is available to Full. The separate
 notification feature requires reviewed deployment of a **signed** Discord
 Interactions endpoint, the exact public application ID and Ed25519 public key,
 the updated published privacy notice, and explicit server configuration of

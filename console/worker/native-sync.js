@@ -1,4 +1,4 @@
-import {MONITOR_QUEUE_GUARD,monitorSessionBindings} from './monitor.js';
+import {MONITOR_QUEUE_GUARD,monitorSessionBindings,technicalGuard,technicalBindings} from './monitor.js';
 import {projectRunCreative} from './creative-projection.js';
 // Independent, read-only source reconciliation. No arbitrary tool execution or browser credentials.
 // Only explicit owner-scoped Composio credentials stored as Worker secrets enable these sources.
@@ -248,9 +248,9 @@ export async function queueNative(env,requested=sources,slot=Math.floor(Date.now
   const existing=await env.DB.prepare("SELECT id,status FROM sync_inbox WHERE id LIKE ? AND status IN ('pending','processing') ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();
   if(existing){out.push({source,status:existing.status});continue}
   const t=date(),id='native:'+source+':'+slot;
-  if(monitorGrant&&source!=='cloudflare')throw Error('Monitor source not allowed');
+  if(monitorGrant&&!monitorGrant.actor&&source!=='cloudflare')throw Error('Monitor source not allowed');
   const result=monitorGrant
-   ?await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) SELECT ?,?,'pending',?,? WHERE "+MONITOR_QUEUE_GUARD).bind(id,JSON.stringify({native:source}),t,t,...monitorSessionBindings(monitorGrant.id,monitorGrant.bounds())).run()
+   ?await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) SELECT ?,?,'pending',?,? WHERE "+(monitorGrant.actor?technicalGuard(monitorGrant.actor,true):MONITOR_QUEUE_GUARD)).bind(id,JSON.stringify({native:source}),t,t,...(monitorGrant.actor?technicalBindings(monitorGrant.actor,monitorGrant.bounds()):monitorSessionBindings(monitorGrant.id,monitorGrant.bounds()))).run()
    :await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").bind(id,JSON.stringify({native:source}),t,t).run();
   out.push({source,status:result.meta?.changes?'queued':'already_requested'});
  }return out;

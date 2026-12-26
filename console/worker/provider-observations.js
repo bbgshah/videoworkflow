@@ -1,4 +1,4 @@
-// Owner-only, independently observed provider aggregates. This module neither
+// Independently observed provider aggregates (no identity fields). This module neither
 // fetches providers nor grants monitor access; use the existing trusted D1
 // observation coordinator. Never put account selectors, personal data or raw
 // responses in this workspace row.
@@ -77,8 +77,8 @@ function vidiq(v,now){
  return {source:v.source,period:v.period,observedAt:at,type:v.type,totalCredits:v.totalCredits,renewableCredits:v.renewableCredits,maxRenewableCredits:v.maxRenewableCredits,addOnCredits:v.addOnCredits,maxAddOnCredits:v.maxAddOnCredits,renewableResetsAt:reset,stale,status:status(available,stale)};
 }
 
-// The projection is for the actual owner only. Do not add this row to the
-// shared monitor snapshot or accept caller-provided observation data.
+// The strict numeric projection is available to authorized Full/Read-only roles.
+// Never accept caller-provided observation data.
 export function projectProviderObservations(row,now=Date.now()){
  if(!Number.isFinite(now)||typeof row?.payload!=='string'||row.payload.length>PROVIDER_OBSERVATIONS_MAX_BYTES)return null;
  try{

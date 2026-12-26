@@ -45,6 +45,32 @@ def cover_agent(sid, agent):
             return name
     raise Err(f"invalid cover assignment for {sid}: {agent}")
 RENDER_BACKENDS = ("internal", "colab")
+DELEGATED_SCOPE = "delegated_full"
+
+def delegated_receipt(kind, value, revision):
+    """Canonical structured Console confirmation; not a literal owner's quote."""
+    return f"Console confirmed {kind}={value} at revision {revision}"
+
+def delegated_log_valid(entry, kind):
+    if "authorization_scope" not in entry: return True
+    rev = entry.get("revision")
+    if entry["authorization_scope"] != DELEGATED_SCOPE or type(rev) is not int or rev < 1: return False
+    if kind == "approval":
+        value = entry.get("backend")
+        return entry.get("gate") == "render" and value in RENDER_BACKENDS and entry.get("quote") == delegated_receipt("render_backend", value, rev)
+    target = entry.get("to")
+    sid = entry.get("step")
+    if not isinstance(target, str) or not isinstance(sid, str) or target not in COVER.get(sid, ()): return False
+    return entry.get("quote") == delegated_receipt("reassign", sid+":"+target.split("/")[0], rev)
+
+def delegated_evidence(args, kind, value, revision):
+    if not args.delegated_full: return {}
+    if revision is None or args.quote != delegated_receipt(kind, value, revision):
+        raise Err("delegated Full Access requires exact current revision and Console confirmation receipt")
+    return {"authorization_scope": DELEGATED_SCOPE, "revision":revision}
+
+def approval_author(e):
+    return "Full Access" if e.get("authorization_scope") == DELEGATED_SCOPE else "Owner"
 now = lambda: dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
 
 def write(path, text):
@@ -155,13 +181,13 @@ class Run:
             entries = [e for e in self.state.get("approval_log", []) if e.get("gate") == gate]
             if not entries: return False
             entry = entries[-1]
-            if not isinstance(entry.get("revision"), int) or not entry.get("quote") or not entry.get("at"): return False
+            if not isinstance(entry.get("revision"), int) or not entry.get("quote") or not entry.get("at") or not delegated_log_valid(entry, "approval"): return False
             if entry.get("scope_sha256") != self.approval_scope(gate, self.state.get("render_backend") if gate=="render" else None): return False
         if gate != "render": return True
         backend = self.state.get("render_backend")
         return backend in RENDER_BACKENDS and any(
             e.get("gate") == "render" and e.get("backend") == backend and
-            str(e.get("quote", "")).strip() and e.get("at")
+            str(e.get("quote", "")).strip() and e.get("at") and delegated_log_valid(e, "approval")
             for e in self.state.get("approval_log", []))
     def legacy_render(self, s):
         # Existing completed v2 renders predate this gate. Do not invent approval.
@@ -337,7 +363,7 @@ class Run:
             f"- Topic: {self.state.get('topic','')}", *([f"- Visual reference: {self.state.get('reference') or 'none (optional)'}"] if self.modern() else []), f"- Format: {self.state.get('format','short')}", f"- Target minutes: {self.state.get('minutes') or 'suggest'}", f"- Brief: {self.state.get('brief','')}",
             *(["- Direction: " + self.state["creative"]["mode"]] if self.state.get("creative") else []),
             "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"] if g != "render" or self.steps["09-render-qa"]["gate"] == "render"),
-            f"- Render backend: {self.state.get('render_backend', 'not recorded') if self.steps['09-render-qa']['gate'] else 'internal (clip)'}", f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
+            f"- Render backend: {self.state.get('render_backend', 'not recorded') if self.steps['09-render-qa']['gate'] else 'internal (clip)'}", f"- Revision: {self.state['revision']}", *[f"- {approval_author(e)} on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
 def check_agent(s, agent):
     if (agent or "").strip().lower() not in [x.lower() for x in [s["agent"], *s["agent"].split("/")]]:
@@ -675,7 +701,7 @@ def context(r, sid, known_policy=None):
                    if known_policy and known_policy == git_blob(policy)
                    else policy.read_text(encoding="utf-8"))
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
-           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
+           f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\n{'Approval evidence' if any(e.get('authorization_scope') == DELEGATED_SCOPE for e in r.state.get('approval_log', [])) else 'Owner words'}: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            policy_text, f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     if r.state.get("creative"):
         out.insert(3, creative_brief(r))
@@ -739,6 +765,9 @@ def validate(root):
         if s["gate"] and s["gate"] not in wf["gates"]: errors.append(f"{s['id']}: unknown gate")
     for f in sorted((root / "runs").glob("*/state.json")):
         r = Run(root, f.parent.name).load()
+        for kind in ("approval", "assignment"):
+            for entry in r.state.get(kind+"_log", []):
+                if not delegated_log_valid(entry, kind): errors.append(f"{r.name}: invalid {kind} authorization receipt")
         if set(r.state["steps"]) != set(r.steps): errors.append(f"{r.name}: step set differs"); continue
         for sid, v in r.state["steps"].items():
             if v["state"] not in ("pending", "claimed", "done", "blocked", "skipped") or (v["state"]=="skipped" and not r.steps[sid].get("optional")): errors.append(f"{r.name}: bad state {sid}")
@@ -797,14 +826,16 @@ def main(argv=None):
         cmds[name].add_argument("--reason", required=True)
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
-    cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
+    cmds["approve"].add_argument("--quote", default="", help="owner's exact approval words or delegated Console receipt")
+    for name in ("approve", "reassign"):
+        cmds[name].add_argument("--delegated-full", action="store_true", help="verified delegated Full Access Console confirmation; render/reassign only")
     cmds["approve"].add_argument("--backend", choices=RENDER_BACKENDS, help="required for --gate render; internal hardware or Google Colab")
     cmds["approve"].add_argument("--publish-at", help="exact owner-confirmed ISO date/time with timezone for scheduled final approval")
     cmds["complete"].add_argument("--report", help="file to install as the step report")
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
     cmds["release"].add_argument("--force", action="store_true")
-    cmds["reassign"].add_argument("--quote", required=True, help="the owner's exact approval words")
+    cmds["reassign"].add_argument("--quote", required=True, help="owner's exact approval words or delegated Console receipt")
     cmds["reject"].add_argument("--reason", required=True)
     a = cmds["artifact"]; a.add_argument("action", choices=["add", "verify"]); a.add_argument("--agent", required=True); a.add_argument("--id", required=True)
     a.add_argument("--type"); a.add_argument("--file"); a.add_argument("--location"); a.add_argument("--source", default=""); a.add_argument("--license", default="")
@@ -951,6 +982,7 @@ def main(argv=None):
             elif x.cmd == "approve":
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
+                if x.delegated_full and x.gate != "render": raise Err("delegated Full Access approval is limited to the render backend")
                 if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
                 if r.modern() and rev is None: raise Err("v4 approval requires --expect-revision from the owner's reviewed state")
                 if x.reference and r.state.get("creative"): raise Err("Choose direction before research on new runs")
@@ -992,7 +1024,7 @@ def main(argv=None):
                             raise Err("cannot reapprove after upload claim")
                         if not r.ready("final_video"): raise Err("verified final video required")
                         if not qc_pass(reviewed.read_text(encoding="utf-8")): raise Err("quality check must record Verdict: PASS")
-                entry = {"gate": x.gate, "quote": x.quote.strip(), "at": stamp}
+                entry = {"gate": x.gate, "quote": x.quote.strip(), "at": stamp, **delegated_evidence(x, "render_backend", x.backend, rev)}
                 if r.modern():
                     entry.update(revision=r.state["revision"], scope_sha256=r.approval_scope(x.gate,x.backend))
                 if x.gate == "render":
@@ -1004,13 +1036,14 @@ def main(argv=None):
                 s = r.step(x.step); sid = s["id"]
                 if r.st(sid)["state"] != "pending": raise Err("only pending steps may be reassigned; release a claim first")
                 target = cover_agent(sid, x.agent)
+                evidence = delegated_evidence(x, "reassign", sid+":"+target.split("/")[0], rev)
                 overrides = r.state.setdefault("agent_overrides", {})
                 base = next(v for v in r.wf["steps"] if v["id"] == sid)
                 fmt = r.wf["formats"][r.state.get("format", "short")]
                 default = fmt.get("steps", {}).get(sid, {}).get("agent", base["agent"])
                 if target == default: overrides.pop(sid, None)
                 else: overrides[sid] = target
-                r.state.setdefault("assignment_log", []).append({"step": sid, "from": s["agent"], "to": target, "quote": x.quote.strip(), "at": stamp})
+                r.state.setdefault("assignment_log", []).append({"step": sid, "from": s["agent"], "to": target, "quote": x.quote.strip(), "at": stamp, **evidence})
                 r.use(r.state.get("format", "short")); r.save(); print(handoff(r))
             elif x.cmd == "release":
                 s = r.step(x.step); v = r.st(s["id"])

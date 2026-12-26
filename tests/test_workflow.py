@@ -138,6 +138,24 @@ class WorkflowTests(unittest.TestCase):
         W.jdump(r.dir / "artifacts.json", r.arts); r.save()
         return W.Run(self.t, "r1").load()
 
+    def test_delegated_legacy_render_receipt_and_scope(self):
+        r = self.seed_render_ready()
+        rev = r.state["revision"]
+        args = ("approve", "--gate", "render", "--backend", "internal", "--delegated-full")
+        receipt = W.delegated_receipt("render_backend", "internal", rev)
+        self.assertEqual(self.run_(*args, "--quote", receipt, "--expect-revision", str(rev)), 2)
+        self.assertEqual(self.run_(*args, "--owner-authorized", "--quote", receipt), 2)
+        self.assertEqual(self.run_(*args, "--owner-authorized", "--quote", "yes", "--expect-revision", str(rev)), 2)
+        self.assertEqual(self.run_(*args, "--owner-authorized", "--quote", receipt, "--expect-revision", str(rev-1)), 2)
+        self.assertEqual(self.run_("approve", "--gate", "topic", "--delegated-full", "--owner-authorized", "--quote", receipt, "--expect-revision", str(rev)), 2)
+        self.assertEqual(self.run_(*args, "--owner-authorized", "--quote", receipt, "--expect-revision", str(rev)), 0, self.err)
+        r = W.Run(self.t, "r1").load()
+        self.assertEqual(r.state["approval_log"][-1]["authorization_scope"], "delegated_full")
+        self.assertIn("Full Access on render:", r.status())
+        self.assertTrue(r.gate_approved(r.step("09")))
+        r.state["approval_log"][-1]["quote"] = "unverified"
+        self.assertFalse(r.gate_approved(r.step("09")))
+
     def test_render_choice_is_required_short_and_video(self):
         for fmt, backend in (("short", "internal"), ("video", "colab")):
             with self.subTest(fmt=fmt):
@@ -278,6 +296,22 @@ class ModernWorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("approve","--gate",gate,"--owner-authorized","--quote","upload now" if gate=="final" else "exact approval words","--expect-revision",str(rev),*extra),0,self.err)
     def scripts(self):
         self.finish("02-hooks","ChatGPT");self.finish("03-script","Gemini");self.finish("04-critic","ChatGPT")
+    def test_delegated_reassign_receipt_and_root_compatibility(self):
+        rev = self.state().state["revision"]
+        receipt = W.delegated_receipt("reassign", "06-art:Muse", rev)
+        args = ("reassign", "--step", "06", "--agent", "Muse", "--delegated-full", "--owner-authorized")
+        self.assertEqual(self.run_(*args, "--quote", receipt), 2)
+        self.assertEqual(self.run_(*args, "--quote", receipt+" raw", "--expect-revision", str(rev)), 2)
+        self.assertEqual(self.run_(*args, "--quote", receipt, "--expect-revision", str(rev)), 0, self.err)
+        r = self.state()
+        entry = r.state["assignment_log"][-1]
+        self.assertEqual(entry["authorization_scope"], "delegated_full")
+        self.assertEqual(entry["revision"], rev)
+        self.assertEqual(entry["quote"], receipt)
+        self.assertEqual(W.validate(self.t)[0], [])
+        self.assertEqual(self.run_("reassign", "--step", "06", "--agent", "Claude", "--owner-authorized", "--quote", "owner exact words", "--expect-revision", str(rev+1)), 0, self.err)
+        self.assertNotIn("authorization_scope", self.state().state["assignment_log"][-1])
+
     def test_packet_plan_needs_only_state_and_workflow(self):
         state = self.t / "runs/r1/state.json"
         before = state.read_bytes()
@@ -495,7 +529,13 @@ class ModernWorkflowTests(unittest.TestCase):
         add("narration",wav,"https://drive.google.com/example-test-audio","Gemini");verify("narration",wav,"Gemini")
         self.report("07-voice");self.assertEqual(self.run_("complete","--agent","Gemini","--step","07"),0,self.err)
         self.finish("08-motion","Muse")
-        self.approve("render","--backend","internal")
+        rev=self.state().state["revision"]
+        receipt=W.delegated_receipt("render_backend","internal",rev)
+        args=("approve","--gate","render","--backend","internal","--owner-authorized","--delegated-full","--quote",receipt,"--expect-revision",str(rev))
+        self.assertEqual(self.run_(*args),0,self.err)
+        r=self.state();self.assertTrue(r.gate_approved(r.step("09")))
+        self.assertEqual(r.state["approval_log"][-1]["authorization_scope"],"delegated_full")
+        self.assertIn("Full Access on render:",r.status())
         self.assertEqual(self.run_("claim","--agent","Muse","--step","09"),0,self.err)
         W.jdump(timestamps,{"words":[{"word":"bad","start":0.7,"end":0.8},{"word":"order","start":0.1,"end":0.9}]})
         add("timestamps",timestamps,"https://drive.google.com/example-test-timestamps","Muse")

@@ -1,5 +1,6 @@
 // Independent hosting: one private owner access key, no third-party login.
 // Only the trusted Cloudflare D1 management connector can queue sync snapshots.
+import {resolveConsoleActor,canViewTechnical,canChange,requiresStepup,createStepup,consumeStepup,recoverOwnerKey,sameConsoleActor,pruneStepup,pruneExpiredRateBuckets,cancelInvalidDelegatedRequests} from './console-roles.js';
 import studio,{ingest,deliverPush,applyRoster,driveDashboard,driveRosterFresh,driveRosterBounds,validateSnapshot} from './studio.js';
 import {driveKeyApi} from './drive-key.js';
 import {driveLifecycleApi} from './drive-lifecycle.js';
@@ -10,6 +11,7 @@ import {projectRunCreative} from './creative-projection.js';
 import {policyReady,issueSetupCode,ownerNoticeConfig,updateNoticeConfig,queueNoticeTest,drainNotice,deleteNoticeData,pruneNoticeData,noticeCooldownActive} from './discord-notifications.js';
 export {DiscordSetup} from './discord-setup-entry.js';
 import {projectProviderObservations,PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES} from './provider-observations.js';
+import {readDriveStorageObservation} from './drive-storage-observations.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
@@ -62,7 +64,7 @@ function showDriveSelection(){const file=fileInput.files?.[0],problem=driveFileP
 function clearDriveFile(){fileInput.value='';driveContentProblem='';fileName.textContent='Choose private key file';fileInput.setAttribute('aria-invalid','false')}
 function beginAuth(){if(authBusy)return false;if(driveMode&&driveSalt&&driveFileProblem()){showDriveSelection();return false}authBusy=true;emailInput.setAttribute('aria-invalid','false');msg.setAttribute('data-auth-error','false');syncAuthControls();msg.textContent=driveMode&&driveSalt?'Checking authentication…':driveMode?'Checking email…':'Unlocking…';return true}
 function endAuth(){authBusy=false;syncAuthControls()}
-function switchMode(){if(authBusy)return;driveMode=!driveMode;driveSalt=null;driveEmail='';driveAttempt=null;input.value='';clearDriveFile();filePicker.hidden=true;fileInput.hidden=true;fileInput.required=false;emailInput.value='';emailInput.setAttribute('aria-invalid','false');msg.setAttribute('data-auth-error','false');emailInput.hidden=!driveMode;emailInput.required=driveMode;input.hidden=driveMode;input.required=!driveMode;input.placeholder='Encryption key';go.textContent=driveMode?'Continue':'Enter';driveButton.textContent=driveMode?'Use owner key instead':'Authenticate with Drive';msg.textContent=driveMode?'Enter your connected Google Drive email.':'';syncAuthControls();(driveMode?emailInput:input).focus()}
+function switchMode(){if(authBusy)return;driveMode=!driveMode;driveSalt=null;driveEmail='';driveAttempt=null;input.value='';clearDriveFile();filePicker.hidden=true;fileInput.hidden=true;fileInput.required=false;emailInput.value='';emailInput.setAttribute('aria-invalid','false');msg.setAttribute('data-auth-error','false');emailInput.hidden=!driveMode;emailInput.required=driveMode;input.hidden=driveMode;input.required=!driveMode;input.placeholder='Encryption key';go.textContent=driveMode?'Continue':'Enter';driveButton.textContent=driveMode?'Use master key instead':'Authenticate with Drive';msg.textContent=driveMode?'Enter your connected Google Drive email.':'';syncAuthControls();(driveMode?emailInput:input).focus()}
 driveButton.addEventListener('click',switchMode);
 fileInput.addEventListener('change',()=>{driveContentProblem='';showDriveSelection()});
 async function readDriveKey(file){const problem=basicDriveFileProblem(file);if(problem)throw Error(problem);const key=(await file.text()).trim();if(key.length!==43||!/^[A-Za-z0-9_-]+$/.test(key))throw Error('This file does not contain a valid Drive key. Download the original auth.subhajitkey and select it.');return key}
@@ -115,7 +117,8 @@ async function setSession(db,req,pages,verifier,salt){
  if(!inserted.meta?.changes)return json({error:'Key changed. Sign in again.'},401);
  await noteSession(db,req,'owner',id,true);
  if(pages)return json({ok:true,token:raw,expires:exp});
- return json({ok:true},200,{'set-cookie':COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'});
+ const prior=await driveSession(req,db,false);if(prior)await db.prepare('DELETE FROM drive_access_sessions WHERE id=?').bind(prior.id).run();
+ const response=json({ok:true},200,{'set-cookie':COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'});response.headers.append('set-cookie',DRIVE_COOKIE+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict');return response;
 }
 const normalizeEmail=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const driveSalt=email=>hash('Pidailey Drive key v1:'+email);
@@ -144,7 +147,8 @@ async function setDriveSession(db,req,key,pages,attemptId){
  if(!results?.[1]?.meta?.changes)return await driveRosterFresh(db)?json({error:'Invalid email or Drive key.'},401):rosterUnavailable();
  await noteSession(db,req,'drive',id,true);
  if(pages)return json({ok:true,token:raw,expires:exp,access:'drive'});
- return json({ok:true,access:'drive'},200,{'set-cookie':DRIVE_COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'})
+ const prior=await session(req,db);if(prior)await db.prepare('DELETE FROM owner_sessions WHERE id=?').bind(prior).run();
+ const response=json({ok:true,access:'drive'},200,{'set-cookie':DRIVE_COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'});response.headers.append('set-cookie',COOKIE+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict');return response
 }
 async function driveAuth(req,db,path,pages){
  if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>1024)return denied(400);
@@ -188,7 +192,8 @@ async function auth(req,env,path,pages=false){
  if(path==='/auth/session'){
   if(pages||new URL(req.url).origin!==CONSOLE_BROWSER_ORIGIN)return denied(403);
   // Existing cookie only; no bearer, renewal, session insertion, or profile data.
-  const id=await session(req,db),ds=id?null:await driveSession(req,db,false);
+  const id=await session(req,db),ds=await driveSession(req,db,false);
+  if(id&&ds)return denied(403);
   return id||ds?new Response(null,{status:204,headers}):denied();
  }
  if(path==='/auth/drive-challenge'||path==='/auth/drive-unlock')return driveAuth(req,db,path,pages);
@@ -277,7 +282,6 @@ async function githubSnapshot(db,event,fetcher=fetch){
  }
  return {runs:[...map.values()],qa,syncNote:changed?'GitHub push verified; Drive and analytics are reconciled on scheduled sync.':'GitHub push verified; revision unchanged'};
 }
-const RUN_ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
 const PROVIDER_SOURCES=['github','drive','cloudflare'];
 const parse=(s,fallback=null)=>{try{return JSON.parse(s)}catch{return fallback}};
 const isTime=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
@@ -558,25 +562,31 @@ function projectComposioIdentities(row,usage){
   return out.length?out:null;
  }catch{return null}
 }
-function infrastructureResponse(cf,cu,identity,providerObservations=null){const composioUsage=projectComposioUsage(cu),composioAccountIdentities=projectComposioIdentities(identity,composioUsage);return json({...projectCloudflare(cf),composioUsage,...(composioAccountIdentities?{composioAccountIdentities}:{}),...(providerObservations?{providerObservations}:{})})}
+function infrastructureResponse(cf,cu,identity,providerObservations=null,driveProviderObservations=null){const composioUsage=projectComposioUsage(cu),composioAccountIdentities=projectComposioIdentities(identity,composioUsage);return json({...projectCloudflare(cf),composioUsage,...(composioAccountIdentities?{composioAccountIdentities}:{}),...(providerObservations?{providerObservations}:{}),...(driveProviderObservations?{driveProviderObservations}:{})})}
 async function ownerInfrastructure(db,canonicalOwnerId=null){
  const cf=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
  let cu=null,identity=null;try{cu=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first()}catch{}
  try{identity=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_account_identities' AND length(payload)<=8192").first()}catch{}
  // Additional provider-account observations are actual-owner, canonical-cookie
  // only; do not read them in legacy bearer or any shared Drive monitor path.
- let providerObservations=null;
+ let providerObservations=null,driveProviderObservations=null;
  if(canonicalOwnerId){
   try{const row=await db.prepare("SELECT payload,updated FROM workspace WHERE id=? AND length(payload)<=? AND EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?)").bind(PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES,canonicalOwnerId,now()).first();providerObservations=projectProviderObservations(row)}catch{}
-  if(providerObservations&&!await db.prepare("SELECT id FROM owner_sessions WHERE id=? AND expires>?").bind(canonicalOwnerId,now()).first())return denied();
+  driveProviderObservations=await readDriveStorageObservation(db,{scope:'owner',id:canonicalOwnerId});
+  if(!await db.prepare("SELECT id FROM owner_sessions WHERE id=? AND expires>?").bind(canonicalOwnerId,now()).first())return denied();
  }
- return infrastructureResponse(cf,cu,identity,providerObservations)
+ return infrastructureResponse(cf,cu,identity,providerObservations,driveProviderObservations)
 }
 async function driveMonitorDenied(db){return await driveRosterFresh(db)?denied():rosterUnavailable()}
 async function driveMonitorRead(db,id){
  const row=await monitorSnapshotRows(db,id,driveRosterBounds());if(!row)return driveMonitorDenied(db);
- if(!['full','read_only'].includes(row.mode))return json({error:'Monitor access is disabled'},403);
- return infrastructureResponse({payload:row.cfPayload,updated:row.cfUpdated},{payload:row.cuPayload,updated:row.cuUpdated},row.mode==='full'?{payload:row.ciPayload,updated:row.ciUpdated}:null)
+ if(!['full','read_only'].includes(row.mode))return denied(403);
+ const actor=await resolveConsoleActor(db,'drive',id);if(!actor||actor.role!==row.mode)return denied(403);
+ let providerObservations=null,driveProviderObservations=null;
+ try{const p=await db.prepare("SELECT payload,updated FROM workspace WHERE id=? AND length(payload)<=? AND "+technicalGuard(actor,actor.role==='full')).bind(PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES,...technicalBindings(actor,driveRosterBounds())).first();providerObservations=projectProviderObservations(p)}catch{}
+ driveProviderObservations=await readDriveStorageObservation(db,actor);
+ if(!await sameConsoleActor(db,actor))return denied(403);
+ return infrastructureResponse({payload:row.cfPayload,updated:row.cfUpdated},{payload:row.cuPayload,updated:row.cuUpdated},actor.role==='full'?{payload:row.ciPayload,updated:row.ciUpdated}:null,providerObservations,driveProviderObservations)
 }
 const monitorRevision=async p=>hash(JSON.stringify([p.profile,p.email,p.created,p.verifier,p.mode,p.updated??null]));
 const monitorRegistrationSql="SELECT p.id AS profile,p.label,k.email,k.created,k.verifier,COALESCE(m.mode,'none') AS mode,m.updated FROM drive_profiles p JOIN drive_access_keys k ON k.profile=p.id AND k.email=lower(p.email) LEFT JOIN monitor_permissions m ON m.profile=p.id AND m.email=k.email WHERE p.active=1 AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=k.email)=1";
@@ -669,19 +679,26 @@ async function reliabilityStatus(env,actor){
  return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,providerRegistry:await providerConnectionRegistry(db),mailDelivery:await mailDeliveryStatus(db),githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))},sessionInfo:await sessionInfoView(db,actor)};
 }
 const failureMessage=kind=>({transient:'Provider temporarily unavailable; retry within limits',permission:'Provider access denied; verify authorization',stale:'Stale observation rejected',setup:'Provider identity/configuration not verified',invalid:'Incomplete or invalid observation retained last verified state'})[kind]||'Sync failed; previous verified data retained';
+async function boundedText(req,max=2048){
+ if(Number(req.headers.get('content-length')||0)>max||!req.body)return null;
+ const reader=req.body.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});
+ let bytes=0,out='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;bytes+=value.byteLength;if(bytes>max){void reader.cancel().catch(()=>{});return null}out+=decoder.decode(value,{stream:true})}return out+decoder.decode()}catch{void reader.cancel().catch(()=>{});return null}finally{reader.releaseLock()}
+}
 async function smallBody(req,max=2048){
- if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>max)return null;
- const text=await req.text();if(text.length>max)return null;return parse(text);
+ if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return null;
+ const text=await boundedText(req,max);return text===null?null:parse(text);
 }
 async function technicalReliability(env,actor){
  const db=env.DB;
  if(!await technicalAllowed(db,actor,driveRosterBounds()))return denied(403);
  const counts={pending:0,processing:0,done:0,failed:0};
- for(const x of (await db.prepare("SELECT status,COUNT(*) n FROM sync_inbox WHERE id LIKE 'native:cloudflare:%' GROUP BY status").all()).results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
+ for(const x of (await db.prepare("SELECT status,COUNT(*) n FROM sync_inbox WHERE id LIKE 'native:%' GROUP BY status").all()).results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
  const owner=await db.prepare('SELECT COUNT(*) n FROM owner_sessions WHERE expires>?').bind(now()).first();
  const ds=(await db.prepare('SELECT s.profile,COUNT(*) n FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND p.active=1 AND lower(p.email)=s.email WHERE s.expires>? GROUP BY s.profile').bind(now()).all()).results;
- const sources=projectMonitorStatus(await nativeStatus(env,['cloudflare'])).sources;
- const result={queue:{...counts,recent:[],deadLetter:[]},sources,mailDelivery:await mailDeliveryStatus(db),quota:await quotaStatus(db),security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))},checkpoints:[],sessionInfo:await sessionInfoView(db,actor)};
+ const sources=projectMonitorStatus(await nativeStatus(env)).sources;
+ const info=await sessionInfoView(db,actor);
+ const result={queue:{...counts,recent:[],deadLetter:[]},sources,mailDelivery:await mailDeliveryStatus(db),quota:await quotaStatus(db),security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))},checkpoints:[],sessionInfo:info?{...info,sessions:info.sessions.filter(x=>x.current)}:null};
  if(!await technicalAllowed(db,actor,driveRosterBounds()))return denied(403);
  return json(result)
 }
@@ -689,23 +706,24 @@ async function reliabilityApi(req,env,path,ctx,actor){
  const delegated=actor?.scope==='drive';
  if(delegated&&!await technicalAllowed(env.DB,actor,driveRosterBounds(),req.method!=='GET'))return denied(403);
  const db=env.DB;
- if(path==='/api/reliability'&&req.method==='GET')return delegated?technicalReliability(env,actor):json(await reliabilityStatus(env,actor));
+ if(path==='/api/reliability'&&req.method==='GET'){if(delegated&&actor.role!=='full')return technicalReliability(env,actor);const result=await reliabilityStatus(env,actor);return !delegated||await technicalAllowed(db,actor,driveRosterBounds(),true)?json(result):denied(403)}
  if(path==='/api/reliability/checkpoint'&&req.method==='GET'){
-  if(delegated)return denied(403);
+  if(delegated&&actor.role!=='full')return denied(403);
   const id=new URL(req.url).searchParams.get('id');if(!/^[a-f0-9]{64}$/.test(id||''))return denied(400);
   const row=await db.prepare('SELECT id,payload,created,run_count AS runCount FROM run_checkpoints WHERE id=?').bind(id).first();
   if(!row)return denied(404);const snapshot=parse(row.payload);
   if(!snapshot||await hash(JSON.stringify(snapshot))!==row.id)return json({error:'Checkpoint integrity check failed'},409);
+  if(delegated&&!await technicalAllowed(db,actor,driveRosterBounds(),true))return denied(403);
   return json({id:row.id,created:row.created,runCount:row.runCount,snapshot,restorePolicy:'GitHub remains authoritative. Review checkpoint before an explicit owner-approved recovery; export never restores or publishes.'});
  }
  if(path==='/api/reliability/retry'){
   const d=await smallBody(req,256);if(!d||d.confirmed!==true||Object.keys(d).length!==2||!PROVIDER_SOURCES.includes(d.source))return denied(400);
-  if(delegated&&d.source!=='cloudflare')return denied(403);
+  if(delegated&&actor.role!=='full')return denied(403);
   if(!configured(env,d.source))return json({error:'Provider not configured'},409);
   const last=await db.prepare("SELECT id,status FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+d.source+':%').first();
   if(last?.status!=='failed')return json({error:'Only a failed native source is eligible for retry'},409);
   if(['near_limit','exhausted'].includes((await quotaStatus(db)).status))return json({error:'Quota guard deferred optional retry; review current free-tier usage'},429);
-  const jobs=await queueNative(env,[d.source],'retry-'+(await hash(last.id)).slice(0,16),delegated?{id:actor.id,bounds:driveRosterBounds}:null);
+  const jobs=await queueNative(env,[d.source],'retry-'+(await hash(last.id)).slice(0,16),delegated?{id:actor.id,bounds:driveRosterBounds,actor}:null);
   if(delegated&&!await technicalAllowed(db,actor,driveRosterBounds(),true))return denied(403);
   if(jobs.some(x=>x.status==='deferred_backoff'))return json({error:'Provider cooldown is active; last verified data retained',nextAttempt:jobs[0].nextAttempt},429);
   if(jobs.some(x=>x.status==='queued')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
@@ -714,12 +732,16 @@ async function reliabilityApi(req,env,path,ctx,actor){
  if(path==='/api/security/revoke'){
   const d=await smallBody(req,512);if(!d||d.confirmed!==true||!['owner','drive'].includes(d.scope)||Object.keys(d).some(k=>!['scope','confirmed','profile'].includes(k)))return denied(400);
   if(d.scope==='owner'){
-   if(delegated)return denied(403);
    if(d.profile!==undefined)return denied(400);
+   if(delegated){const r=await db.prepare('DELETE FROM owner_sessions WHERE '+technicalGuard(actor,true)).bind(...technicalBindings(actor,driveRosterBounds())).run();if(!await technicalAllowed(db,actor,driveRosterBounds(),true))return denied(403);return json({ok:true,message:'All master-key sessions revoked.'})}
    await db.prepare('DELETE FROM owner_sessions').run();return lockedResponse({ok:true,message:'All owner sessions revoked. Sign in again.'});
   }
   const profile=d.profile;
   if(delegated){
+   if(profile===undefined){
+    const result=await db.prepare("WITH authorized AS MATERIALIZED (SELECT 1 WHERE "+technicalGuard(actor,true)+") DELETE FROM drive_access_sessions WHERE EXISTS(SELECT 1 FROM authorized)").bind(...technicalBindings(actor,driveRosterBounds())).run();
+    return result.meta?.changes?lockedResponse({ok:true,message:'All Drive sessions revoked. Sign in again.'}):denied(403);
+   }
    if(typeof profile!=='string'||!/^googledrive_[A-Za-z0-9_-]{1,128}$/.test(profile))return denied(403);
    const target=await db.prepare("SELECT k.profile,k.email,k.created FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND p.active=1 AND lower(p.email)=k.email WHERE k.profile=? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=k.email)=1").bind(profile).first();
    if(!target)return denied(409);
@@ -742,7 +764,7 @@ async function reliabilityApi(req,env,path,ctx,actor){
   await db.batch([db.prepare('UPDATE owner_key SET salt=?,verifier=?,invite_hash=NULL,invite_expires=NULL WHERE id=1 AND salt=? AND verifier=?').bind(d.newSalt,next,old.salt,prior),db.prepare('DELETE FROM owner_sessions WHERE EXISTS(SELECT 1 FROM owner_key WHERE id=1 AND salt=? AND verifier=?)').bind(d.newSalt,next)]);
   const changed=await db.prepare('SELECT salt,verifier FROM owner_key WHERE id=1').first();
   if(changed?.salt!==d.newSalt||!compare(changed.verifier,next))return json({error:'Key changed concurrently. Refresh and sign in again.'},409);
-  return lockedResponse({ok:true,message:'Owner key changed; all previous owner sessions revoked.'});
+  return lockedResponse({ok:true,message:'Master key changed; all previous master sessions revoked.'});
  }
  return denied(405);
 }
@@ -789,8 +811,9 @@ async function discordNotificationApi(req,env,path,ownerId){
 // The Discord credential remains exclusively in the private named Worker.
 // A single exact owner-confirmed attempt consumes a durable rolling cooldown;
 // only its timestamp is retained. Never cache an identity or provider response.
-async function discordIdentityApi(req,env,ownerId){
- if(new URL(req.url).origin!==CONSOLE_BROWSER_ORIGIN||!sameOrigin(req))return denied(403);
+async function discordIdentityApi(req,env,actor){
+ if(!canChange(actor)||new URL(req.url).origin!==CONSOLE_BROWSER_ORIGIN||!sameOrigin(req))return denied(403);
+ if(!await technicalAllowed(env.DB,actor,driveRosterBounds(),true))return denied(actor.scope==='owner'?401:403);
  if(req.method!=='POST')return denied(405);
  if(new URL(req.url).search||req.headers.get('content-type')?.split(';')[0].trim()!=='application/json'||Number(req.headers.get('content-length')||0)>64)return denied(400);
  const raw=await req.text();if(raw.length>64)return denied(400);let body;
@@ -800,15 +823,15 @@ async function discordIdentityApi(req,env,ownerId){
  if(['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status))return json({ok:false,health:'deferred_quota'},503);
  if(policyReady(env)&&await noticeCooldownActive(env.DB))return json({ok:false,health:'rate_limited'},429);
  const t=Date.now(),stamp=new Date(t).toISOString(),cutoff=new Date(t-60000).toISOString();
- const claim=await env.DB.prepare("INSERT INTO workspace(id,payload,updated) SELECT 'discord_identity_cooldown','{}',? WHERE EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated WHERE julianday(workspace.updated)<=julianday(?)").bind(stamp,ownerId,Math.floor(t/1000),cutoff).run();
+ const claim=await env.DB.prepare("INSERT INTO workspace(id,payload,updated) SELECT 'discord_identity_cooldown','{}',? WHERE "+technicalGuard(actor,true)+" ON CONFLICT(id) DO UPDATE SET updated=excluded.updated WHERE julianday(workspace.updated)<=julianday(?)").bind(stamp,...technicalBindings(actor,driveRosterBounds(t)),cutoff).run();
  if(!claim?.meta?.changes){
-  if(!await env.DB.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(ownerId,now()).first())return denied();
+  if(!await technicalAllowed(env.DB,actor,driveRosterBounds(),true))return denied();
   return json({ok:false,health:'cooldown'},429,{'retry-after':'60'});
  }
  // Read-only RPC, no user-supplied arguments, no retry. Exact caller is
  // revalidated after the network wait before any identity leaves the server.
  let result;try{result=await env.DISCORD_IDENTITY.verify()}catch{}
- if(!await env.DB.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(ownerId,now()).first())return denied();
+ if(!await technicalAllowed(env.DB,actor,driveRosterBounds(),true))return denied();
  if(result?.ok===true&&result.health==='verified'&&result.bot===true&&typeof result.id==='string'&&/^[1-9]\d{16,19}$/.test(result.id)&&BigInt(result.id)<=18446744073709551615n&&typeof result.username==='string'&&result.username.length>=1&&result.username.length<=32&&result.username.trim()===result.username&&!/[\p{Cc}\p{Cf}]/u.test(result.username))
   return json({ok:true,health:'verified',bot:true,id:result.id,username:result.username});
  const health=result?.ok===false&&['not_configured','authorization_failed','rate_limited','invalid_identity_response','unavailable'].includes(result.health)?result.health:'unavailable';
@@ -831,7 +854,7 @@ async function nativeApi(req,env,ctx,monitorSessionId=null){
  if(isMonitor){const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(!['full','read_only'].includes(grant.mode)||req.method!=='GET'&&grant.mode!=='full')return json({error:'Technical access required'},403)}
  if(req.method==='GET'){
   if(!isMonitor)return json(await nativeStatus(env));
-  const result=await nativeStatus(env,['cloudflare']);
+  const result=await nativeStatus(env);
   const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(!['full','read_only'].includes(grant.mode))return denied(403);
   // Status only, no free-form failure messages or other source metadata.
   return json(projectMonitorStatus(result))
@@ -841,11 +864,11 @@ async function nativeApi(req,env,ctx,monitorSessionId=null){
  const raw=await req.text();if(raw.length>256)return denied(400);let body;
  try{body=JSON.parse(raw)}catch{return denied(400)}
  if(!body||!['all','github','drive','cloudflare'].includes(body.source)||Object.keys(body).length!==1)return denied(400);
- if(isMonitor&&body.source!=='cloudflare')return json({error:'Monitor sync is limited to Cloudflare'},403);
+
  const requested=body.source==='all'?['github','drive','cloudflare']:[body.source];
  const guarded=['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status);
  const allowed=guarded?requested.filter(x=>x==='github'):requested;
- const jobs=await queueNative(env,allowed,undefined,isMonitor?{id:monitorSessionId,bounds:driveRosterBounds}:null);
+ const jobs=await queueNative(env,allowed,undefined,isMonitor?{id:monitorSessionId,bounds:driveRosterBounds,actor:await resolveConsoleActor(env.DB,'drive',monitorSessionId)}:null);
  if(isMonitor){const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(grant.mode!=='full')return json({error:'Full monitor access required'},403)}
  if(guarded)for(const source of requested)if(source!=='github')jobs.push({source,status:'deferred_quota'});
  if(jobs.some(x=>x.status==='queued'||x.status==='pending')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
@@ -874,7 +897,7 @@ export default {
     if(!ownerId){
      const ds=await driveSession(req,env.DB,true);if(!ds)return cors(denied());
      if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);if(view)await noteSession(env.DB,req,'drive',ds.id);return cors(view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable())}
-     return cors(json({error:'Owner key required for this action'},403));
+     return cors(json({error:'Full access required'},403));
     }
     if(path==='/api/cloudflare-stats'&&req.method==='GET')return cors(await ownerInfrastructure(env.DB));
     if(path==='/api/native-sync')return cors(await nativeApi(req,env,ctx));
@@ -896,38 +919,69 @@ export default {
    // Public, generic PWA assets never include workspace data.
    if(req.method==='GET'&&['/icon.svg','/icon.png','/icon-512.png','/logo.png','/manifest.webmanifest','/sw.js'].includes(path))return studio.fetch(new Request(req,{headers:h}),env);
    const id=await session(req,env.DB);
-   const ds=!id?await driveSession(req,env.DB,false):null;
+   const ds=await driveSession(req,env.DB,false);
+   if(id&&ds)return req.method==='GET'&&['/','/unlock','/stats'].includes(path)?new Response(keyPage,{headers:{...headers,'content-type':'text/html;charset=utf-8'}}):denied(403);
    if(ds){
-    const actor={scope:'drive',id:ds.id};
-    if(url.origin===CONSOLE_BROWSER_ORIGIN){
-     if(path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,actor);
-     if(path==='/api/drive-key/lifecycle'||driveKeyRoute(path))return technicalKeyRoute(req,env,path,actor,true);
-     if(['/api/reliability','/api/reliability/retry','/api/security/revoke'].includes(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return reliabilityApi(req,env,path,ctx,actor)}
+    const actor=await resolveConsoleActor(env.DB,'drive',ds.id);
+    if(!actor)return await driveRosterFresh(env.DB)?denied():rosterUnavailable();
+    const canonical=url.origin===CONSOLE_BROWSER_ORIGIN,write=req.method!=='GET';
+    if(write&&(!sameOrigin(req)||!canChange(actor)))return denied(403);
+    if(canonical&&path==='/api/security/step-up/challenge'&&req.method==='POST'){
+     if(url.search)return denied(400);
+     const result=await createStepup(env.DB,actor,await smallBody(req,512));const {status,...payload}=result;return status===200?json(payload):denied(status);
     }
-    if(url.origin===CONSOLE_BROWSER_ORIGIN&&req.method==='GET'&&path==='/api/cloudflare-stats')return driveMonitorRead(env.DB,ds.id);
-    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx,ds.id)}
-    if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);if(view)await noteSession(env.DB,req,'drive',ds.id);return view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable()}
-    if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+ds.profile);const response=await studio.fetch(new Request(req,{headers:h}),env);if(path!=='/app.js'&&response.ok&&await driveRosterFresh(env.DB))await noteSession(env.DB,req,'drive',ds.id);return response}
-    return json({error:'Owner key required for this action'},403);
+    let scoped=actor,authorization=null;
+    if(canonical&&requiresStepup(actor,path,req.method)){
+     if(url.search||!req.headers.get('content-type')?.startsWith('application/json'))return denied(400);
+     const raw=await boundedText(req.clone(),2048);if(raw===null)return denied(413);
+     authorization=await consumeStepup(env.DB,actor,path,raw,req.headers.get('X-Console-Step-Up'),req.headers.get('X-Console-Step-Up-Proof'));
+     if(!authorization)return json({error:'Fresh key confirmation required',code:'step_up_required'},403);
+     scoped=authorization.actor;
+    }
+    h.delete('X-Console-Step-Up');h.delete('X-Console-Step-Up-Proof');
+    if(canonical&&path==='/api/security/recover-owner'&&req.method==='POST'){
+     const ok=await recoverOwnerKey(env.DB,authorization,await smallBody(req,512));return ok?json({ok:true,message:'Master key replaced; previous master sessions revoked.'}):denied(409);
+    }
+    if(canonical&&canViewTechnical(actor)){
+     if(path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,scoped);
+     if(path==='/api/drive-key/lifecycle'||driveKeyRoute(path))return technicalKeyRoute(req,env,path,scoped,true);
+     if(ownerReliabilityRoute(path))return reliabilityApi(req,env,path,ctx,scoped);
+     if(req.method==='GET'&&path==='/api/cloudflare-stats')return driveMonitorRead(env.DB,ds.id);
+     if(path==='/api/native-sync')return nativeApi(req,env,ctx,ds.id);
+     if(discordNotificationRoutes.has(path))return discordNotificationApi(req,env,path,scoped);
+     if(path==='/api/discord/verify'&&canChange(actor))return discordIdentityApi(req,env,scoped);
+     if(path==='/api/planner-drafts'&&(canChange(actor)||req.method==='GET'))return plannerDraftApi(req,env,path,scoped);
+    }
+    if(req.method==='GET'&&path==='/api/dashboard'){
+     if(!canonical||!canChange(actor)){const view=await driveDashboard(env.DB,ds.id);if(view)await noteSession(env.DB,req,'drive',ds.id);if(!view||!await sameConsoleActor(env.DB,actor))return await driveRosterFresh(env.DB)?denied():rosterUnavailable();return json(view)}
+     h.set('oai-authenticated-user-id','cloudflare-drive:'+actor.profile);const response=await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env,actor));
+     if(!response.ok)return response;
+     const view=await response.json();await noteSession(env.DB,req,'drive',ds.id);if(!await sameConsoleActor(env.DB,actor))return denied(403);return json({...view,access:'drive',role:'full',monitorAccess:'full',actorProfile:actor.profile});
+    }
+    if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+actor.profile);const response=await studio.fetch(new Request(req,{headers:h}),env);if(path!=='/app.js'&&response.ok)await noteSession(env.DB,req,'drive',ds.id);return response}
+    if(canonical&&canChange(actor)&&['/api/request','/api/push/config','/api/push/subscribe','/api/push/unsubscribe','/api/push/test'].includes(path)){
+     h.set('oai-authenticated-user-id','cloudflare-drive:'+actor.profile);return studio.fetch(new Request(req,{headers:h}),env,scoped);
+    }
+    return denied(403);
    }
    if(!id){
     if(req.method==='GET'&&(path==='/'||path==='/unlock'||path==='/stats'))return new Response(keyPage,{headers:{...headers,'content-type':'text/html;charset=utf-8'}});
     return denied();
    }
-   const ownerActor={scope:'owner',id};
-   if(path==='/api/discord/verify')return discordIdentityApi(req,env,id);
-   if(discordNotificationRoutes.has(path))return discordNotificationApi(req,env,path,id);
+   const ownerActor={scope:'owner',id,role:'full',profile:null};
+   if(path==='/api/discord/verify')return discordIdentityApi(req,env,ownerActor);
+   if(discordNotificationRoutes.has(path))return discordNotificationApi(req,env,path,ownerActor);
    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,ownerActor);
    if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB,url.origin===CONSOLE_BROWSER_ORIGIN?id:null);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
-   if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path)}
+   if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path,ownerActor)}
    if(path==='/api/drive-key/lifecycle'||driveKeyRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return technicalKeyRoute(req,env,path,ownerActor,url.origin===CONSOLE_BROWSER_ORIGIN)}
    if(ownerReliabilityRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return reliabilityApi(req,env,path,ctx,ownerActor)}
    if(path==='/unlock'&&req.method==='GET')return new Response(null,{status:302,headers:{location:'/',...headers}});
    h.set('oai-authenticated-user-id','cloudflare-owner');
-   const response=await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env));if(req.method==='GET'&&['/','/stats','/api/dashboard'].includes(path)&&response.ok)await noteSession(env.DB,req,'owner',id);return response;
+   const response=await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env,ownerActor));if(req.method==='GET'&&['/','/stats','/api/dashboard'].includes(path)&&response.ok)await noteSession(env.DB,req,'owner',id);if(req.method==='GET'&&path==='/api/dashboard'&&response.ok){const view=await response.json();if(!await sameConsoleActor(env.DB,ownerActor))return denied();return json({...view,role:'full',monitorAccess:'full',actorProfile:null})}return response;
   }catch{return json({error:'Studio temporarily unavailable'},503)}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil((async()=>{const t=new Date(controller.scheduledTime||Date.now());if(t.getUTCHours()===0&&t.getUTCMinutes()===0){try{await pruneSessionInfo(env.DB)}catch{}try{await pruneNoticeData(env.DB)}catch{}}if(t.getUTCMinutes()%30===0){const quota=await quotaStatus(env.DB);await queueNative(env,['near_limit','exhausted'].includes(quota.status)?['github']:['github','drive','cloudflare'],Math.floor(t.getTime()/120000));}await processInbox(env)})())}
+ async scheduled(controller,env,ctx){ctx.waitUntil((async()=>{const t=new Date(controller.scheduledTime||Date.now());if(t.getUTCHours()===0&&t.getUTCMinutes()===0){try{await pruneSessionInfo(env.DB)}catch{}try{await pruneStepup(env.DB);await pruneExpiredRateBuckets(env.DB,t.getTime())}catch{}try{await pruneNoticeData(env.DB)}catch{}}if(t.getUTCMinutes()%30===0){const quota=await quotaStatus(env.DB);await queueNative(env,['near_limit','exhausted'].includes(quota.status)?['github']:['github','drive','cloudflare'],Math.floor(t.getTime()/120000));}try{await cancelInvalidDelegatedRequests(env.DB)}catch{}await processInbox(env)})())}
 };
 export {processInbox,githubRuns,githubSnapshot,driveUi};

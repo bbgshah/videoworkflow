@@ -14,12 +14,12 @@ export const MONITOR_QUEUE_GUARD="EXISTS(SELECT 1 "+MONITOR_SESSION_FROM+' '+MON
 // Internal actors are constructed only after cookie/bearer authentication.
 export function technicalGuard(actor,write=false){
  if(actor?.scope==='owner')return "EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?)";
- if(actor?.scope==='drive')return write?MONITOR_QUEUE_GUARD:"EXISTS(SELECT 1 "+MONITOR_SESSION_FROM+' '+MONITOR_SESSION_WHERE+" AND m.mode IN ('full','read_only'))";
+ if(actor?.scope==='drive')return write?(typeof actor.roleUpdated==='string'?MONITOR_QUEUE_GUARD.slice(0,-1)+" AND m.updated=?)":MONITOR_QUEUE_GUARD):"EXISTS(SELECT 1 "+MONITOR_SESSION_FROM+' '+MONITOR_SESSION_WHERE+" AND m.mode IN ('full','read_only')"+(typeof actor.roleUpdated==='string'?' AND m.updated=?':'')+')';
  throw Error('Technical actor required');
 }
 export function technicalBindings(actor,bounds){
  if(actor?.scope==='owner')return [actor.id,Math.floor(Date.now()/1000)];
- if(actor?.scope==='drive')return monitorSessionBindings(actor.id,bounds);
+ if(actor?.scope==='drive')return [...monitorSessionBindings(actor.id,bounds),...(typeof actor.roleUpdated==='string'?[actor.roleUpdated]:[])];
  throw Error('Technical actor required');
 }
 export async function technicalAllowed(db,actor,bounds,write=false){
@@ -81,5 +81,5 @@ export function projectCloudflare(row){
  return out
 }
 export function projectMonitorStatus(value){
- return {sources:bounded(value?.sources,1,x=>({source:'cloudflare',configured:x?.configured===true,status:['needs_setup','not_yet_synced','pending','processing','done','failed'].includes(x?.status)?x.status:'not_yet_synced',updated:time(x?.updated),lastSuccessAt:time(x?.lastSuccessAt),stale:x?.stale!==false,nextAttempt:time(x?.nextAttempt),cooldownUntil:time(x?.cooldownUntil),attempts:number(x?.attempts),partial:x?.partial===true})),intervalMinutes:30}
+ return {sources:bounded(value?.sources,3,x=>({source:['github','drive','cloudflare'].includes(x?.source)?x.source:'unknown',configured:x?.configured===true,status:['needs_setup','not_yet_synced','pending','processing','done','failed'].includes(x?.status)?x.status:'not_yet_synced',updated:time(x?.updated),lastSuccessAt:time(x?.lastSuccessAt),stale:x?.stale!==false,nextAttempt:time(x?.nextAttempt),cooldownUntil:time(x?.cooldownUntil),attempts:number(x?.attempts),partial:x?.partial===true})),intervalMinutes:30}
 }

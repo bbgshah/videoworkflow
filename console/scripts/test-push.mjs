@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {readFileSync} from 'node:fs';
+import {readFileSync,readdirSync} from 'node:fs';
 import worker,{encryptPush,vapidAuthorization,sendWebPush,pushUrl,b64u,from64,publicVapid} from '../worker/studio.js';
 // RFC 8291 Appendix A public interoperability test vector.
 const ua="BCVxsr7N_eNgVRqvHtD0zTZsEc6-VV-JvLexhqUzORcxaOzi6-AYWXvTBHm4bjyPjs7Vd8pZGH6SRpkNtoIAiw4";
@@ -22,7 +22,7 @@ const sub={endpoint,p256dh:ua,auth:"BTBZMqHH6r4Tts7J_aSIgg"};
 let seen;const mock=async(url,opts)=>{seen={url,opts};return new Response(null,{status:201})};
 const res=await sendWebPush(jwk,sub,{title:"Test",body:"Test notification",tag:"test"},mock);assert.equal(res.ok,true);assert.equal(seen.url,endpoint);assert.equal(seen.opts.headers["Content-Encoding"],"aes128gcm");assert.equal(seen.opts.redirect,"error");
 // Local D1 stand-in tests auth, subscribe/disable, no push without consent, queue dedupe, and real encryption with mocked transport.
-const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0005_drive_access.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+const raw=new DatabaseSync(':memory:');for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const prep=raw.prepare(sql);const bind=(...a)=>({first:async()=>prep.get(...a),all:async()=>({results:prep.all(...a)}),run:async()=>({meta:prep.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
 const base="https://pidailey-studio.test",env={DB,VAPID_PRIVATE_JWK:JSON.stringify(jwk),VAPID_SUBJECT:base};
 const call=async(path,method="GET",body,actor="owner",origin=base)=>worker.fetch(new Request(base+path,{method,headers:{...(actor?{"oai-authenticated-user-id":actor}:{}),...(method==="POST"?{origin}:{} )},body:body===undefined?undefined:JSON.stringify(body)}),env);
