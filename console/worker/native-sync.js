@@ -1,3 +1,4 @@
+import {MONITOR_QUEUE_GUARD,monitorSessionBindings} from './monitor.js';
 // Independent, read-only source reconciliation. No arbitrary tool execution or browser credentials.
 // Only explicit owner-scoped Composio credentials stored as Worker secrets enable these sources.
 const accountID=env=>typeof env.CLOUDFLARE_ACCOUNT_ID==='string'&&/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID)?env.CLOUDFLARE_ACCOUNT_ID:null;
@@ -234,19 +235,22 @@ export async function providerCooldown(db,source){
  }));
  return end>now?new Date(end).toISOString():null;
 }
-export async function queueNative(env,requested=sources,slot=Math.floor(Date.now()/120000)){
+export async function queueNative(env,requested=sources,slot=Math.floor(Date.now()/120000),monitorGrant=null){
  const out=[];for(const source of requested){if(!sources.includes(source))throw Error('Invalid sync source');if(!configured(env,source)){out.push({source,status:'needs_setup'});continue}
   const until=await providerCooldown(env.DB,source);if(until){out.push({source,status:'deferred_backoff',nextAttempt:until});continue}
   const existing=await env.DB.prepare("SELECT id,status FROM sync_inbox WHERE id LIKE ? AND status IN ('pending','processing') ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();
   if(existing){out.push({source,status:existing.status});continue}
   const t=date(),id='native:'+source+':'+slot;
-  const result=await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").bind(id,JSON.stringify({native:source}),t,t).run();
+  if(monitorGrant&&source!=='cloudflare')throw Error('Monitor source not allowed');
+  const result=monitorGrant
+   ?await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) SELECT ?,?,'pending',?,? WHERE "+MONITOR_QUEUE_GUARD).bind(id,JSON.stringify({native:source}),t,t,...monitorSessionBindings(monitorGrant.id,monitorGrant.bounds())).run()
+   :await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").bind(id,JSON.stringify({native:source}),t,t).run();
   out.push({source,status:result.meta?.changes?'queued':'already_requested'});
  }return out;
 }
-export async function nativeStatus(env){
+export async function nativeStatus(env,requested=sources){
  const status=[];
- for(const source of sources){const j=await env.DB.prepare("SELECT status,updated,result,next_attempt,attempts,failure_kind FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();let r={};try{r=JSON.parse(j?.result||'{}')}catch{}
+ for(const source of requested){if(!sources.includes(source))throw Error('Invalid sync source');const j=await env.DB.prepare("SELECT status,updated,result,next_attempt,attempts,failure_kind FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();let r={};try{r=JSON.parse(j?.result||'{}')}catch{}
   const last=await env.DB.prepare("SELECT updated FROM sync_inbox WHERE id LIKE ? AND status='done' AND (CASE WHEN json_valid(result) THEN COALESCE(json_extract(result,'$.partial'),0) ELSE 0 END)=0 ORDER BY updated DESC LIMIT 1").bind('native:'+source+':%').first();
   const lastSuccessAt=last?.updated||null;
   status.push({source,configured:configured(env,source),status:!configured(env,source)?'needs_setup':j?.status||'not_yet_synced',updated:j?.updated||null,message:STR(r.message||r.error,220),lastSuccessAt,stale:!lastSuccessAt||Date.now()-Date.parse(lastSuccessAt)>70*60000,nextAttempt:j?.next_attempt||null,cooldownUntil:await providerCooldown(env.DB,source),failureKind:j?.failure_kind||null,attempts:j?.attempts||0,partial:!!r.partial});

@@ -2,6 +2,7 @@
 // Only the trusted Cloudflare D1 management connector can queue sync snapshots.
 import studio,{ingest,deliverPush,applyRoster,driveDashboard,driveRosterFresh,driveRosterBounds,validateSnapshot} from './studio.js';
 import {driveKeyApi} from './drive-key.js';
+import {MONITOR_MODES,monitorSession,monitorSnapshotRows,projectCloudflare,projectMonitorStatus} from './monitor.js';
 import {plannerDraftApi} from './planner-drafts.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
@@ -490,9 +491,9 @@ function observedAccount(a){
  if(a.platform?.plan==='Hobby')result.platform={plan:'Hobby',monthlyToolCallLimit:usageNumber(a.platform.monthlyToolCallLimit),last7DaysToolCalls:usageNumber(a.platform.last7DaysToolCalls)};
  return result;
 }
-async function composioUsage(db){
+function projectComposioUsage(row){
  try{
-  const row=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first(),s=parse(row?.payload,null);
+  const s=typeof row?.payload==='string'&&row.payload.length<=16384?parse(row.payload,null):null;
   const observedAt=observationTime(s?.observedAt),storedAt=observationTime(row?.updated);
   if(s?.schema!==2||s.source!=='dashboard_observation'||!observedAt||storedAt!==observedAt||!Array.isArray(s.accounts)||!s.accounts.length||s.accounts.length>20)return null;
   const accounts=s.accounts.map(observedAccount);
@@ -502,10 +503,38 @@ async function composioUsage(db){
   return {source:'dashboard_observation',observedAt,stale:accounts.some(a=>a.stale),accounts};
  }catch{return null} // Optional observation failure must not hide Cloudflare data.
 }
+function infrastructureResponse(cf,cu){return json({...projectCloudflare(cf),composioUsage:projectComposioUsage(cu)})}
 async function ownerInfrastructure(db){
- const r=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
- const stats=r?{...parse(r.payload,{}),syncedAt:r.updated}:{status:'pending',message:'Awaiting the first verified Cloudflare metrics snapshot.'};
- return json({...stats,composioUsage:await composioUsage(db)});
+ const cf=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
+ let cu=null;try{cu=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first()}catch{}
+ return infrastructureResponse(cf,cu)
+}
+async function driveMonitorDenied(db){return await driveRosterFresh(db)?denied():rosterUnavailable()}
+async function driveMonitorRead(db,id){
+ const row=await monitorSnapshotRows(db,id,driveRosterBounds());if(!row)return driveMonitorDenied(db);
+ if(!['full','read_only'].includes(row.mode))return json({error:'Monitor access is disabled'},403);
+ return infrastructureResponse({payload:row.cfPayload,updated:row.cfUpdated},{payload:row.cuPayload,updated:row.cuUpdated})
+}
+const monitorRevision=async p=>hash(JSON.stringify([p.profile,p.email,p.created,p.verifier,p.mode,p.updated??null]));
+const monitorRegistrationSql="SELECT p.id AS profile,k.email,k.created,k.verifier,COALESCE(m.mode,'none') AS mode,m.updated FROM drive_profiles p JOIN drive_access_keys k ON k.profile=p.id AND k.email=lower(p.email) LEFT JOIN monitor_permissions m ON m.profile=p.id AND m.email=k.email WHERE p.active=1";
+async function monitorPermissionsApi(req,db,ownerSessionId){
+ if(req.method==='GET'){
+  const rows=(await db.prepare("WITH roster AS (SELECT 1 FROM workspace WHERE id='drive_roster' AND julianday(updated) BETWEEN julianday(?) AND julianday(?)) SELECT a.* FROM roster LEFT JOIN ("+monitorRegistrationSql+") a ON 1=1 ORDER BY a.profile LIMIT 51").bind(...driveRosterBounds()).all()).results;
+  if(!rows.length)return rosterUnavailable();
+  if(rows.length>50)return json({error:'Monitor account list unavailable'},503);
+  const permissions=await Promise.all(rows.filter(p=>p.profile).map(async p=>({profile:p.profile,mode:MONITOR_MODES.has(p.mode)?p.mode:'none',revision:await monitorRevision(p),updated:p.updated||null})));
+  return json({permissions})
+ }
+ if(req.method!=='POST'||!sameOrigin(req))return denied(403);
+ if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>1024)return denied(400);
+ const text=await req.text();if(text.length>1024)return denied(400);let b;try{b=JSON.parse(text)}catch{return denied(400)}
+ if(!b||Object.keys(b).length!==4||b.confirmed!==true||typeof b.profile!=='string'||!(/^googledrive_[A-Za-z0-9_-]{1,128}$/).test(b.profile)||!MONITOR_MODES.has(b.mode)||typeof b.revision!=='string'||!(/^[a-f0-9]{64}$/).test(b.revision))return denied(400);
+ if(!await driveRosterFresh(db))return rosterUnavailable();
+ const p=await db.prepare(monitorRegistrationSql+' AND p.id=?').bind(b.profile).first();
+ if(!p||!compare(await monitorRevision(p),b.revision))return json({error:'Registration changed. Reload monitor permissions.'},409);
+ const result=await db.prepare("INSERT INTO monitor_permissions(profile,email,mode,updated) SELECT p.id,k.email,?,? FROM drive_profiles p JOIN drive_access_keys k ON k.profile=p.id AND k.email=lower(p.email) WHERE p.active=1 AND p.id=? AND k.email=? AND k.created=? AND k.verifier=? AND EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?) AND EXISTS(SELECT 1 FROM workspace WHERE id='drive_roster' AND julianday(updated) BETWEEN julianday(?) AND julianday(?)) AND ((? IS NULL AND NOT EXISTS(SELECT 1 FROM monitor_permissions WHERE profile=p.id)) OR EXISTS(SELECT 1 FROM monitor_permissions WHERE profile=p.id AND email=k.email AND mode=? AND updated=?)) ON CONFLICT(profile) DO UPDATE SET email=excluded.email,mode=excluded.mode,updated=excluded.updated").bind(b.mode,iso(),p.profile,p.email,p.created,p.verifier,ownerSessionId,now(),...driveRosterBounds(),p.updated??null,p.mode,p.updated??null).run();
+ if(!result.meta?.changes){if(!await db.prepare('SELECT 1 FROM owner_sessions WHERE id=? AND expires>?').bind(ownerSessionId,now()).first())return denied();return await driveRosterFresh(db)?json({error:'Registration or permission changed. Reload monitor permissions.'},409):rosterUnavailable()}
+ return json({ok:true,profile:p.profile,mode:b.mode})
 }
 function nonneg(v){return Number.isFinite(v)&&v>=0?v:null}
 function usage(used,limit){used=nonneg(used);limit=nonneg(limit);return {used,limit,percent:used!==null&&limit>0?Math.round(10000*used/limit)/100:null}}
@@ -638,17 +667,27 @@ async function activeDashboard(req,response){
  };
  return json({...d,events:ev.filter(active),historicalEvents:ev.filter(e=>!active(e))},response.status);
 }
-async function nativeApi(req,env,ctx){
- if(req.method==='GET')return json(await nativeStatus(env));
+async function nativeApi(req,env,ctx,monitorSessionId=null){
+ const isMonitor=monitorSessionId!==null;
+ if(isMonitor){const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(grant.mode!=='full')return json({error:'Full monitor access required'},403)}
+ if(req.method==='GET'){
+  if(!isMonitor)return json(await nativeStatus(env));
+  const result=await nativeStatus(env,['cloudflare']);
+  const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(grant.mode!=='full')return json({error:'Full monitor access required'},403);
+  // Status only, no free-form failure messages or other source metadata.
+  return json(projectMonitorStatus(result))
+ }
  if(req.method!=='POST')return denied(405);
  if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>256)return denied(400);
  const raw=await req.text();if(raw.length>256)return denied(400);let body;
  try{body=JSON.parse(raw)}catch{return denied(400)}
  if(!body||!['all','github','drive','cloudflare'].includes(body.source)||Object.keys(body).length!==1)return denied(400);
+ if(isMonitor&&body.source!=='cloudflare')return json({error:'Monitor sync is limited to Cloudflare'},403);
  const requested=body.source==='all'?['github','drive','cloudflare']:[body.source];
  const guarded=['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status);
  const allowed=guarded?requested.filter(x=>x==='github'):requested;
- const jobs=await queueNative(env,allowed);
+ const jobs=await queueNative(env,allowed,undefined,isMonitor?{id:monitorSessionId,bounds:driveRosterBounds}:null);
+ if(isMonitor){const grant=await monitorSession(env.DB,monitorSessionId,driveRosterBounds());if(!grant)return driveMonitorDenied(env.DB);if(grant.mode!=='full')return json({error:'Full monitor access required'},403)}
  if(guarded)for(const source of requested)if(source!=='github')jobs.push({source,status:'deferred_quota'});
  if(jobs.some(x=>x.status==='queued'||x.status==='pending')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
  return json({ok:true,jobs,intervalMinutes:30},202);
@@ -699,6 +738,8 @@ export default {
    const id=await session(req,env.DB);
    const ds=!id?await driveSession(req,env.DB,false):null;
    if(ds){
+    if(url.origin===CONSOLE_BROWSER_ORIGIN&&req.method==='GET'&&path==='/api/cloudflare-stats')return driveMonitorRead(env.DB,ds.id);
+    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx,ds.id)}
     if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable()}
     if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+ds.profile);return studio.fetch(new Request(req,{headers:h}),env)}
     return json({error:'Owner key required for this action'},403);
@@ -707,6 +748,7 @@ export default {
     if(req.method==='GET'&&(path==='/'||path==='/unlock'||path==='/stats'))return new Response(keyPage,{headers:{...headers,'content-type':'text/html;charset=utf-8'}});
     return denied();
    }
+   if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,id);
    if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
    if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path)}

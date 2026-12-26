@@ -70,9 +70,71 @@ projected and validated only through owner reliability routes. Never store
 emails, selectors, OAuth tokens, or provider data in that record. A connected
 toolkit is not proof of live API health, remaining quota or provider cost.
 
+## Monitor access policy
+
+On the canonical Worker only, the owner manages per-registered-Drive-identity
+access to the shared Resource Monitor and API Monitor. This does not grant
+owner access elsewhere, workflow approvals, other Drive inventories, key
+rotation, reliability, security or account administration.
+
+- **Full** (`full`): read both monitors and request only a Cloudflare metadata
+  provider refresh, under existing deduplication, cooldown and quota guard.
+  Native status reads return only safe Cloudflare status, not other sources.
+- **Read-only** (`read_only`): read both monitors and refresh the saved
+  observations; no provider sync request or native-source status access.
+- **None** (`none`): no monitor access. Missing grants default to None,
+  including newly registered accounts.
+
+Both the owner and monitor-enabled viewers receive the same strictly projected
+aggregate Cloudflare/Composio response. Provider data is measured or explicitly
+unknown. The projection excludes credential and identity fields, raw provider
+responses, deployment notes and raw version IDs; resource names/URLs are bounded
+and sanitized. Composio observations use only nonpersonal account/connection
+aliases. Monitor visibility deliberately shares these global usage, billing and
+wallet observations; monitor roles do not change ordinary profile isolation.
+
+Migration `0011_monitor_permissions.sql` creates a private role table and
+identity invalidation triggers without assigning any grants. The owner can
+explicitly assign current verified accounts through canonical same-origin
+`GET /api/monitor-permissions` and confirmed
+`POST /api/monitor-permissions` with
+`{profile, mode, revision, confirmed:true}`. The list returns active registered
+profiles, their modes and opaque revision tokens; updates compare the exact
+current role/identity/key registration and revalidate the owner session, active
+registration and authoritative roster in the write. No raw verifier or email
+is returned by this endpoint. A changed role or registration requires reloading.
+Role updates do not send email. Revocation/disconnection or identity
+reassociation resets the grant to None; an ordinary key rotation for the same
+still-active identity retains the role, but invalidates old key sessions.
+Every viewer request revalidates the exact live session, key generation,
+active identity and fresh roster (70 minutes). The private provider queue also
+checks Full permission at insertion, so a concurrently revoked role cannot
+mint a new job.
+
+For an explicitly authorized initial deployment, an existing trusted D1
+operator may seed only individually verified active registered identities.
+No auto-grant or hardcoded identity is included in the migration. Bind the
+observation timestamp, exact profile ID, normalized email, verified current
+key-generation timestamp, and the same fresh-roster lower/upper time bounds:
+
+```sql
+INSERT INTO monitor_permissions(profile,email,mode,updated)
+SELECT p.id,k.email,'full',?
+FROM drive_profiles p
+JOIN drive_access_keys k ON k.profile=p.id AND k.email=lower(p.email)
+WHERE p.active=1 AND p.id=? AND k.email=? AND k.created=?
+ AND EXISTS(SELECT 1 FROM workspace WHERE id='drive_roster'
+   AND julianday(updated) BETWEEN julianday(?) AND julianday(?))
+ON CONFLICT(profile) DO NOTHING;
+```
+
+Verify each intended grant and no other account. Do not overwrite later owner
+role choices or infer grants from a connection list. No provider key, webhook
+permission, or public CORS grant is created.
+
 ## Optional Composio dashboard observation
 
-The existing owner-only `GET /api/cloudflare-stats` response has an additive
+The existing authenticated, monitor-authorized `GET /api/cloudflare-stats` response has an additive
 `composioUsage` field, either null (no valid observation) or a strict aggregate
 projection from the independent `workspace` row `composio_usage`. It does not
 modify `cloudflare_stats`, use the monitor as a provider polling endpoint, or

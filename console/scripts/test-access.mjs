@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{processInbox} from '../worker/index.js';
 import pagesAlias from '../pages-alias/_worker.js';
-const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql','0010_project_mail.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql','0010_project_mail.sql','0011_monitor_permissions.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 let readBarrier=null,failMailInsert=false;
 function pauseAfter(match){
  let signal,release;const reached=new Promise(r=>signal=r),resume=new Promise(r=>release=r);
