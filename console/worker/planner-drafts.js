@@ -1,0 +1,49 @@
+// Owner-only routes. index.js must authenticate session and check POST origin.
+const MAX=100_000;
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
+ 'content-type':'application/json;charset=utf-8','cache-control':'private, no-store',
+ 'x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
+const profileOK=p=>p==='workspace'||typeof p==='string'&&/^googledrive_[A-Za-z0-9_-]{1,128}$/.test(p);
+const keys=new Set(['blueprint','templates','ideas','calendar','assets','script','storyboard','packaging','provider','notes']);
+const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
+function validate(v,depth=0){
+ if(depth>7)return false;
+ if(v===null||typeof v==='boolean')return true;
+ if(typeof v==='number')return Number.isFinite(v);
+ if(typeof v==='string')return v.length<=8000&&!/-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[A-Za-z0-9_.~-]{25,}/i.test(v)&&!v.startsWith('blob:');
+ if(Array.isArray(v))return v.length<=250&&v.every(x=>validate(x,depth+1));
+ return plain(v)&&Object.keys(v).length<=250&&Object.entries(v).every(([k,x])=>k.length<=160&&!['__proto__','constructor','prototype'].includes(k)&&validate(x,depth+1));
+}
+function validDrafts(v){
+ return plain(v)&&Object.keys(v).every(k=>keys.has(k))&&validate(v);
+}
+async function active(db,p){
+ return p==='workspace'||!!(await db.prepare('SELECT id FROM drive_profiles WHERE id=? AND active=1').bind(p).first());
+}
+async function read(db,profile){
+ const row=await db.prepare('SELECT revision,payload,updated FROM studio_planner_drafts WHERE profile=?').bind(profile).first();
+ if(!row)return {profile,revision:0,drafts:null,updated:null};
+ return {profile,revision:row.revision,drafts:JSON.parse(row.payload),updated:row.updated};
+}
+export async function plannerDraftApi(req,env,path){
+ if(path!=='/api/planner-drafts')return json({error:'Not found'},404);
+ const db=env.DB;
+ if(req.method==='GET'){
+  const u=new URL(req.url),p=u.searchParams.get('profile')||'workspace';
+  if([...u.searchParams.keys()].some(k=>k!=='profile')||u.searchParams.getAll('profile').length>1||!profileOK(p)||!await active(db,p))return json({error:'Profile not active'},409);
+  return json(await read(db,p));
+ }
+ if(req.method!=='POST')return json({error:'Method not allowed'},405);
+ if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>MAX)return json({error:'Invalid or oversized draft'},400);
+ let body;try{const raw=await req.text();if(new TextEncoder().encode(raw).length>MAX)return json({error:'Draft exceeds size limit'},413);body=JSON.parse(raw)}catch{return json({error:'Invalid draft'},400)}
+ if(!plain(body)||Object.keys(body).sort().join(',')!=='confirmed,drafts,expectedRevision,profile'||body.confirmed!==true||!profileOK(body.profile)||!Number.isSafeInteger(body.expectedRevision)||body.expectedRevision<0||!validDrafts(body.drafts))return json({error:'Invalid draft or missing confirmation'},400);
+ if(!await active(db,body.profile))return json({error:'Profile not active'},409);
+ const {profile,expectedRevision,drafts}=body,payload=JSON.stringify(drafts),at=new Date().toISOString();
+ const current=await read(db,profile);
+ if(current.revision!==expectedRevision)return json({error:'Draft changed in another session; load or export local edits before saving.',currentRevision:current.revision},409);
+ if(expectedRevision===0)await db.prepare('INSERT OR IGNORE INTO studio_planner_drafts(profile,revision,payload,updated) VALUES(?,1,?,?)').bind(profile,payload,at).run();
+ else await db.prepare('UPDATE studio_planner_drafts SET revision=revision+1,payload=?,updated=? WHERE profile=? AND revision=?').bind(payload,at,profile,expectedRevision).run();
+ const saved=await read(db,profile);
+ if(saved.revision!==expectedRevision+1||JSON.stringify(saved.drafts)!==payload||saved.updated!==at)return json({error:'Concurrent draft change; preserve your local copy.',currentRevision:saved.revision},409);
+ return json(saved);
+}

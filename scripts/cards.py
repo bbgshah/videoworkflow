@@ -17,7 +17,7 @@ SETUP = {
  "muse": ["Share every output file through Google Drive: upload with the Composio Drive connector and share as \"Anyone with the link: Viewer\".",
           "Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.",
           "`bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).",
-          "05: rea-video (`references/rea-video.md`); if it is missing, block the step.",
+          "05 is optional visual research: run Rea Video (`references/rea-video.md`) only when an owner-supplied reference was selected. If unavailable, report the blocker or request waiver; skip entirely without a link.",
           "Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.",
           "Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`."],
 }
@@ -37,6 +37,7 @@ def block(s, gates):
            "- Inputs: " + (", ".join(i.split(":")[0] for i in s["inputs"]) or "the run topic and brief"),
            f"- Do and deliver: {s['done']}",
            f"- Save as: `runs/<run>/{s['report']}`, ending with `## Handoff`"]
+    if s.get("optional"): out.append("- Optional branch: when a public reference is supplied; skipped state is authoritative and must not be claimed.")
     if s["gate"]: out.append(f"- Needs owner approval first: {gates[s['gate']]}")
     if s.get("needs"): out.append("- Needs verified artifacts: " + ", ".join(s["needs"]))
     if s.get("produces"): out.append("- Register artifacts (`artifact add --agent`): " + ", ".join(s["produces"]))
@@ -58,21 +59,23 @@ def card(wf, name):
            "2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.",
            "3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.",
            "4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).",
-           f"5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first): `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).",
+           f"5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).",
            "6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.",
            "7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.",
            "**\"Check\", start, go or continue means finish your ready step now,** not report status. None ready: say who is next."]
     out += ["", "## Your setup (only yours)"] + [f"- {l}" for l in SETUP[name]]
     starts = [f for f in ("short", "video", "clip") if next(lane(wf, f))["agent"] == agent]
     out.append(f"\nNew run: only you start {', '.join(starts)} runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief \"...\" --agent {agent.split('/')[0]}`." if starts else "\nNever start a run. If asked, reply `Please report to \"Gemini\" for that.` (clip runs: Muse) and stop.")
+    out.append("For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.")
     out.append("Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.")
     if name == "chatgpt":
         out += ["", '## Tools (use from the start)\n- Use Composio from your first action: `COMPOSIO_MULTI_EXECUTE_TOOL` for GitHub reads and writes, `COMPOSIO_REMOTE_BASH_TOOL` to run commands and scripts. Do not wait to be told.\n- The bash sandbox is separate from the repo: fetch the needed files first (`docs/mcp.md`), then push results back with a SHA-checked write.\n- If the same call fails twice with no progress, stop and report `Blocked` with the error. Never loop.\n\n## Visual output\nWhenever showing scores, ratings, analytics, rankings or workflow results, use native rich components in the chat when supported:\n- Prominent numbers, styled cards, horizontal progress bars and meaningful status indicators.\n- Sort scores highest to lowest, and show the target next to the actual score (use the target from your step or role file).\n- Prefer a compact, mobile-friendly dashboard over plain Markdown tables. Fall back to Markdown if rich components are unavailable.\n- Do not generate an image, HTML file or code snippet for this. Never fabricate scores or execution results. These cards are allowed despite the brief-reply rule.']
     if name == "muse":
-        out.append("\nIn 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote \"<owner words>\"` and verify the state write. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.")
+        out.append("\nIn 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote \"<owner words>\"` and verify the state write. For v4 include --expect-revision with the exact owner-reviewed revision. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.")
     if name in ("gemini", "chatgpt"):
         out.append("\nFor research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.")
     if name == "gemini":
+        out.append("\nOptional reference: if the owner provides a public YouTube link to study, include --reference with init or topic approval (v4). The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.")
         out.append("\nAt the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).")
     if name in ("claude", "chatgpt"):
         out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")

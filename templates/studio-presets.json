@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "templates": [
+    {"id": "short-explainer", "label": "Short explainer", "format": "short", "duration_s": 45, "width": 1080, "height": 1920, "fps": 30, "language": "en", "requires_audio": true, "reference_optional": true},
+    {"id": "short-story", "label": "Short story", "format": "short", "duration_s": 60, "width": 1080, "height": 1920, "fps": 30, "language": "en", "requires_audio": true, "reference_optional": true},
+    {"id": "short-clip", "label": "Authorized clip", "format": "clip", "duration_s": 30, "width": 1080, "height": 1920, "fps": 30, "language": "en", "requires_audio": true, "reference_optional": true},
+    {"id": "video-explainer", "label": "Long-form explainer", "format": "video", "duration_s": 300, "width": 1920, "height": 1080, "fps": 30, "language": "en", "requires_audio": true, "reference_optional": true}
+  ]
+}

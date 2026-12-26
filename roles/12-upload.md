@@ -15,7 +15,7 @@ The video is the Google Drive link in the render report (09-render-qa); if it do
 
 Download: give the Google Drive link. Download alone is not approval: record nothing, leave step 12 open, do not run `finish`.
 
-Upload or Both: ask publish now, schedule (date, time, time zone) or private; and made-for-kids if unknown. Repeat the choice back and ask "Confirm post?". Only after a yes, record the final gate with the owner's exact words (they must say "upload now" or give date, time and zone; for private, "upload now, private"), then claim step 12 and upload. Upload only while you hold a verified claim (`docs/mcp.md`); if step 12 is already claimed or done, stop.
+Upload or Both: ask publish now, schedule (date, time, time zone) or private; and made-for-kids if unknown. Repeat the choice back and ask for explicit final authorization: "upload now", "upload now, private", or confirm the exact ISO date/time with timezone (e.g. `schedule 2026-01-01T18:00:00+05:30`) and supply it as `--publish-at` for a schedule. A bare yes is not the required action phrase. Record the owner's exact words with the fresh revision; only then claim step 12 and upload. Upload only while you hold a verified claim (`docs/mcp.md`); if step 12 is already claimed or done, stop.
 
 ## Upload
 - Use the exact video from the Google Drive link, the chosen title, description and thumbnail, plus the music credit.

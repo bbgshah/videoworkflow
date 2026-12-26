@@ -13,9 +13,10 @@ python3 -m venv .venv && .venv/bin/pip install -e .
 ```
 Review code before running (third-party). Keep in its own folder/venv.
 
-## Usage in flow (step 05-reference)
+## Usage in the optional Muse visual-research branch (step 05-reference)
+For new v4 runs this branch is enabled only by a public owner-supplied YouTube link. It starts after topic approval alongside hooks/script development, before storyboard/art. No link means skipped, not a blocked production step. Older runs retain their recorded graph.
 1. Download/obtain reference only where rights allow; public link != reuse rights.
-2. Run breakdown: shot list, pacing, captions, audio, editing, filmed/AI/coded verdicts.
-3. Output VIDEO.md/report/storyboard; delete downloaded reference media after analysis unless owner says keep.
+2. Run breakdown: shot list, pacing, captions, composition, edit rhythm, and high-level audio observations only. Do not reproduce protected music or identifiable source material.
+3. Output a visual-style brief, scene references, and original asset requirements for a new storyboard; delete any lawfully downloaded temporary reference media after analysis unless the owner says keep.
 4. State match/gap plainly before building. Never copy footage/wording (owner's own excepted).
 5. Caveat: pixel labels can mislabel flat 2D; verify visually.

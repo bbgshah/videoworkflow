@@ -1,0 +1,8 @@
+{
+  "name": "pidailey-studio-cloudflare",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node scripts/build-pages.mjs && node scripts/test-app.mjs && node scripts/test-push.mjs && node scripts/test-access.mjs && node scripts/test-ui.mjs && node scripts/test-native-sync.mjs && node scripts/test-reliability.mjs && node scripts/test-planner.mjs"
+  }
+}

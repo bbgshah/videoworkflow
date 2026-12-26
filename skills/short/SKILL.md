@@ -36,8 +36,9 @@ or bundle is required.
 - `assets/fonts/` — bundled OFL fonts (ComicNeue-Bold is registered as
   Chalk/ComicNeueBold for captions; Poppins, Caveat, AmaticSC, Anton,
   ArchivoBlack, Nunito, NotoSans also included with license texts).
-- `assets/b-audio-library/audio/music/` — curated BGM set across moods (horror, suspense,
-  wonder, warm, sad, playful), original files unchanged. Credits and
+- `assets/b-audio-library/audio/music/` — local authorized BGM set across moods (horror, suspense,
+  wonder, warm, sad, playful); use original or user-provided tracks only,
+  original files unchanged. No automatic music fetch. Credits and
   licenses in `assets/b-audio-library/CREDITS.md` + `assets/b-audio-library/licenses/`:
   copy the credit for any track used into the upload description.
 - `assets/Pidailey-logo.png` — watermark logo.
@@ -161,7 +162,7 @@ waveform (peak, sample jumps) in the final mix.
   stamp/date/location text anywhere.
 
 ### Audio mix
-- BGM from `assets/b-audio-library/audio/music/`, ducked under voice
+- Optional authorized BGM from `assets/b-audio-library/audio/music/`, ducked under voice
   (sidechain or manual gain), restrained; voice intelligible first.
 - Loudnorm ≈ **−14 LUFS**, true peak ≤ −0.5 dBTP, AAC 160k stereo.
 - Ending verification: speech decays naturally into clean near-silence;

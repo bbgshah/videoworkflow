@@ -12,3 +12,5 @@ On FAIL: `workflow.py block --step 11 --agent Muse --reason "..."` (sends it bac
 No analytics: the owner does that in YouTube Studio.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
+
+For v4, complete only with an explicit single line `Verdict: PASS` after a genuine full audiovisual review. A failing check or inability to review the video is not a pass; use the block procedure and report the exact issue. Inspect the verified video artifact's measured QA metadata (stream/dimensions/FPS/duration/LUFS), but do not treat those technical checks as a substitute for visual or editorial review. Final approval hashes the reviewed reports and exact file checksum; changing the video or packaging invalidates that approval.

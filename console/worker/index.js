@@ -1,0 +1,518 @@
+// Independent hosting: one private owner access key, no third-party login.
+// Only the trusted Cloudflare D1 management connector can queue sync snapshots.
+import studio,{ingest,deliverPush,applyRoster,driveDashboard,validateSnapshot} from './studio.js';
+import {driveKeyApi} from './drive-key.js';
+import {plannerDraftApi} from './planner-drafts.js';
+import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured} from './native-sync.js';
+const encoder=new TextEncoder();
+const now=()=>Math.floor(Date.now()/1000);
+const iso=()=>new Date().toISOString();
+const COOKIE='__Host-pidailey_key',DRIVE_COOKIE='__Host-pidailey_drive';
+const PAGE_ORIGIN='https://bbgshah.github.io';
+const SESSION_TTL=30*86400;
+const pageRoute=(p,m)=>((m==='GET'&&['/auth/challenge','/api/dashboard','/api/push/config','/api/cloudflare-stats','/api/native-sync','/api/reliability','/api/reliability/checkpoint','/api/drive-key/rotations','/api/planner-drafts'].includes(p))||(m==='POST'&&['/auth/unlock','/auth/drive-challenge','/auth/drive-unlock','/auth/lock','/auth/remember','/api/request','/api/push/subscribe','/api/push/test','/api/push/unsubscribe','/api/native-sync','/api/reliability/retry','/api/security/revoke','/api/security/rotate-owner','/api/drive-key/rotate','/api/planner-drafts'].includes(p)));
+function cors(res){const h=new Headers(res.headers);h.set('Access-Control-Allow-Origin',PAGE_ORIGIN);h.set('Vary','Origin');h.delete('set-cookie');return new Response(res.body,{status:res.status,headers:h})}
+
+const token=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const hash=async s=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',encoder.encode(s))),b=>b.toString(16).padStart(2,'0')).join('');
+const valid=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{43}$/.test(s);
+const compare=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let diff=0;for(let i=0;i<a.length;i++)diff|=a.charCodeAt(i)^b.charCodeAt(i);return diff===0};
+const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"};
+const json=(data,status=200,additional={})=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json;charset=utf-8',...additional}});
+const denied=(status=401)=>json({error:'Studio is locked'},status);
+function sameOrigin(req){return req.headers.get('origin')===new URL(req.url).origin}
+const keyPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Pidailey Studio</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><style>html{color-scheme:dark;background:#000;color:#f5f5f7;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{margin:0;min-height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:28px max(24px,env(safe-area-inset-right)) 28px max(24px,env(safe-area-inset-left));background:#000}main{width:min(100%,340px);text-align:center}.lock-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 35px}.lock-brand img{width:45px;height:51px;object-fit:contain}.lock-brand span{font-size:23px;font-weight:650;letter-spacing:-.035em;white-space:nowrap}h1{font-weight:500;font-size:20px;line-height:1.35;letter-spacing:-.025em;margin:0 0 25px;color:#e9e9ed}form{display:grid;gap:12px}label{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden;white-space:nowrap}input,button{min-width:0;box-sizing:border-box;font:inherit;width:100%;min-height:52px;border-radius:13px;padding:14px 17px}input{background:#171719;color:#f5f5f7;border:1px solid #333336;outline:none;appearance:none;-webkit-appearance:none}input::placeholder{color:#909096}input:focus{border-color:#d1d1d6;box-shadow:0 0 0 2px #fafafa22}button{border:0;background:#f5f5f7;color:#111113;font-weight:650;cursor:pointer;appearance:none;-webkit-appearance:none}button:hover{background:#dedee3}button:active{transform:scale(.985)}button:disabled{opacity:.48;cursor:wait}button.secondary{margin-top:12px;background:#171719;color:#e9e9ed;border:1px solid #333336}button.secondary:hover{background:#242426}[hidden]{display:none!important}p{margin:15px 0 0;color:#a1a1a6;font-size:14px;line-height:1.5}p:empty{display:none}@media(max-width:350px){.lock-brand span{font-size:21px}.lock-brand img{width:40px;height:45px}h1{font-size:18px}}</style></head><body><main><div class="lock-brand"><img src="/logo.png" alt="Pidailey"><span>Pidailey Studio</span></div><h1>Ask Subhajit for an Encryption Key.</h1><form id="gate"><label for="email">Drive account email</label><input id="email" type="email" autocomplete="email" placeholder="Drive account email" maxlength="254" hidden><label for="key">Encryption key</label><input id="key" type="password" required autocomplete="current-password" placeholder="Encryption key" maxlength="512"><button id="go" type="submit">Enter</button></form><button type="button" class="secondary" id="drive-mode">Authenticate with Drive</button><p id="message" role="status"></p></main><script src="/key.js"></script></body></html>';
+const driveUi=`
+const emailInput=document.getElementById('email'),driveButton=document.getElementById('drive-mode');
+let driveMode=false,driveSalt=null,driveEmail='';
+function switchMode(){driveMode=!driveMode;driveSalt=null;driveEmail='';input.value='';emailInput.value='';emailInput.hidden=!driveMode;emailInput.required=driveMode;input.hidden=driveMode;input.required=!driveMode;input.placeholder='Encryption key';go.textContent=driveMode?'Continue':'Enter';driveButton.textContent=driveMode?'Use owner key instead':'Authenticate with Drive';msg.textContent=driveMode?'Enter your connected Google Drive email.':'';(driveMode?emailInput:input).focus()}
+driveButton.addEventListener('click',switchMode);
+async function driveStage(call){if(!driveSalt){driveEmail=emailInput.value.trim().toLowerCase();const c=await call('/auth/drive-challenge',{email:driveEmail});if(!c.ok)throw Error('Could not continue. Try again.');driveSalt=(await c.json()).salt;emailInput.hidden=true;emailInput.required=false;input.hidden=false;input.required=true;input.placeholder='Drive key';go.textContent='Unlock Drive';msg.textContent='Open subhajit-workflow/key.txt in your Google Drive and enter its key.';input.focus();return null}
+ const proof=await derive(input.value.trim(),driveSalt);const r=await call('/auth/drive-unlock',{email:driveEmail,proof});const d=await r.json();if(!r.ok)throw Error(d.error||'Invalid email or Drive key.');return d}
+`;
+const keyJs=`const form=document.getElementById('gate'), input=document.getElementById('key'), msg=document.getElementById('message'), go=document.getElementById('go');
+let invite=location.hash.slice(1); if(invite){history.replaceState(null,'',location.pathname);if(!/^[A-Za-z0-9_-]{43}$/.test(invite))invite='';}
+const enc=new TextEncoder();
+async function derive(key,salt){const raw=await crypto.subtle.importKey('raw',enc.encode(key),'PBKDF2',false,['deriveBits']);const bits=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:enc.encode('Pidailey Studio key v1:'+salt),iterations:600000},raw,256);return btoa(String.fromCharCode(...new Uint8Array(bits))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'')}
+${driveUi}
+const call=(path,data)=>fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});
+if(invite){go.textContent='Set key';input.autocomplete='new-password';input.placeholder='Choose a strong key';msg.textContent='Choose a unique key of at least 16 characters.';input.minLength=16;driveButton.hidden=true;}
+form.addEventListener('submit',async e=>{e.preventDefault();go.disabled=true;msg.textContent='Working…';try{if(driveMode){const d=await driveStage(call);if(!d){go.disabled=false;return}input.value='';location.replace('/');return}const challenge=await fetch('/auth/challenge',{cache:'no-store'});if(!challenge.ok)throw Error('Still locked. Ask Subhajit.');const {salt,configured}=await challenge.json();if(!configured&&!invite)throw Error('Key not set yet.');if(invite&&configured)throw Error('This setup link is no longer valid.');const proof=await derive(input.value,salt);const r=await call(invite?'/auth/setup':'/auth/unlock',{proof,...(invite?{invite}:{})});const d=await r.json();if(!r.ok)throw Error(d.error||'Still locked.');input.value='';invite='';location.replace(location.pathname==='/stats'?'/stats':'/');}catch(e){msg.textContent=e.message;go.disabled=false;}});
+`;
+
+async function session(req,db){const cookies=(req.headers.get('cookie')||'').split(';').map(x=>x.trim());const raw=cookies.find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);if(!valid(raw))return null;const id=await hash(raw);return (await db.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(id,now()).first())?.id||null}
+async function bearerSession(req,db){const a=req.headers.get('authorization')||'';if(!a.startsWith('Bearer ')||!valid(a.slice(7)))return null;const id=await hash('pages:'+a.slice(7));return (await db.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(id,now()).first())?.id||null}
+async function setSession(db,pages=false){
+ const raw=token(), exp=now()+SESSION_TTL;await db.batch([db.prepare('DELETE FROM owner_sessions WHERE expires<=?').bind(now()),db.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').bind(await hash(pages?'pages:'+raw:raw),exp)]);
+ if(pages)return json({ok:true,token:raw,expires:exp});
+ return json({ok:true},200,{'set-cookie':COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'});
+}
+const normalizeEmail=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
+const driveSalt=email=>hash('Pidailey Drive key v1:'+email);
+function rawCredential(req,pages){if(pages){const h=req.headers.get('authorization')||'';return h.startsWith('Bearer ')?h.slice(7):null}return (req.headers.get('cookie')||'').split(';').map(x=>x.trim()).find(x=>x.startsWith(DRIVE_COOKIE+'='))?.slice(DRIVE_COOKIE.length+1)}
+async function driveSession(req,db,pages){
+ const raw=rawCredential(req,pages);if(!valid(raw))return null;
+ const id=await hash((pages?'drive:pages:':'drive:cookie:')+raw);
+ return await db.prepare('SELECT s.id,s.profile,s.expires FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND lower(p.email)=s.email AND p.active=1 WHERE s.id=? AND s.expires>?').bind(id,now()).first()||null
+}
+async function setDriveSession(db,key,pages){
+ const raw=token(),exp=now()+SESSION_TTL,id=await hash((pages?'drive:pages:':'drive:cookie:')+raw);
+ await db.batch([db.prepare('DELETE FROM drive_access_sessions WHERE expires<=?').bind(now()),db.prepare('INSERT INTO drive_access_sessions(id,profile,email,key_created,expires) VALUES(?,?,?,?,?)').bind(id,key.profile,key.email,key.created,exp)]);
+ if(pages)return json({ok:true,token:raw,expires:exp,access:'drive'});
+ return json({ok:true,access:'drive'},200,{'set-cookie':DRIVE_COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'})
+}
+async function driveAuth(req,db,path,pages){
+ if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>1024)return denied(400);
+ const body=await req.text();if(body.length>1024)return denied(400);let data;try{data=JSON.parse(body)}catch{return denied(400)}
+ const email=normalizeEmail(data?.email);if(!email)return json({error:'Enter a valid email address.'},400);
+ if(path==='/auth/drive-challenge')return json({salt:await driveSalt(email)}); // Identical shape for unknown/disconnected email; no account enumeration.
+ if(!await rate(req,db))return json({error:'Too many attempts. Try in 10 minutes.'},429);
+ if(!valid(data.proof))return json({error:'Invalid email or Drive key.'},401);
+ const rows=(await db.prepare('SELECT k.profile,k.email,k.verifier,k.created FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND lower(p.email)=k.email AND p.active=1 WHERE k.email=? LIMIT 2').bind(email).all()).results;
+ const key=rows.length===1?rows[0]:null,proof=await hash(data.proof),expected=key?.verifier||await hash('invalid:'+email);
+ const ok=compare(proof,expected);if(!key||!ok)return json({error:'Invalid email or Drive key.'},401);
+ return await setDriveSession(db,key,pages)
+}
+async function rate(req,db){
+ const bucket=Math.floor(now()/600),id=await hash('rate:'+String(req.headers.get('CF-Connecting-IP')||'unknown'));
+ for(const [k,limit] of [[id,8],['global',60]]){
+  const r=await db.prepare('INSERT INTO auth_rate(id,bucket,count) VALUES(?,?,1) ON CONFLICT(id) DO UPDATE SET count=CASE WHEN bucket=excluded.bucket THEN count+1 ELSE 1 END,bucket=excluded.bucket RETURNING count').bind(k,bucket).first();
+  if((r?.count||0)>limit)return false;
+ }
+ return true;
+}
+async function auth(req,env,path,pages=false){
+ const db=env.DB;
+ if(path==='/auth/challenge'&&req.method==='GET'){
+  const row=await db.prepare('SELECT salt,verifier IS NOT NULL AS configured FROM owner_key WHERE id=1').first();
+  if(!row)return denied(503);
+  return json({salt:row.salt,configured:!!row.configured});
+ }
+ if(req.method!=='POST'||(!pages&&!sameOrigin(req)))return denied(403);
+ if(path==='/auth/drive-challenge'||path==='/auth/drive-unlock')return driveAuth(req,db,path,pages);
+ if(path==='/auth/lock'){
+  const id=pages?await bearerSession(req,db):await session(req,db);if(id)await db.prepare('DELETE FROM owner_sessions WHERE id=?').bind(id).run();
+  const ds=await driveSession(req,db,pages);if(ds)await db.prepare('DELETE FROM drive_access_sessions WHERE id=?').bind(ds.id).run();
+  return lockedResponse();
+ }
+ if(path==='/auth/remember'){
+  if(!pages)return denied(403);
+  const id=await bearerSession(req,db);if(!id){
+   const ds=await driveSession(req,db,true);if(!ds)return denied();
+   const t=now(),exp=t+SESSION_TTL;
+   await db.prepare('UPDATE drive_access_sessions SET expires=? WHERE id=? AND expires>? AND expires<?').bind(exp,ds.id,t,exp-86400).run();
+   const renewed=await driveSession(req,db,true);return renewed?json({ok:true,expires:renewed.expires,access:'drive'}):denied();
+  }
+  // Renew authenticated devices at most once per day. Never revive an expired or revoked token.
+  const t=now(),exp=t+SESSION_TTL;
+  await db.prepare('UPDATE owner_sessions SET expires=? WHERE id=? AND expires>? AND expires<?').bind(exp,id,t,exp-86400).run();
+  const row=await db.prepare('SELECT expires FROM owner_sessions WHERE id=? AND expires>?').bind(id,t).first();
+  return row?json({ok:true,expires:row.expires}):denied();
+ }
+ if(!['/auth/setup','/auth/unlock'].includes(path))return denied(404);
+ if(!await rate(req,db))return json({error:'Too many attempts. Try in 10 minutes.'},429);
+ if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>2048)return denied(400);
+ const text=await req.text();if(text.length>2048)return denied(400);let data;try{data=JSON.parse(text)}catch{return denied(400)}
+ if(!valid(data?.proof))return denied(400);
+ const key=await db.prepare('SELECT verifier,invite_hash,invite_expires FROM owner_key WHERE id=1').first();if(!key)return denied(503);
+ const verifier=await hash(data.proof);
+ if(path==='/auth/setup'){
+  if(key.verifier||!valid(data.invite)||key.invite_expires<=now()||!compare(await hash(data.invite),key.invite_hash))return denied(403);
+  const updated=await db.prepare('UPDATE owner_key SET verifier=?,invite_hash=NULL,invite_expires=NULL WHERE id=1 AND verifier IS NULL AND invite_hash=? AND invite_expires>?').bind(verifier,key.invite_hash,now()).run();
+  if(!updated.meta?.changes)return denied(403);
+ }else if(!key.verifier||!compare(verifier,key.verifier))return json({error:'Invalid key.'},401);
+ return setSession(db,pages);
+}
+const RUN_PATH=/^runs\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/(?:state|artifacts)\.json$/;
+function githubRuns(event){const names=new Set();for(const c of Array.isArray(event?.commits)?event.commits:[]){for(const file of [...(Array.isArray(c.added)?c.added:[]),...(Array.isArray(c.modified)?c.modified:[]),...(Array.isArray(c.removed)?c.removed:[])]){if(typeof file==='string'){const m=RUN_PATH.exec(file);if(m)names.add(m[1])}}}return [...names].slice(0,50)}
+async function receiveGithub(req,env,ctx){
+ if(req.method!=='POST'||typeof env.GITHUB_WEBHOOK_SECRET!=='string'||env.GITHUB_WEBHOOK_SECRET.length<32)return denied(403);
+ if(Number(req.headers.get('content-length')||0)>500000)return denied(413);
+ const raw=await req.text();if(raw.length>500000)return denied(413);
+ const sig=req.headers.get('X-Hub-Signature-256')||'';
+ if(!/^sha256=[0-9a-f]{64}$/.test(sig))return denied(403);
+ const key=await crypto.subtle.importKey('raw',encoder.encode(env.GITHUB_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ const expected=Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(raw))),b=>b.toString(16).padStart(2,'0')).join('');
+ if(!compare(sig,'sha256='+expected))return denied(403);
+ let event;try{event=JSON.parse(raw)}catch{return denied(400)}if(event.repository?.full_name!=='bbgshah/videoworkflow')return denied(403);
+ if(req.headers.get('X-GitHub-Event')==='ping')return json({ok:true});
+ const delivery=req.headers.get('X-GitHub-Delivery')||'';
+ if(req.headers.get('X-GitHub-Event')!=='push'||event.ref!=='refs/heads/main'||!/^([a-f0-9]{40})$/.test(event.after)||!(/^[a-f0-9-]{36}$/i.test(delivery)))return json({ok:true,ignored:true});
+ const runs=githubRuns(event);if(!runs.length&&!event.forced&&!(Number.isInteger(event.size)&&event.size>event.commits?.length))return json({ok:true,ignored:true});
+ const t=iso();await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").bind('github:'+delivery,JSON.stringify({github:{sha:event.after,runs}}),t,t).run();
+ if(ctx?.waitUntil)ctx.waitUntil(processInbox(env));
+ return json({ok:true,queued:true},202);
+}
+async function githubSnapshot(db,event,fetcher=fetch){
+ if(!/^[a-f0-9]{40}$/.test(event?.sha||'')||!Array.isArray(event.runs)||event.runs.length>50||!event.runs.every(r=>typeof r==='string'&&/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/.test(r)))throw Error('Invalid GitHub event reference');
+ const oldRow=await db.prepare("SELECT payload FROM workspace WHERE id='workflow'").first();
+ const old=oldRow?JSON.parse(oldRow.payload):{runs:[],qa:{}},map=new Map((old.runs||[]).map(s=>[s.run,s])),qa={...(old.qa||{})};let changed=false;
+ for(const run of event.runs){
+  const fetchFile=async file=>{const url='https://raw.githubusercontent.com/bbgshah/videoworkflow/'+event.sha+'/runs/'+encodeURIComponent(run)+'/'+file;const r=await fetcher(url,{redirect:'error',cache:'no-store',headers:{'User-Agent':'Pidailey-Studio-Webhook/1.0'}});if(!r.ok)throw Error('GitHub state read '+r.status);const raw=await r.text();if(raw.length>500000)throw Error('GitHub file too large');return JSON.parse(raw)};
+  const [state,art]=await Promise.all([fetchFile('state.json'),fetchFile('artifacts.json')]);
+  if(state.run!==run||!Number.isSafeInteger(state.revision)||state.revision<1||!state.steps||typeof state.steps!=='object'||Array.isArray(state.steps)||Object.keys(state.steps).length>12||!Array.isArray(art.artifacts)||art.artifacts.length>250)throw Error('Invalid GitHub run state');
+  const previous=map.get(run);if(previous&&state.revision<previous.revision)throw Error('GitHub revision regressed');
+  const {topic,format,version,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url}=state;const artifacts=art.artifacts.map(({type,file,location,verified,duration})=>({type,file,location,verified,duration}));
+  const next={run,topic,format,version,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,artifacts};
+  if(previous&&JSON.stringify(previous)===JSON.stringify(next))continue;
+  if(steps['09-render-qa']?.state!=='done'||previous?.steps?.['09-render-qa']?.state!=='done'||JSON.stringify(previous?.artifacts?.filter(a=>a.type==='final_video'))!==JSON.stringify(artifacts.filter(a=>a.type==='final_video')))delete qa[run];
+  map.set(run,next);changed=true;
+ }
+ return {runs:[...map.values()],qa,syncNote:changed?'GitHub push verified; Drive and analytics are reconciled on scheduled sync.':'GitHub push verified; revision unchanged'};
+}
+const RUN_ID=/^[A-Za-z0-9][A-Za-z0-9._-]{0,119}$/;
+const PROVIDER_SOURCES=['github','drive','cloudflare'];
+const parse=(s,fallback=null)=>{try{return JSON.parse(s)}catch{return fallback}};
+const isTime=t=>typeof t==='string'&&Number.isFinite(Date.parse(t));
+const scopeName=id=>id.startsWith('native:')?id.split(':')[1]:id.startsWith('github:')?'github':'coordinator';
+const cleanSource=id=>PROVIDER_SOURCES.includes(scopeName(id))?scopeName(id):'coordinator';
+function failure(error){
+ const text=String(error?.message||'');
+ const status=Number(/HTTP (\d{3})/.exec(text)?.[1]||/GitHub state read (\d{3})/.exec(text)?.[1]);
+ if(status===429||status===408||status>=500||['TimeoutError','AbortError','TypeError'].includes(error?.name))return {kind:'transient',error:status?'Provider temporarily unavailable (HTTP '+status+')':'Provider temporarily unavailable'};
+ if(status===401||status===403)return {kind:'permission',error:'Provider access denied (HTTP '+status+'); retain last verified snapshot'};
+ if(/stale|regressed/i.test(text))return {kind:'stale',error:'Stale or regressed observation rejected'};
+ if(/configured|credential|identity|scope/i.test(text))return {kind:'setup',error:'Provider identity or configuration could not be verified'};
+ return {kind:'invalid',error:'Invalid, incomplete or unsupported sync observation; retained last verified data'};
+}
+async function currentWorkflow(db){const r=await db.prepare("SELECT payload,updated FROM workspace WHERE id='workflow'").first();return r?{...parse(r.payload,{}),updated:r.updated}:null}
+async function githubObservation(db){const r=await db.prepare("SELECT payload FROM workspace WHERE id='github_observation'").first();return parse(r?.payload)}
+function sameIDs(a,b){return a.length===b.length&&new Set(a.map(x=>x.run)).size===a.length&&new Set(b.map(x=>x.run)).size===b.length&&a.every(r=>b.some(x=>x.run===r.run))}
+function observation(data,job){
+ if(!/^[a-f0-9]{40}$/.test(data.githubHead||'')||!isTime(data.observedAt)||!isTime(job.created)||Date.parse(data.observedAt)>Math.min(Date.now()+5000,Date.parse(job.created)+5000))return null;
+ return {sha:data.githubHead,observedAt:data.observedAt};
+}
+function qaFor(data,canonical){
+ return Object.fromEntries(Object.entries(data.qa||{}).filter(([id])=>canonical.some(r=>r.run===id&&data.runs.some(s=>s.run===id&&s.revision===r.revision))));
+}
+async function saveObservation(db,data,source){
+ if(!data.githubHead||!isTime(data.observedAt))return;
+ const t=iso(),payload={sha:data.githubHead,observedAt:data.observedAt,source,runs:data.runs.map(r=>({run:r.run,revision:r.revision}))};
+ const prev=await githubObservation(db);
+ if(prev&&Date.parse(prev.observedAt)>Date.parse(payload.observedAt))return;
+ await db.prepare("INSERT INTO workspace(id,payload,updated) VALUES('github_observation',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind(JSON.stringify(payload),t).run();
+}
+async function saveCheckpoint(db){
+ const w=await currentWorkflow(db);if(!w||!Array.isArray(w.runs))return;
+ // Content-addressed and bounded: only workflow states and QA reports, never
+ // provider inventory, analytics, access credentials or session/verifier data.
+ const snapshot={schema:1,runs:w.runs,qa:w.qa||{}},serialized=JSON.stringify(snapshot);
+ if(serialized.length>500000)return;
+ const id=await hash(serialized);
+ await db.prepare("INSERT OR IGNORE INTO run_checkpoints(id,payload,run_count,created) VALUES(?,?,?,?)").bind(id,serialized,w.runs.length,iso()).run();
+ await db.prepare("DELETE FROM run_checkpoints WHERE id NOT IN (SELECT id FROM run_checkpoints ORDER BY created DESC,id DESC LIMIT 12)").run();
+}
+async function discardObsoleteWork(db,runs){
+ // Do not contact an agent or deliver obsolete pending events after a run
+ // has been authoritatively removed. Preserve historical records.
+ const ids=runs.map(r=>r.run),clause=ids.length?' AND run NOT IN ('+ids.map(()=>'?').join(',')+')':'';
+ await db.prepare("UPDATE requests SET status='cancelled',result='Run no longer active',updated=? WHERE status='pending' AND run!=''"+clause).bind(iso(),...ids).run();
+ const pushWhere=ids.length?' WHERE run NOT IN ('+ids.map(()=>'?').join(',')+')':'';
+ await db.prepare("UPDATE push_deliveries SET status='failed',result='Run no longer active',updated=? WHERE status IN ('pending','sending') AND event_id IN (SELECT id FROM handoffs"+pushWhere+")").bind(iso(),...ids).run();
+}
+async function eventGenerations(db,old,runs){
+ const previous=new Set((old?.runs||[]).map(r=>r.run)),next=new Set(runs.map(r=>r.run)),ids=[...new Set([...previous,...next])];
+ const existing=(await db.prepare('SELECT run,generation,active FROM run_lifecycle WHERE active=1'+(ids.length?' OR run IN ('+ids.map(()=>'?').join(',')+')':'')).bind(...ids).all()).results;
+ const byRun=new Map(existing.map(r=>[r.run,r]));
+ const epochs={},changes=[];
+ for(const run of next){
+  const prior=byRun.get(run),persisted=old?.eventEpochs?.[run];
+  let generation=prior?.generation||1;
+  if(previous.has(run))generation=Math.max(generation+(prior?.active===0?1:0),Number.isInteger(persisted)?persisted:1);
+  else if(prior)generation=prior.generation+1;
+  else if(await db.prepare('SELECT id FROM handoffs WHERE run=? LIMIT 1').bind(run).first())generation=2;
+  epochs[run]=generation;
+  if(!prior||prior.active!==1||prior.generation!==generation)changes.push({run,generation,active:1});
+ }
+ for(const row of existing)if(row.active===1&&!next.has(row.run))changes.push({run:row.run,generation:row.generation,active:0});
+ for(const run of previous)if(!next.has(run)&&!byRun.has(run))changes.push({run,generation:old?.eventEpochs?.[run]||1,active:0});
+ return {epochs,changes};
+}
+async function persistGenerations(db,changes){
+ if(!changes.length)return;
+ const t=iso();
+ await db.batch(changes.map(x=>db.prepare('INSERT INTO run_lifecycle(run,generation,active,updated) VALUES(?,?,?,?) ON CONFLICT(run) DO UPDATE SET generation=excluded.generation,active=excluded.active,updated=excluded.updated').bind(x.run,x.generation,x.active,t)));
+}
+async function workflowIngest(db,data,env,source){
+ validateSnapshot(data);
+ if(new Set(data.runs.map(r=>r.run)).size!==data.runs.length)throw Error('Duplicate runs');
+ const old=await currentWorkflow(db);
+ if(data.runs.some(r=>(old?.runs||[]).some(o=>o.run===r.run&&o.revision>r.revision)))throw Error('Stale revision');
+ const generations=await eventGenerations(db,old,data.runs);
+ await saveCheckpoint(db); // keep last verified state if a replacement is interrupted
+ // Ingest atomically commits the new workflow and handoffs. Defer push
+ // deliveries until obsolete pending deliveries have been cancelled.
+ const result=await ingest(db,{...data,eventEpochs:generations.epochs},{...env,VAPID_PRIVATE_JWK:undefined});
+ await persistGenerations(db,generations.changes);
+ await discardObsoleteWork(db,data.runs);
+ await saveObservation(db,data,source);
+ await saveCheckpoint(db);
+ result.push=await deliverPush(db,env);
+ return result;
+}
+async function mergeCoordinator(env,queued,job,fetcher){
+ const db=env.DB;
+ validateSnapshot(queued);
+ if(new Set(queued.runs.map(r=>r.run)).size!==queued.runs.length)throw Error('Duplicate runs');
+ const old=await currentWorkflow(db),verified=await githubObservation(db),stamp=observation(queued,job);
+ if((queued.githubHead!==undefined||queued.observedAt!==undefined)&&!stamp)throw Error('Invalid coordinator GitHub observation');
+ // Drop delayed snapshots rather than permitting stale roster revocations,
+ // stale QA, or historical runs to replace a newer verified state.
+ if(old&&isTime(job.created)&&Date.parse(job.created)<Date.parse(old.updated))throw Error('Stale queued snapshot');
+ if(verified&&stamp&&Date.parse(stamp.observedAt)<Date.parse(verified.observedAt))throw Error('Stale GitHub observation');
+ if(verified&&stamp&&stamp.sha===verified.sha&&(!sameIDs(queued.runs,verified.runs||[])||queued.runs.some(r=>r.revision!==(verified.runs||[]).find(x=>x.run===r.run)?.revision)))throw Error('Stale or inconsistent immutable observation');
+ if(stamp){
+  // Same immutable HEAD/revision cannot describe different workflow data.
+  // Coordinator may supply independently verified QA, roster and analytics.
+  if(verified?.sha===stamp.sha&&old)return {...queued,runs:old.runs,qa:{...(old.qa||{}),...qaFor(queued,old.runs)},githubHead:stamp.sha,observedAt:stamp.observedAt};
+  return {...queued,githubHead:stamp.sha,observedAt:stamp.observedAt};
+ }
+ // Migration compatibility: a first coordinator snapshot is permitted.
+ if(!old)return queued;
+ // Legacy snapshots without exact GitHub HEAD metadata may enrich current
+ // state, but a run-set change requires a fresh verified GitHub observation.
+ if(!sameIDs(old.runs||[],queued.runs)||queued.runs.some(s=>(old.runs||[]).find(r=>r.run===s.run)?.revision!==s.revision)){
+  try{
+   const current=await githubReconcile(db,githubSnapshot,fetcher);
+   const merged={...queued,...current,qa:{...current.qa,...qaFor(queued,current.runs)}};
+   return merged;
+  }catch{
+   // Preserve the verified run set, still accept a separately successful and
+   // newer coordinator roster/analytics; never infer deletion from failure.
+   const kept={...queued,runs:old.runs,qa:{...(old.qa||{}),...qaFor(queued,old.runs)},syncNote:'GitHub verification unavailable; previous run state retained.'};
+   delete kept.githubHead;delete kept.observedAt;return kept;
+  }
+ }
+ // Same revision with differing artifacts/state is not accepted from an
+ // unstamped legacy snapshot. QA can be updated against the exact revision.
+ const kept={...queued,runs:old.runs,qa:{...(old.qa||{}),...qaFor(queued,old.runs)}};
+ delete kept.githubHead;delete kept.observedAt;return kept;
+}
+async function processInbox(env){
+ const db=env.DB,holder=token(),exp=now()+120;
+ await db.prepare("INSERT OR IGNORE INTO sync_lock(id,holder,expires) VALUES(1,'',0)").run();
+ const lock=await db.prepare('UPDATE sync_lock SET holder=?,expires=? WHERE id=1 AND expires<=?').bind(holder,exp,now()).run();
+ if(!lock.meta?.changes)return;
+ try{await processOne(env)}finally{await db.prepare('UPDATE sync_lock SET holder=?,expires=0 WHERE id=1 AND holder=?').bind('',holder).run()}
+}
+async function processOne(env){
+ const db=env.DB,t=iso(),stale=new Date(Date.now()-10*60000).toISOString();
+ const job=await db.prepare("SELECT id,payload,created,attempts FROM sync_inbox WHERE (status='pending' AND (next_attempt IS NULL OR next_attempt<=?)) OR (status='processing' AND updated<?) ORDER BY created,id LIMIT 1").bind(t,stale).first();
+ if(!job){await deliverPush(db,env);return}
+ const locked=await db.prepare("UPDATE sync_inbox SET status='processing',updated=?,attempts=attempts+1 WHERE id=? AND ((status='pending' AND (next_attempt IS NULL OR next_attempt<=?)) OR (status='processing' AND updated<?))").bind(t,job.id,t,stale).run();
+ if(!locked.meta?.changes)return;
+ let source=cleanSource(job.id),retryable=false;
+ try{
+  if(job.payload.length>500000)throw Error('Snapshot too large');
+  const queued=JSON.parse(job.payload);
+  let record;
+  const deadline=Date.now()+75000;let providerReads=0;
+  // Free-tier budget: reserve room for delivery requests; every provider
+  // invocation has a hard request/time bound and cannot fall through to paid services.
+  const fetcher=(url,options={})=>{
+   if(++providerReads>35)throw Error('Provider read budget exceeded');
+   return fetch(url,{...options,signal:AbortSignal.timeout(Math.min(25000,Math.max(1,deadline-Date.now())))});
+  };
+  if(queued.native||queued.github){
+   // Every signed GitHub delivery reconciles current main, not its possibly
+   // delayed historical after-SHA. The exact current immutable commit is read.
+   if(queued.native==='github'||queued.github){
+    source='github';retryable=true;
+    const data=await githubReconcile(db,githubSnapshot,fetcher);
+    const result=await workflowIngest(db,data,env,queued.github?'webhook':'native');
+    record={ok:true,source,revision:result.revision,updated:result.updated,push:result.push,message:'GitHub main reconciled.'};
+   }else if(queued.native==='drive'){
+    source='drive';retryable=true;
+    const row=await db.prepare("SELECT payload FROM workspace WHERE id='workflow'").first();
+    if(!row)throw Error('No verified workflow yet; Drive roster retained');
+    const data=await driveReconcile(env,JSON.parse(row.payload).runs||[],fetcher);
+    await applyRoster(db,data);
+    record={ok:true,source,partial:!!data.failed,message:data.failed?'Drive roster checked; some account inventories retained.':'Drive roster and inventories refreshed.'};
+   }else if(queued.native==='cloudflare'){
+    source='cloudflare';retryable=true;
+    const stats=await cloudflareReconcile(env,fetcher);
+    await db.prepare("INSERT INTO workspace(id,payload,updated) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated WHERE excluded.updated>=workspace.updated").bind('cloudflare_stats',JSON.stringify(stats),stats.checkedAt).run();
+    record={ok:true,source,message:'Cloudflare provider metrics refreshed.'};
+   }else throw Error('Invalid native sync source');
+  }else{
+   const data=await mergeCoordinator(env,queued,job,fetcher);
+   const result=await workflowIngest(db,data,env,'coordinator');
+   record={ok:true,source:'coordinator',revision:result.revision,updated:result.updated,push:result.push,message:data.syncNote};
+  }
+  await db.prepare("UPDATE sync_inbox SET status='done',payload='{}',result=?,updated=?,next_attempt=NULL,failure_kind=NULL WHERE id=? AND status='processing'").bind(JSON.stringify(record),iso(),job.id).run();
+ }catch(error){
+  const fail=failure(error),attempts=(job.attempts||0)+1;
+  const retry=retryable&&fail.kind==='transient'&&attempts<3;
+  const delay=Math.max(Math.min(20,2**attempts)*60000,Math.min(24*3600000,Number(error?.retryAfterMs)||0));
+  const next=retry?new Date(Date.now()+delay).toISOString():null;
+  // Only a validated native or signed webhook retry retains its small reference
+  // payload. Terminal failures and coordinator jobs never retain private snapshots.
+  await db.prepare("UPDATE sync_inbox SET status=?,payload=?,result=?,updated=?,next_attempt=?,failure_kind=? WHERE id=? AND status='processing'").bind(retry?'pending':'failed',retry?job.payload:'{}',JSON.stringify({ok:false,source,error:fail.error,retry}),iso(),next,fail.kind,job.id).run();
+ }
+}
+function lockedResponse(data={ok:true}){
+ const h=new Headers(headers);h.set('content-type','application/json;charset=utf-8');
+ for(const name of [COOKIE,DRIVE_COOKIE])h.append('Set-Cookie',name+'=; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=Strict');
+ return new Response(JSON.stringify(data),{headers:h});
+}
+function nonneg(v){return Number.isFinite(v)&&v>=0?v:null}
+function usage(used,limit){used=nonneg(used);limit=nonneg(limit);return {used,limit,percent:used!==null&&limit>0?Math.round(10000*used/limit)/100:null}}
+async function quotaStatus(db){
+ const row=await db.prepare("SELECT payload FROM workspace WHERE id='cloudflare_stats'").first(),m=parse(row?.payload,{});
+ const today=iso().slice(0,10),fresh=isTime(m.checkedAt)&&Date.now()-Date.parse(m.checkedAt)<70*60000&&m.window?.todayUTC===today;
+ const days=Array.isArray(m.d1?.days)?m.d1.days.filter(x=>x.date===today):[];
+ const sum=k=>days.length&&days.every(x=>nonneg(x[k])!==null)?days.reduce((n,x)=>n+x[k],0):null;
+ const workersRequests=usage(m.workers?.today?.requests,m.limits?.requestsDaily),d1RowsRead=usage(sum('rowsRead'),m.limits?.d1ReadsDaily),d1RowsWritten=usage(sum('rowsWritten'),m.limits?.d1WritesDaily);
+ const rates=[workersRequests,d1RowsRead,d1RowsWritten].map(x=>x.percent).filter(x=>x!==null),max=Math.max(-1,...rates),sameDay=m.window?.todayUTC===today,status=sameDay&&max>=100?'exhausted':sameDay&&max>=80?'near_limit':!fresh||max<0?'unknown':'ok';
+ return {basis:'Published free-tier reference only; actual billing plan not verified.',checkedAt:m.checkedAt||null,status,stale:!fresh,workersRequests,d1RowsRead,d1RowsWritten,buildLimitReached:typeof m.build?.has_reached_build_minutes_limit==='boolean'?m.build.has_reached_build_minutes_limit:null};
+}
+async function reliabilityStatus(env){
+ const db=env.DB,counts={pending:0,processing:0,done:0,failed:0};
+ for(const x of (await db.prepare("SELECT status,COUNT(*) n FROM sync_inbox GROUP BY status").all()).results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
+ const recent=(await db.prepare("SELECT id,status,attempts,updated,next_attempt,result,failure_kind FROM sync_inbox ORDER BY updated DESC LIMIT 40").all()).results;
+ const projection=x=>({id:x.id.startsWith('native:')||x.id.startsWith('github:')?x.id.slice(0,120):'coordinator',source:cleanSource(x.id),status:x.status,attempts:x.attempts,updated:x.updated,nextAttempt:x.next_attempt,failureKind:x.failure_kind,error:x.failure_kind?failureMessage(x.failure_kind):null});
+ const owner=await db.prepare('SELECT COUNT(*) n FROM owner_sessions WHERE expires>?').bind(now()).first();
+ const ds=(await db.prepare('SELECT s.profile,COUNT(*) n FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND p.active=1 AND lower(p.email)=s.email WHERE s.expires>? GROUP BY s.profile').bind(now()).all()).results;
+ const checkpoints=(await db.prepare('SELECT id,created,run_count AS runCount FROM run_checkpoints ORDER BY created DESC LIMIT 12').all()).results;
+ const native=await nativeStatus(env);
+ const observation=await githubObservation(db);
+ return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))}};
+}
+const failureMessage=kind=>({transient:'Provider temporarily unavailable; retry within limits',permission:'Provider access denied; verify authorization',stale:'Stale observation rejected',setup:'Provider identity/configuration not verified',invalid:'Incomplete or invalid observation retained last verified state'})[kind]||'Sync failed; previous verified data retained';
+async function smallBody(req,max=2048){
+ if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>max)return null;
+ const text=await req.text();if(text.length>max)return null;return parse(text);
+}
+async function reliabilityApi(req,env,path,ctx){
+ const db=env.DB;
+ if(path==='/api/reliability'&&req.method==='GET')return json(await reliabilityStatus(env));
+ if(path==='/api/reliability/checkpoint'&&req.method==='GET'){
+  const id=new URL(req.url).searchParams.get('id');if(!/^[a-f0-9]{64}$/.test(id||''))return denied(400);
+  const row=await db.prepare('SELECT id,payload,created,run_count AS runCount FROM run_checkpoints WHERE id=?').bind(id).first();
+  if(!row)return denied(404);const snapshot=parse(row.payload);
+  if(!snapshot||await hash(JSON.stringify(snapshot))!==row.id)return json({error:'Checkpoint integrity check failed'},409);
+  return json({id:row.id,created:row.created,runCount:row.runCount,snapshot,restorePolicy:'GitHub remains authoritative. Review checkpoint before an explicit owner-approved recovery; export never restores or publishes.'});
+ }
+ if(path==='/api/reliability/retry'){
+  const d=await smallBody(req,256);if(!d||d.confirmed!==true||Object.keys(d).length!==2||!PROVIDER_SOURCES.includes(d.source))return denied(400);
+  if(!configured(env,d.source))return json({error:'Provider not configured'},409);
+  const last=await db.prepare("SELECT id,status FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+d.source+':%').first();
+  if(last?.status!=='failed')return json({error:'Only a failed native source is eligible for retry'},409);
+  if(['near_limit','exhausted'].includes((await quotaStatus(db)).status))return json({error:'Quota guard deferred optional retry; review current free-tier usage'},429);
+  const jobs=await queueNative(env,[d.source],'retry-'+(await hash(last.id)).slice(0,16));
+  if(jobs.some(x=>x.status==='queued')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
+  return json({ok:true,jobs},202);
+ }
+ if(path==='/api/security/revoke'){
+  const d=await smallBody(req,512);if(!d||d.confirmed!==true||!['owner','drive'].includes(d.scope)||Object.keys(d).some(k=>!['scope','confirmed','profile'].includes(k)))return denied(400);
+  if(d.scope==='owner'){
+   if(d.profile!==undefined)return denied(400);
+   await db.prepare('DELETE FROM owner_sessions').run();return lockedResponse({ok:true,message:'All owner sessions revoked. Sign in again.'});
+  }
+  const profile=d.profile;
+  if(profile!==undefined&&(!/^googledrive_[A-Za-z0-9_-]{1,128}$/.test(profile)||!await db.prepare('SELECT profile FROM drive_access_keys WHERE profile=?').bind(profile).first()))return denied(400);
+  await db.prepare('DELETE FROM drive_access_sessions'+(profile?' WHERE profile=?':'')).bind(...(profile?[profile]:[])).run();
+  return json({ok:true,message:'Selected Drive sessions revoked. Existing private Drive keys unchanged.'});
+ }
+ if(path==='/api/security/rotate-owner'){
+  const d=await smallBody(req);if(!d||d.confirmed!==true||Object.keys(d).length!==4||!valid(d.currentProof)||!valid(d.newProof)||d.currentProof===d.newProof||!/^([a-f0-9]{64})$/.test(d.newSalt||''))return denied(400);
+  if(!await rate(req,db))return json({error:'Too many attempts. Try in 10 minutes.'},429);
+  const old=await db.prepare('SELECT salt,verifier FROM owner_key WHERE id=1').first(),prior=await hash(d.currentProof),next=await hash(d.newProof);
+  if(!old||!compare(prior,old.verifier)||d.newSalt===old.salt)return json({error:'Current key could not be verified'},403);
+  // No plaintext key, no Drive key changes. Proof-gated owner rotation,
+  // compare-and-swap and session revocation in one transaction.
+  await db.batch([db.prepare('UPDATE owner_key SET salt=?,verifier=?,invite_hash=NULL,invite_expires=NULL WHERE id=1 AND salt=? AND verifier=?').bind(d.newSalt,next,old.salt,prior),db.prepare('DELETE FROM owner_sessions WHERE EXISTS(SELECT 1 FROM owner_key WHERE id=1 AND salt=? AND verifier=?)').bind(d.newSalt,next)]);
+  const changed=await db.prepare('SELECT salt,verifier FROM owner_key WHERE id=1').first();
+  if(changed?.salt!==d.newSalt||!compare(changed.verifier,next))return json({error:'Key changed concurrently. Refresh and sign in again.'},409);
+  return lockedResponse({ok:true,message:'Owner key changed; all previous owner sessions revoked.'});
+ }
+ return denied(405);
+}
+const driveKeyRoute=path=>['/api/drive-key/rotations','/api/drive-key/rotate'].includes(path);
+const ownerReliabilityRoute=path=>['/api/reliability','/api/reliability/checkpoint','/api/reliability/retry','/api/security/revoke','/api/security/rotate-owner'].includes(path);
+async function activeDashboard(req,response){
+ if(new URL(req.url).pathname!=='/api/dashboard'||req.method!=='GET'||!response.ok)return response;
+ const d=await response.json();const runs=new Set((d.workspace?.runs||[]).map(r=>r.run));
+ const ev=Array.isArray(d.events)?d.events:[];
+ const active=e=>{
+  if(!runs.has(e.run))return false;
+  const generation=d.workspace?.eventEpochs?.[e.run]||1;
+  return generation>1?e.id.startsWith(e.run+':g'+generation+':'):!/^g[0-9]+:/.test(e.id.slice(e.run.length+1));
+ };
+ return json({...d,events:ev.filter(active),historicalEvents:ev.filter(e=>!active(e))},response.status);
+}
+async function nativeApi(req,env,ctx){
+ if(req.method==='GET')return json(await nativeStatus(env));
+ if(req.method!=='POST')return denied(405);
+ if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>256)return denied(400);
+ const raw=await req.text();if(raw.length>256)return denied(400);let body;
+ try{body=JSON.parse(raw)}catch{return denied(400)}
+ if(!body||!['all','github','drive','cloudflare'].includes(body.source)||Object.keys(body).length!==1)return denied(400);
+ const requested=body.source==='all'?['github','drive','cloudflare']:[body.source];
+ const guarded=['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status);
+ const allowed=guarded?requested.filter(x=>x==='github'):requested;
+ const jobs=await queueNative(env,allowed);
+ if(guarded)for(const source of requested)if(source!=='github')jobs.push({source,status:'deferred_quota'});
+ if(jobs.some(x=>x.status==='queued'||x.status==='pending')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
+ return json({ok:true,jobs,intervalMinutes:30},202);
+}
+export default {
+ async fetch(req,env,ctx){
+  try{
+   const path=new URL(req.url).pathname;
+   if(path==='/hooks/github')return await receiveGithub(req,env,ctx);
+   const origin=req.headers.get('origin'),pages=origin===PAGE_ORIGIN;
+   if(pages){
+    if(req.method==='OPTIONS'){
+     const method=req.headers.get('Access-Control-Request-Method')||'';
+     const asked=(req.headers.get('Access-Control-Request-Headers')||'').toLowerCase().split(',').map(x=>x.trim()).filter(Boolean);
+     if(!pageRoute(path,method)||asked.some(x=>!['authorization','content-type'].includes(x)))return denied(403);
+     return new Response(null,{status:204,headers:{'Access-Control-Allow-Origin':PAGE_ORIGIN,'Access-Control-Allow-Methods':method,'Access-Control-Allow-Headers':'authorization,content-type','Access-Control-Max-Age':'600','Vary':'Origin, Access-Control-Request-Method, Access-Control-Request-Headers'}});
+    }
+    if(!pageRoute(path,req.method))return denied(403);
+    if(path.startsWith('/auth/'))return cors(await auth(req,env,path,true));
+    if(!await bearerSession(req,env.DB)){
+     const ds=await driveSession(req,env.DB,true);if(!ds)return cors(denied());
+     if(req.method==='GET'&&path==='/api/dashboard')return cors(json(await driveDashboard(env.DB,ds.profile)));
+     return cors(json({error:'Owner key required for this action'},403));
+    }
+    if(path==='/api/native-sync')return cors(await nativeApi(req,env,ctx));
+    if(ownerReliabilityRoute(path))return cors(await reliabilityApi(req,env,path,ctx));
+    if(path==='/api/planner-drafts')return cors(await plannerDraftApi(req,env,path));
+    if(driveKeyRoute(path))return cors(await driveKeyApi(req,env,path,ctx));
+    const h=new Headers(req.headers);
+    for(const x of ['oai-authenticated-user-id','OAI-Sites-Authorization','Authorization','CF-Access-Jwt-Assertion','cookie'])h.delete(x);
+    h.set('origin',new URL(req.url).origin);
+    h.set('oai-authenticated-user-id','cloudflare-owner');
+    return cors(await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env)));
+   }
+   if(origin&&origin!==new URL(req.url).origin&&req.method!=='GET')return denied(403);
+   if(path.startsWith('/auth/'))return await auth(req,env,path);
+   if(path==='/key.js'&&req.method==='GET')return new Response(keyJs,{headers:{...headers,'content-type':'application/javascript;charset=utf-8'}});
+   if(path.startsWith('/api/service/')||['/api/sync','/api/roster'].includes(path))return denied(403);
+   const h=new Headers(req.headers);for(const x of ['oai-authenticated-user-id','OAI-Sites-Authorization','Authorization','CF-Access-Jwt-Assertion','cookie'])h.delete(x);
+   // Public, generic PWA assets never include workspace data.
+   if(req.method==='GET'&&['/icon.svg','/icon.png','/icon-512.png','/logo.png','/manifest.webmanifest','/sw.js'].includes(path))return studio.fetch(new Request(req,{headers:h}),env);
+   const id=await session(req,env.DB);
+   const ds=!id?await driveSession(req,env.DB,false):null;
+   if(ds){
+    if(req.method==='GET'&&path==='/api/dashboard')return json(await driveDashboard(env.DB,ds.profile));
+    if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+ds.profile);return studio.fetch(new Request(req,{headers:h}),env)}
+    return json({error:'Owner key required for this action'},403);
+   }
+   if(!id){
+    if(req.method==='GET'&&(path==='/'||path==='/unlock'||path==='/stats'))return new Response(keyPage,{headers:{...headers,'content-type':'text/html;charset=utf-8'}});
+    return denied();
+   }
+   if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
+   if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path)}
+   if(driveKeyRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return driveKeyApi(req,env,path,ctx)}
+   if(ownerReliabilityRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return reliabilityApi(req,env,path,ctx)}
+   if(path==='/unlock'&&req.method==='GET')return new Response(null,{status:302,headers:{location:'/',...headers}});
+   h.set('oai-authenticated-user-id','cloudflare-owner');
+   return activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env));
+  }catch{return json({error:'Studio temporarily unavailable'},503)}
+ },
+ async scheduled(controller,env,ctx){ctx.waitUntil((async()=>{const t=new Date(controller.scheduledTime||Date.now());if(t.getUTCMinutes()%30===0){const quota=await quotaStatus(env.DB);await queueNative(env,['near_limit','exhausted'].includes(quota.status)?['github']:['github','drive','cloudflare'],Math.floor(t.getTime()/120000));}await processInbox(env)})())}
+};
+export {processInbox,githubRuns,githubSnapshot,driveUi};

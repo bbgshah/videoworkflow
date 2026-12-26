@@ -1,9 +1,39 @@
 #!/usr/bin/env python3
 """Pidailey run controller (stdlib only). state.json is authoritative; STATUS.md is generated."""
-import argparse, datetime as dt, hashlib, json, os, shutil, subprocess, sys, tempfile, wave
+import argparse, datetime as dt, hashlib, json, math, os, re, shutil, subprocess, sys, tempfile, wave
+from urllib.parse import urlparse,parse_qs
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 class Err(Exception): pass
+
+def public_reference(value):
+    """Canonical public YouTube URL (discard signing, tracking and other query data)."""
+    if not value: return None
+    try:
+        url = urlparse(value.strip())
+        if url.scheme != "https" or url.username or url.password or url.port is not None:
+            raise ValueError()
+        host = url.hostname or ""
+        if host == "youtu.be": vid = url.path.strip("/")
+        elif host in ("youtube.com", "www.youtube.com", "m.youtube.com"):
+            if url.path == "/watch": vid = parse_qs(url.query).get("v", [""])[0]
+            elif url.path.startswith(("/shorts/", "/live/")): vid = url.path.split("/")[2]
+            else: raise ValueError()
+        else: raise ValueError()
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", vid): raise ValueError()
+        return "https://www.youtube.com/watch?v=" + vid
+    except (ValueError, IndexError): raise Err("--reference must be a public HTTPS YouTube video link") from None
+
+def file_sha256(path):
+    h=hashlib.sha256()
+    with Path(path).open("rb") as f:
+        for chunk in iter(lambda:f.read(1024*1024),b""): h.update(chunk)
+    return h.hexdigest()
+
+def digest(value):
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
+
 # Owner-authorized, run-scoped overrides; motion defaults to Muse.
 COVER = {"06-art": ("Claude", "Muse/Subhajit"),
          "08-motion": ("Claude", "Muse/Subhajit"),
@@ -45,6 +75,15 @@ class Run:
         for s in self.wf["steps"]:
             if s["id"] in skip: continue
             s = {**s, **f.get("steps", {}).get(s["id"], {})}
+            # Existing v2/v3 states keep their original graph. Do not reinterpret
+            # historical approvals or auto-skip an in-flight reference.
+            if getattr(self, "state", {}).get("version", self.wf["version"]) < 4:
+                if s["id"] == "05-reference":
+                    s = {**s, "deps": ["04-critic"], "gate": "storyline", "inputs": ["03-script:full", "04-critic"], "role": "Reference Analyst",
+                         "done": "Legacy reference stage: shot table, pacing/caption/audio observations, match/gap statement. Use only lawful references and original assets; see references/rea-video.md."}
+                    s.pop("optional", None)
+                if s["id"] == "06-art": s = {**s, "deps": ["05-reference"], "gate": None}
+                if s["id"] == "09-render-qa" and fmt=="clip": s["produces"]=["timestamps","final_video"]
             s["deps"] = [d for d in s["deps"] if d not in skip]
             s["inputs"] = [i for i in s["inputs"] if i.split(":")[0] not in skip]
             override = getattr(self, "state", {}).get("agent_overrides", {}).get(s["id"])
@@ -64,11 +103,54 @@ class Run:
         return self.steps[hit[0]]
     def st(self, sid): return self.state["steps"][sid]
     def ready(self, kind):
-        return any(a["type"] == kind and a.get("verified") for a in self.arts["artifacts"])
+        return any(a["type"] == kind and a.get("verified") and (
+            not self.modern() or (a.get("accessible") and isinstance(a.get("size"),int) and a["size"]>0
+            and re.fullmatch(r"[0-9a-f]{64}",str(a.get("sha256","")))
+            and (kind!="final_video" or bool(a.get("qa"))))) for a in self.arts["artifacts"])
+    def modern(self): return self.state.get("version", 2) >= 4
+    def satisfied(self, sid):
+        state = self.st(sid)["state"]
+        return state == "done" or (state == "skipped" and bool(self.steps[sid].get("optional")))
+    def approval_scope(self, gate, backend=None):
+        """Hash the precise review inputs; unrelated parallel progress does not
+        invalidate a gate. Record both the review revision and content digest."""
+        reports = {
+            "topic": ["01-research"],
+            "storyline": ["03-script", "04-critic"],
+            "render": ["03-script", "04-critic", "06-art", "07-voice", "08-motion"],
+            "final": ["03-script", "04-critic", "09-render-qa", "10-package", "11-quality-check"],
+        }[gate]
+        files = []
+        for sid in reports:
+            if sid in self.steps:
+                p = self.dir / self.steps[sid]["report"]
+                files.append((sid, file_sha256(p) if p.is_file() else None))
+        # Art/motion source code is part of the actual approved render input.
+        if gate in ("render", "final"):
+            for folder in ("art", "motion"):
+                for p in sorted((self.dir / folder).rglob("*")):
+                    if p.is_file() and not p.is_symlink():
+                        files.append((str(p.relative_to(self.dir)), file_sha256(p)))
+        kinds = {"topic": set(), "storyline": set(), "render": {"thumbnail", "narration"},
+                 "final": {"thumbnail", "narration", "timestamps", "final_video"}}[gate]
+        artifacts = [{k:a.get(k) for k in ("id","type","file","location","sha256","size","duration","verified")}
+                     for a in self.arts["artifacts"] if a["type"] in kinds]
+        return digest({"gate":gate,"run":self.name,"format":self.state.get("format"),
+                       "topic":self.state.get("topic"),"brief":self.state.get("brief"),
+                       "minutes":self.state.get("minutes"),"reference":self.state.get("reference") if gate=="topic" else None,
+                       "publication":self.state.get("publication") if gate=="final" else None,"files":files,
+                       "artifacts":sorted(artifacts,key=lambda a:a["id"]),
+                       "backend":backend if gate=="render" else self.state.get("render_backend") if gate=="final" else None})
     def gate_approved(self, s):
         gate = s["gate"]
         if not gate: return True
         if self.state["approvals"].get(gate) != "approved": return False
+        if self.modern():
+            entries = [e for e in self.state.get("approval_log", []) if e.get("gate") == gate]
+            if not entries: return False
+            entry = entries[-1]
+            if not isinstance(entry.get("revision"), int) or not entry.get("quote") or not entry.get("at"): return False
+            if entry.get("scope_sha256") != self.approval_scope(gate, self.state.get("render_backend") if gate=="render" else None): return False
         if gate != "render": return True
         backend = self.state.get("render_backend")
         return backend in RENDER_BACKENDS and any(
@@ -94,25 +176,151 @@ class Run:
         self.state["steps"]["09-render-qa"]["note"] = reason
         self.reset_render_choice()
         self.state["approvals"]["final"] = "pending"
+        self.state.pop("publication",None)
         self.arts["artifacts"] = [a for a in self.arts["artifacts"] if a["type"] not in ("timestamps", "final_video")]
         jdump(self.dir / "artifacts.json", self.arts)
         self.save()
     def blockers(self, s):
-        out = [f"dependency {d} not done" for d in s["deps"] if self.st(d)["state"] != "done"]
+        out = [f"dependency {d} not done" for d in s["deps"] if not self.satisfied(d)]
+        if self.modern():
+            for dep in s["deps"]:
+                expected = self.st(dep).get("report_sha256")
+                report = self.dir / self.steps[dep]["report"]
+                if expected and (not report.is_file() or file_sha256(report) != expected):
+                    out.append(f"dependency {dep} report changed; recover and review")
         if not self.gate_approved(s): out.append(f"owner approval '{s['gate']}' pending" + (" (choose internal or colab)" if s["gate"] == "render" else ""))
         out += [f"verified artifact '{k}' missing" for k in s.get("needs", []) if not self.ready(k)]
         return out
+    def inspect(self):
+        rows=[]
+        for s in self.steps.values():
+            sid=s["id"]; st=self.st(sid); stale=False; age=None
+            if st["state"]=="claimed":
+                try:
+                    when=dt.datetime.fromisoformat(st["claimed_at"])
+                    if when.tzinfo is not None:
+                        age=round(max(0,(now()-when).total_seconds()/3600),2)
+                        stale=age>=self.wf["stale_claim_hours"]
+                except (KeyError,ValueError,TypeError): pass
+            rows.append({"step":sid,"agent":s["agent"],"state":st["state"],"dependencies":s["deps"],
+                         "gate":s["gate"],"blockers":self.blockers(s) if st["state"] in ("pending","blocked") else [],
+                         "claim_age_hours":age,"stale":stale,"note":st.get("note","")})
+        return {"run":self.name,"revision":self.state["revision"],"steps":rows,
+                "revision_log":self.state.get("revision_log",[]),"needs_recovery_review":any(s["stale"] or s["state"]=="blocked" for s in rows)}
+    def restore_checkpoint(self, old, old_arts, stamp, quote, reason):
+        """Restore a verified earlier checkpoint of this existing run only.
+
+        Historical state/proofs are never trusted on their own. Restore only
+        completed reports still matching bytes and artifacts still verified in
+        the CURRENT run; current assignments and owner log stay authoritative.
+        """
+        if not self.modern(): raise Err("checkpoint restore is available for v4 runs")
+        upload=self.st("12-upload")
+        if upload["state"] not in ("pending","blocked") or upload.get("claimed_at"):
+            raise Err("cannot restore after upload claim; first verify actual channel result")
+        if not isinstance(old,dict) or not isinstance(old_arts,dict) or not isinstance(old_arts.get("artifacts"),list):
+            raise Err("invalid state or artifact checkpoint document")
+        older=old.get("revision")
+        if old.get("run")!=self.name or old.get("format")!=self.state.get("format") or old.get("version")!=self.state.get("version") or not isinstance(older,int) or older>=self.state["revision"]:
+            raise Err("checkpoint must be an earlier revision of this same run/version/format")
+        if set(old.get("steps",{}))!=set(self.steps): raise Err("checkpoint graph differs")
+        journal=next((e for e in self.state.get("revision_log",[]) if e.get("revision")==older),None)
+        if not journal or journal.get("state_sha256")!=digest({k:v for k,v in old.items() if k!="revision_log"}) or journal.get("artifacts_sha256")!=digest(old_arts):
+            raise Err("checkpoint does not match a retained revision journal digest")
+        if old["steps"]["12-upload"]["state"] not in ("pending","blocked") or old["steps"]["12-upload"].get("claimed_at"):
+            raise Err("cannot restore a checkpoint with an upload claim")
+        # Keep this run's authoritative current assignments and audit log. A
+        # historical verified flag by itself cannot restore retired media.
+        current={a["id"]:a for a in self.arts["artifacts"]}
+        preserved=[]
+        for historic in old_arts.get("artifacts",[]):
+            actual=current.get(historic.get("id"))
+            if actual==historic and historic.get("verified") and historic.get("sha256"): preserved.append(actual)
+        self.arts["artifacts"]=preserved
+        for k in ("topic","brief","minutes","reference"):
+            if k in old: self.state[k]=old[k]
+            else: self.state.pop(k,None)
+        self.state["steps"]={}
+        for sid,spec in self.steps.items():
+            earlier=old["steps"][sid]
+            new={"state":"pending","updated":stamp}
+            if spec.get("optional") and (earlier["state"]=="skipped" or not self.state.get("reference")):
+                new={"state":"skipped","updated":stamp,"note":"Optional reference skipped at restored checkpoint"}
+            elif earlier["state"]=="done" and sid!="12-upload":
+                report=self.dir/spec["report"]
+                try: check_agent(spec,earlier.get("agent"))
+                except Err: pass
+                else:
+                    if report.is_file() and earlier.get("report_sha256")==file_sha256(report) and all(self.ready(k) for k in spec.get("produces",[])):
+                        new=dict(earlier)
+            self.state["steps"][sid]=new
+        self.state["approvals"]["final"]="pending"; self.state.pop("publication",None)
+        sources={"topic":"01-research","storyline":"04-critic","render":"08-motion","final":"11-quality-check"}
+        # Reach a consistent safe frontier, dropping any stale gate and
+        # dependent done states. Never import/replay prior approval entries.
+        while True:
+            changed=False
+            for gate,prior in sources.items():
+                if gate not in self.state["approvals"] or self.state["approvals"][gate]!="approved": continue
+                if prior not in self.steps: prior="03-script"
+                spec=next(s for s in self.steps.values() if s["gate"]==gate)
+                if self.st(prior)["state"]!="done" or not self.gate_approved(spec):
+                    self.state["approvals"][gate]="pending"; changed=True
+                    if gate=="render":self.state.pop("render_backend",None)
+            for sid,spec in self.steps.items():
+                if self.st(sid)["state"]=="done" and (self.blockers(spec) or any(not self.ready(k) for k in spec.get("produces",[]))):
+                    self.state["steps"][sid]={"state":"pending","updated":stamp,"note":"Checkpoint input or approval needs fresh verification"}
+                    changed=True
+            keep={k for sid,spec in self.steps.items() if self.st(sid)["state"]=="done" for k in spec.get("produces",[])}
+            remaining=[a for a in self.arts["artifacts"] if a["type"] in keep]
+            if remaining!=self.arts["artifacts"]: self.arts["artifacts"]=remaining;changed=True
+            if not changed: break
+        self.state.setdefault("recovery_log",[]).append({"action":"restore","checkpoint_revision":older,
+             "from_revision":self.state["revision"],"quote":quote,"reason":reason,"at":stamp})
+        jdump(self.dir/"artifacts.json",self.arts);self.save()
+    def recover(self, sid, stamp, quote, reason):
+        # Never roll back an uploaded or in-progress upload. Recovery resets only
+        # a chosen step and dependants; artifacts remain in storage, unregistered.
+        upload=self.st("12-upload")
+        if upload["state"] not in ("pending","blocked") or upload.get("claimed_at"): raise Err("cannot recover after upload claim; first verify the actual channel result")
+        if self.st(sid)["state"]=="skipped": raise Err("optional skipped step has nothing to recover")
+        affected={sid}
+        while True:
+            new={s["id"] for s in self.steps.values() if affected.intersection(s["deps"])}
+            if new<=affected: break
+            affected|=new
+        kinds={k for i in affected for k in self.steps[i].get("produces",[])}
+        for i in affected:
+            if self.steps[i].get("optional") and self.st(i)["state"]=="skipped": continue
+            self.state["steps"][i]={"state":"pending","updated":stamp}
+        self.state["steps"][sid]["note"]="Owner recovery: "+reason
+        sources={"topic":{"01-research"},"storyline":{"03-script","04-critic"},
+                 "render":{"06-art","07-voice","08-motion"},"final":{"09-render-qa","10-package","11-quality-check"}}
+        for gate,inputs in sources.items():
+            if gate in self.state["approvals"] and affected.intersection(inputs): self.state["approvals"][gate]="pending"
+        if self.state["approvals"].get("render")=="pending":self.state.pop("render_backend",None)
+        if self.state["approvals"].get("final")=="pending":self.state.pop("publication",None)
+        self.arts["artifacts"]=[a for a in self.arts["artifacts"] if a["type"] not in kinds]
+        self.state.setdefault("recovery_log",[]).append({"step":sid,"from_revision":self.state["revision"],"reset":sorted(affected),
+             "quote":quote,"reason":reason,"at":stamp})
+        jdump(self.dir/"artifacts.json",self.arts);self.save()
     def available(self):
         return [s for s in self.steps.values() if self.st(s["id"])["state"] == "pending" and not self.blockers(s)]
-    def save(self):
+    def save(self, action=None):
         self.state["revision"] += 1
+        if self.modern():
+            events = self.state.setdefault("revision_log", [])
+            events.append({"revision": self.state["revision"], "action": action or getattr(self, "action", "update"),
+                           "at": now().isoformat(), "state_sha256": digest({k:v for k,v in self.state.items() if k != "revision_log"}),
+                           "artifacts_sha256": digest(self.arts)})
+            self.state["revision_log"] = events[-100:]
         jdump(self.dir / "state.json", self.state)
         write(self.dir / "STATUS.md", self.status())
     def status(self):
         a = self.state["approvals"]
         rows = [f"| {s['id']} | {s['agent']} | {self.st(s['id'])['state']} | {self.st(s['id']).get('updated','')} | {self.st(s['id']).get('note','')} |" for s in self.steps.values()]
         return "\n".join([f"# STATUS — {self.name}", "", "<!-- generated from state.json; do not edit -->", "",
-            f"- Topic: {self.state.get('topic','')}", f"- Format: {self.state.get('format','short')}", f"- Target minutes: {self.state.get('minutes') or 'suggest'}", f"- Brief: {self.state.get('brief','')}",
+            f"- Topic: {self.state.get('topic','')}", *([f"- Visual reference: {self.state.get('reference') or 'none (optional)'}"] if self.modern() else []), f"- Format: {self.state.get('format','short')}", f"- Target minutes: {self.state.get('minutes') or 'suggest'}", f"- Brief: {self.state.get('brief','')}",
             "- Approvals: " + " ".join(f"{g}={a.get(g,'pending')}" for g in self.wf["gates"] if g != "render" or self.steps["09-render-qa"]["gate"] == "render"),
             f"- Render backend: {self.state.get('render_backend', 'not recorded') if self.steps['09-render-qa']['gate'] else 'internal (clip)'}", f"- Revision: {self.state['revision']}", *[f"- Owner on {e['gate']}: {json.dumps(e['quote'], ensure_ascii=False)}" for e in self.state.get("approval_log", [])], "", "| Step | Agent | State | Updated | Note |", "|---|---|---|---|---|", *rows, ""])
 
@@ -123,13 +331,82 @@ def check_agent(s, agent):
 def git_blob(p):
     b = p.read_bytes(); return hashlib.sha1(b"blob %d\0" % len(b) + b).hexdigest()
 
+def qc_pass(report):
+    matches = re.findall(r"^\s*(?:\*\*)?Verdict(?:\*\*)?\s*:\s*(PASS|FAIL)(?:\*\*)?\s*$", report, flags=re.M|re.I)
+    return len(matches)==1 and matches[0].upper()=="PASS"
+
+def media_probe(path):
+    if not shutil.which("ffprobe"): raise Err("install ffprobe for media validation")
+    try:
+        r = subprocess.run(["ffprobe","-v","error","-show_streams","-show_format","-of","json",str(path)],
+                           capture_output=True,text=True,timeout=60)
+        if r.returncode: raise Err("ffprobe could not parse the local asset")
+        data=json.loads(r.stdout)
+        d=float(data.get("format",{}).get("duration"))
+        if not math.isfinite(d) or d<=0: raise ValueError()
+        return data,d
+    except (ValueError,TypeError,subprocess.TimeoutExpired):
+        raise Err("cannot validate positive media duration") from None
+
+def thumbnail_quality(path):
+    if path.suffix.lower()==".svg":
+        if path.stat().st_size>5*1024*1024: raise Err("thumbnail SVG too large")
+        try:
+            root=ET.parse(path).getroot()
+            if root.tag.split("}")[-1]!="svg": raise ValueError()
+        except (ET.ParseError,ValueError): raise Err("thumbnail is not valid SVG") from None
+    else:
+        if not shutil.which("ffprobe"): raise Err("install ffprobe for thumbnail check")
+        result=subprocess.run(["ffprobe","-v","error","-show_streams","-of","json",str(path)],capture_output=True,text=True,timeout=60)
+        try: streams=json.loads(result.stdout).get("streams",[])
+        except ValueError: raise Err("thumbnail cannot be parsed") from None
+        if result.returncode or len(streams)!=1 or streams[0].get("codec_name") not in ("png","mjpeg","webp") or min(streams[0].get("width",0),streams[0].get("height",0))<=0:
+            raise Err("thumbnail is not a valid PNG, JPEG, WebP or SVG")
+
+def final_video_quality(path, fmt, narration_duration=None):
+    data,duration=media_probe(path)
+    vids=[v for v in data.get("streams",[]) if v.get("codec_type")=="video"]
+    auds=[v for v in data.get("streams",[]) if v.get("codec_type")=="audio"]
+    if not vids or not auds: raise Err("final video requires readable video and audio streams")
+    if "mp4" not in data.get("format",{}).get("format_name","").split(","): raise Err("final video must be MP4")
+    width,height=vids[0].get("width"),vids[0].get("height")
+    expected=(1920,1080) if fmt=="video" else (1080,1920)
+    if (width,height)!=expected: raise Err(f"wrong export dimensions: {width}×{height}, expected {expected[0]}×{expected[1]}")
+    try:
+        n,d=(float(x) for x in vids[0].get("avg_frame_rate","0/1").split("/"));fps=n/d
+    except (ValueError,ZeroDivisionError): raise Err("unknown video frame rate") from None
+    if not math.isfinite(fps) or min(abs(fps-24),abs(fps-30))>0.15: raise Err(f"unexpected video FPS {fps:g} (24 or 30)")
+    if fmt=="clip" and abs(fps-30)>0.15: raise Err("clip final export must be 30 FPS")
+    if fmt=="clip" and not 15<=duration<=50.1: raise Err("clip duration must be 15–50 seconds")
+    if fmt=="video" and duration>1200.1: raise Err("video exceeds 20-minute maximum")
+    if narration_duration is not None and not -0.25 <= duration-float(narration_duration) <= 3:
+        raise Err("final duration does not match narration (allow up to 3 seconds for ending)")
+    # Analyze the actual decoded audio, never infer loudness from the report.
+    if not shutil.which("ffmpeg"): raise Err("install ffmpeg for measured loudness")
+    try:
+        r=subprocess.run(["ffmpeg","-hide_banner","-nostats","-i",str(path),"-vn",
+                          "-af","loudnorm=I=-14:TP=-1.5:LRA=11:print_format=json","-f","null","-"],
+                         capture_output=True,text=True,timeout=300)
+        matches=re.findall(r'\{\s*"input_i"\s*:.*?\}', r.stderr, flags=re.S)
+        if r.returncode or not matches: raise ValueError()
+        levels=json.loads(matches[-1])
+        lufs,peak=float(levels["input_i"]),float(levels["input_tp"])
+        if not all(map(math.isfinite,(lufs,peak))): raise ValueError()
+    except (ValueError,KeyError,TypeError,subprocess.TimeoutExpired): raise Err("cannot measure decoded audio loudness") from None
+    if fmt!="clip" and not -18<=lufs<=-10: raise Err(f"audio loudness {lufs:.1f} LUFS outside target -18 to -10")
+    if peak>0: raise Err(f"audio true peak {peak:.1f} dBTP exceeds 0")
+    return {"width":width,"height":height,"fps":round(fps,3),"duration":round(duration,2),
+            "codec":vids[0].get("codec_name"),"audio_codec":auds[0].get("codec_name"),"lufs":lufs,"true_peak":peak}
+
 def duration_of(path):
     if shutil.which("ffprobe"):
-        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)], capture_output=True, text=True, timeout=60)
         try: return round(float(r.stdout), 2)
         except ValueError: pass
     if str(path).lower().endswith(".wav"):
-        with wave.open(str(path)) as w: return round(w.getnframes() / w.getframerate(), 2)
+        try:
+            with wave.open(str(path)) as w: return round(w.getnframes() / w.getframerate(), 2)
+        except (wave.Error,EOFError,ZeroDivisionError): pass
     return None
 
 def section(text, title="Handoff"):
@@ -141,10 +418,14 @@ def context(r, sid):
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
+    if s.get("optional"):
+        out.append(f"## Optional visual research\nReference: {r.state.get('reference') or 'none; skip this branch'}.")
     out.append((R / s["role_file"]).read_text(encoding="utf-8").strip())
     if r.st(s["id"]).get("note"): out.append("## Note\n" + r.st(s["id"])["note"])
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
+        if r.st(dep)["state"] == "skipped":
+            out.append(f"## From {dep}\n(Optional reference skipped; develop original visuals.)"); continue
         p = r.dir / r.step(dep)["report"]
         if not p.exists(): out.append(f"## From {dep}\n(missing report)"); continue
         t = p.read_text(encoding="utf-8")
@@ -164,18 +445,23 @@ def handoff(r):
     lines = [f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}).' for s in r.available()]
     if lines: return "\n".join(lines)
     for s in r.steps.values():
-        if r.st(s["id"])["state"] == "pending" and s["gate"] and not r.gate_approved(s) and all(r.st(d)["state"] == "done" for d in s["deps"]):
+        if r.st(s["id"])["state"] == "pending" and s["gate"] and not r.gate_approved(s) and all(r.satisfied(d) for d in s["deps"]):
             if s["id"] == "09-render-qa": return f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}). Owner must choose Internal Hardware or Google Colab before claim/render.'
             if s["id"] == "12-upload": return f'Done, go to {s["agent"]} for {s["role"]} (run {r.name}, step {s["id"]}). Final approval is asked there.'
             return f"Blocked / approval needed: {r.wf['gates'][s['gate']]}"
     pending = [f"{s['id']}: {', '.join(r.blockers(s))}" for s in r.steps.values() if r.st(s["id"])["state"] == "pending"]
     active = [f"{k}: {v['state']}" for k, v in r.state["steps"].items() if v["state"] in ("claimed", "blocked")]
-    return "\n".join(active + pending) or ("Run complete." if r.state["approvals"].get("final") == "approved" else f"Blocked / approval needed: {r.wf['gates']['final']}")
+    if active or pending: return "\n".join(active+pending)
+    if r.modern() and r.st("12-upload")["state"]=="done" and not r.gate_approved(r.step("12")):
+        return "Upload recorded; final approval evidence changed. Reconcile the actual channel result before finishing; never post again."
+    return "Run complete." if r.gate_approved(r.step("12")) else f"Blocked / approval needed: {r.wf['gates']['final']}"
 
 def validate(root):
     root = Path(root); errors, warns = [], []
     wf = jload(root / "workflow.json"); ids = [s["id"] for s in wf["steps"]]; seen = set()
+    if len(ids)!=len(set(ids)):errors.append("duplicate workflow step ids")
     for s in wf["steps"]:
+        if s.get("optional") and s.get("optional")!="reference": errors.append(f"{s['id']}: unknown optional condition")
         for d in s["deps"]:
             if d not in seen: errors.append(f"{s['id']}: dependency {d} must precede it")
         seen.add(s["id"])
@@ -187,11 +473,15 @@ def validate(root):
         r = Run(root, f.parent.name).load()
         if set(r.state["steps"]) != set(r.steps): errors.append(f"{r.name}: step set differs"); continue
         for sid, v in r.state["steps"].items():
-            if v["state"] not in ("pending", "claimed", "done", "blocked"): errors.append(f"{r.name}: bad state {sid}")
+            if v["state"] not in ("pending", "claimed", "done", "blocked", "skipped") or (v["state"]=="skipped" and not r.steps[sid].get("optional")): errors.append(f"{r.name}: bad state {sid}")
+            if r.modern() and v["state"] in ("done","claimed") and any(not r.satisfied(d) for d in r.steps[sid]["deps"]):
+                errors.append(f"{r.name}: {sid} has unfinished dependencies")
             if v["state"] == "claimed" and r.steps[sid]["gate"] == "render" and not r.gate_approved(r.steps[sid]):
                 errors.append(f"{r.name}: {sid} claimed without render approval")
             if v["state"] == "done":
-                if not (r.dir / r.steps[sid]["report"]).exists(): errors.append(f"{r.name}: {sid} done without report")
+                report=r.dir / r.steps[sid]["report"]
+                if not report.is_file(): errors.append(f"{r.name}: {sid} done without report")
+                elif r.modern() and v.get("report_sha256") != file_sha256(report): errors.append(f"{r.name}: {sid} report changed or digest missing")
                 g = r.steps[sid]["gate"]
                 if not r.gate_approved(r.steps[sid]) and not r.legacy_render(r.steps[sid]): errors.append(f"{r.name}: {sid} done without {g} approval")
                 missing = [k for k in r.steps[sid].get("produces", []) if not r.ready(k)]
@@ -214,18 +504,26 @@ def main(argv=None):
     p.add_argument("--root", default=str(Path(__file__).resolve().parents[1]))
     sub = p.add_subparsers(dest="cmd", required=True)
     cmds = {}
-    for n in "init status next claim complete block approve validate context handoff release artifact finish reject reassign".split():
+    for n in "init status next claim complete block approve validate context handoff release artifact finish reject reassign inspect recover skip-reference restore-checkpoint".split():
         c = cmds[n] = sub.add_parser(n)
         if n != "validate": c.add_argument("--run", required=True)
-        if n in ("claim", "complete", "block", "context", "release", "reassign"): c.add_argument("--step", required=True)
+        if n in ("claim", "complete", "block", "context", "release", "reassign", "recover"): c.add_argument("--step", required=True)
         if n in ("claim", "complete", "block", "reassign"): c.add_argument("--agent", required=True)
-        if n in ("claim", "complete", "block", "approve", "release", "reassign", "reject"): c.add_argument("--expect-revision", type=int)
-        if n in ("approve", "release", "finish", "reject", "reassign"): c.add_argument("--owner-authorized", action="store_true")
+        if n in ("claim", "complete", "block", "approve", "release", "reassign", "reject", "recover", "skip-reference", "artifact", "restore-checkpoint", "finish"): c.add_argument("--expect-revision", type=int)
+        if n in ("approve", "release", "finish", "reject", "reassign", "recover", "skip-reference", "restore-checkpoint"): c.add_argument("--owner-authorized", action="store_true")
     cmds["init"].add_argument("--format", default="short", choices=["short", "clip", "video"]); cmds["init"].add_argument("--minutes", type=float); cmds["init"].add_argument("--topic", default=""); cmds["init"].add_argument("--brief", default=""); cmds["init"].add_argument("--agent", default="")
+    cmds["init"].add_argument("--reference", help="optional public YouTube visual reference")
+    cmds["approve"].add_argument("--reference", help="optional public YouTube visual reference at topic selection")
+    cmds["restore-checkpoint"].add_argument("--state",required=True,help="historical state.json from this run")
+    cmds["restore-checkpoint"].add_argument("--artifacts",required=True,help="historical artifacts.json from the same revision")
+    for name in ("recover","skip-reference","restore-checkpoint"):
+        cmds[name].add_argument("--quote", required=True, help="owner's exact authorization")
+        cmds[name].add_argument("--reason", required=True)
     cmds["status"].add_argument("--write", action="store_true")
     cmds["approve"].add_argument("--gate", required=True)
     cmds["approve"].add_argument("--quote", default="", help="the owner's exact approval words")
     cmds["approve"].add_argument("--backend", choices=RENDER_BACKENDS, help="required for --gate render; internal hardware or Google Colab")
+    cmds["approve"].add_argument("--publish-at", help="exact owner-confirmed ISO date/time with timezone for scheduled final approval")
     cmds["complete"].add_argument("--report", help="file to install as the step report")
     cmds["complete"].add_argument("--note", default="")
     cmds["block"].add_argument("--reason", required=True)
@@ -241,36 +539,62 @@ def main(argv=None):
             e, w = validate(x.root)
             for d in sorted(Path(x.root).glob("runs/*/")):
                 if not (d / "state.json").is_file(): continue
-                st = json.loads((d / "state.json").read_text(encoding="utf-8")); q = Run(x.root, d.name); q.use(st.get("format", "short"))
-                f = d / "artifacts.json"
-                ok = {a["type"] for a in (json.loads(f.read_text(encoding="utf-8"))["artifacts"] if f.is_file() else []) if a.get("verified")}
-                e += [f"{d.name}: {i} done but '{k}' not verified" for i, s in q.steps.items() if st["steps"].get(i, {}).get("state") == "done" for k in s.get("produces", []) if k not in ok]
+                q=Run(x.root,d.name).load()
+                e += [f"{d.name}: {i} done but '{k}' not verified" for i,s in q.steps.items()
+                      if q.state["steps"].get(i,{}).get("state")=="done" for k in s.get("produces",[]) if not q.ready(k)]
             for m in w: print("WARN", m)
             for m in e: print("ERROR", m)
             print(f"{len(e)} errors, {len(w)} warnings"); return 1 if e else 0
         r = Run(x.root, x.run)
         if x.cmd == "init":
             if r.dir.exists(): raise Err("run exists")
+            if r.wf["version"]>=4 and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}",r.name): raise Err("new run name must be a safe ASCII slug")
             if x.minutes is not None and (x.format != "video" or not 0 < x.minutes <= 20): raise Err("--minutes is for video only, up to 20")
+            ref = public_reference(x.reference)
+            if ref and x.format == "clip": raise Err("optional visual research is not used in clip runs")
             r.use(x.format); first = next(iter(r.steps.values())); check_agent(first, x.agent)
             r.state = {"started_by": first["agent"], "format": x.format, "minutes": x.minutes, "version": r.wf["version"], "run": r.name, "topic": x.topic, "brief": x.brief, "revision": 0,
                        "approvals": {g: "pending" for g in r.wf["gates"] if g != "render" or x.format != "clip"}, "steps": {s: {"state": "pending"} for s in r.steps}}
-            r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save(); print(r.dir); return 0
+            if ref: r.state["reference"] = ref
+            if r.modern() and "05-reference" in r.steps and not ref:
+                r.state["steps"]["05-reference"] = {"state":"skipped","updated":now().isoformat(),"note":"No reference link supplied"}
+            r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save("init"); print(r.dir); return 0
         r.load()
         rev = getattr(x, "expect_revision", None)
         lock = r.dir / ".lock"
-        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish", "reject", "reassign")
+        mutating = x.cmd in ("claim", "complete", "block", "approve", "release", "artifact", "finish", "reject", "reassign", "recover", "skip-reference", "restore-checkpoint")
+        r.action = x.cmd
         if mutating:
             try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
             except FileExistsError: raise Err("run is locked by another process")
         try:
             if mutating: r.load()
             if rev is not None and rev != r.state["revision"]: raise Err(f"stale state: revision is {r.state['revision']}")
+            if r.modern() and x.cmd in ("finish","reject","reassign","release") and rev is None: raise Err("v4 owner action needs --expect-revision from fresh state")
             stamp = now().isoformat()
             if x.cmd == "status":
                 if x.write: write(r.dir / "STATUS.md", r.status())
                 print(r.status())
             elif x.cmd in ("next", "handoff"): print(handoff(r))
+            elif x.cmd == "inspect": print(json.dumps(r.inspect(),indent=1,ensure_ascii=False))
+            elif x.cmd in ("recover","skip-reference","restore-checkpoint"):
+                if not x.owner_authorized or not x.quote.strip() or not x.reason.strip() or rev is None:
+                    raise Err("owner authorization, exact quote, reason and --expect-revision required")
+                if x.cmd=="recover":
+                    r.recover(r.step(x.step)["id"],stamp,x.quote.strip(),x.reason.strip())
+                elif x.cmd=="restore-checkpoint":
+                    files=[Path(x.state),Path(x.artifacts)]
+                    if any(not p.is_file() or p.stat().st_size>4*1024*1024 for p in files):
+                        raise Err("checkpoint needs valid bounded historical state/artifact files")
+                    r.restore_checkpoint(jload(files[0]),jload(files[1]),stamp,x.quote.strip(),x.reason.strip())
+                else:
+                    if not r.modern() or "05-reference" not in r.steps: raise Err("reference branch is not applicable")
+                    if r.st("06-art")["state"] != "pending" or r.st("05-reference")["state"] not in ("pending","claimed","blocked"):
+                        raise Err("cannot waive reference after art starts or reference finished")
+                    r.state["steps"]["05-reference"]={"state":"skipped","updated":stamp,"note":"Owner waived reference: "+x.reason.strip()}
+                    r.state.setdefault("reference_log",[]).append({"action":"skip","quote":x.quote.strip(),"revision":r.state["revision"],"at":stamp})
+                    r.save()
+                print(handoff(r))
             elif x.cmd == "context": print(context(r, x.step))
             elif x.cmd == "claim":
                 s = r.step(x.step); check_agent(s, x.agent); v = r.st(s["id"])
@@ -284,11 +608,15 @@ def main(argv=None):
                 if miss: raise Err("; ".join(miss))
                 src = Path(x.report) if x.report else r.dir / s["report"]
                 if not src.exists() or "## Handoff" not in src.read_text(encoding="utf-8"): raise Err("report missing or lacks '## Handoff'")
+                if r.modern() and s["id"] == "11-quality-check" and not qc_pass(src.read_text(encoding="utf-8")):
+                    raise Err("QC completion requires Verdict: PASS; otherwise block and report genuine gaps")
                 if x.report: write(r.dir / s["report"], src.read_text(encoding="utf-8"))
-                v.update(state="done", updated=stamp, note=x.note); r.save(); print(handoff(r))
+                v.update(state="done", updated=stamp, note=x.note)
+                if r.modern(): v["report_sha256"] = file_sha256(r.dir/s["report"])
+                r.save(); print(handoff(r))
             elif x.cmd == "block":
                 s = r.step(x.step); check_agent(s, x.agent)
-                if r.st(s["id"])["state"] == "done": raise Err("step already done")
+                if r.st(s["id"])["state"] in ("done","skipped"): raise Err("step already done or intentionally skipped")
                 if s["id"] == "04-critic" and not r.st("03-script").get("note", "").startswith("Critic fail"):  # one revision
                     if r.blockers(s): raise Err("; ".join(r.blockers(s)))
                     r.state["steps"]["03-script"] = {"state": "pending", "updated": stamp, "note": "Critic fail: " + x.reason}
@@ -307,13 +635,23 @@ def main(argv=None):
                 r.reset_render(stamp, "Owner requested rerender: " + x.reason); print(handoff(r))
             elif x.cmd == "finish":
                 if not x.owner_authorized: raise Err("finish needs --owner-authorized")
-                if r.state["approvals"].get("final") != "approved": raise Err("final approval pending")
+                if not r.gate_approved(r.steps["12-upload"]): raise Err("final approval pending or stale")
                 if r.st("12-upload")["state"] != "done": raise Err("upload step not done")
                 shutil.rmtree(r.dir); print(f"Run {r.name} finished and cleared. Commit the deletion.")
             elif x.cmd == "approve":
                 if not x.owner_authorized: raise Err("approval needs --owner-authorized (only on the owner's instruction)")
                 if x.gate not in r.wf["gates"]: raise Err("unknown gate")
                 if not x.quote.strip(): raise Err("approval needs --quote with the owner's exact words")
+                if r.modern() and rev is None: raise Err("v4 approval requires --expect-revision from the owner's reviewed state")
+                if x.reference and x.gate != "topic": raise Err("--reference is only for topic approval")
+                if x.publish_at and x.gate != "final": raise Err("--publish-at is only for final approval")
+                if x.reference:
+                    if not r.modern() or "05-reference" not in r.steps: raise Err("reference branch is not applicable")
+                    ref = public_reference(x.reference)
+                    if r.st("05-reference")["state"] not in ("pending","skipped") or r.st("06-art")["state"] != "pending":
+                        raise Err("reference must be selected before research/art starts")
+                    r.state["reference"] = ref
+                    r.state["steps"]["05-reference"] = {"state":"pending","updated":stamp}
                 if x.gate == "render":
                     if r.steps["09-render-qa"]["gate"] != "render": raise Err("clips always render internally; render gate not applicable")
                     if x.backend is None: raise Err("render approval requires --backend internal or colab")
@@ -322,7 +660,30 @@ def main(argv=None):
                 prior = {"topic": "01-research", "storyline": "04-critic", "render": "08-motion", "final": "11-quality-check"}[x.gate]
                 if prior not in r.steps: prior = "03-script"
                 if r.st(prior)["state"] != "done": raise Err(f"{prior} not done")
+                if r.modern():
+                    reviewed = r.dir / r.steps[prior]["report"]
+                    if not reviewed.is_file() or file_sha256(reviewed)!=r.st(prior).get("report_sha256"):
+                        raise Err(f"{prior} review report missing or changed; recover and review first")
+                    if x.gate == "final":
+                        quote = x.quote.strip()
+                        if x.publish_at:
+                            try: scheduled=dt.datetime.fromisoformat(x.publish_at.replace("Z","+00:00"))
+                            except ValueError: raise Err("schedule requires ISO date/time with timezone") from None
+                            if scheduled.tzinfo is None or scheduled.utcoffset() is None or scheduled<=now() or x.publish_at not in quote or "schedule" not in quote.lower():
+                                raise Err("owner must confirm the exact future scheduled date/time and timezone in their quote")
+                            r.state["publication"]={"mode":"schedule","at":x.publish_at}
+                        elif re.fullmatch(r"(?:yes[ ,]+)?(?:please[ ,]+)?upload now[.!]?",quote,re.I):
+                            r.state["publication"]={"mode":"now"}
+                        elif re.fullmatch(r"(?:yes[ ,]+)?(?:please[ ,]+)?upload now[, ]+private[.!]?",quote,re.I):
+                            r.state["publication"]={"mode":"private"}
+                        else: raise Err("final approval must explicitly say upload now, upload now, private, or authorize exact schedule")
+                        if r.st("12-upload")["state"] not in ("pending","blocked") or r.st("12-upload").get("claimed_at"):
+                            raise Err("cannot reapprove after upload claim")
+                        if not r.ready("final_video"): raise Err("verified final video required")
+                        if not qc_pass(reviewed.read_text(encoding="utf-8")): raise Err("quality check must record Verdict: PASS")
                 entry = {"gate": x.gate, "quote": x.quote.strip(), "at": stamp}
+                if r.modern():
+                    entry.update(revision=r.state["revision"], scope_sha256=r.approval_scope(x.gate,x.backend))
                 if x.gate == "render":
                     r.state["render_backend"] = x.backend
                     entry["backend"] = x.backend
@@ -362,30 +723,69 @@ def main(argv=None):
                 if x.action == "add":
                     if hit: raise Err("artifact id exists")
                     if not (x.type and x.file and x.location): raise Err("--type --file --location required")
+                    if r.modern():
+                        if not makers: raise Err("artifact type has no producer in this run")
+                        if not any(r.st(s["id"])["state"]=="claimed" for s in makers): raise Err("claim the artifact producer step first")
+                        if not re.fullmatch(r"[A-Za-z0-9_-]{1,128}",x.id): raise Err("invalid artifact id")
+                        if x.duration is not None and (not math.isfinite(x.duration) or x.duration<=0): raise Err("artifact duration must be positive")
+                        location=x.location
+                        if location.startswith("runs/"):
+                            local=(r.root/location).resolve()
+                            if not local.is_relative_to(r.dir.resolve()) or not local.is_file():
+                                raise Err("repository artifact must exist inside this run")
+                        else:
+                            parsed=urlparse(location)
+                            if parsed.scheme!="https" or not parsed.hostname or parsed.username or parsed.password:
+                                raise Err("artifact location must be a run-local repository path or authorized HTTPS link")
+                        if x.type in ("narration","timestamps","final_video") and any(a["type"]==x.type for a in r.arts["artifacts"]): raise Err("gating artifact already registered; use owner recovery before replacing")
                     r.arts["artifacts"].append(dict(id=x.id, type=x.type, file=x.file, location=x.location, size=None, sha256=None, duration=x.duration,
                         source=x.source, license=x.license, generated=True, stored=True, accessible=False, verified=False))
                 else:
                     if not hit: raise Err("unknown artifact")
                     f = Path(x.path or "")
                     if not f.is_file() or not f.stat().st_size: raise Err("--path must be a non-empty local copy of the asset")
-                    digest, dur = hashlib.sha256(f.read_bytes()).hexdigest(), duration_of(f)
+                    digest = file_sha256(f)
+                    dur = duration_of(f) if hit["type"] in ("narration","final_video") else None
+                    if dur is not None and (not math.isfinite(dur) or dur<=0): raise Err("invalid measured duration")
                     if hit.get("sha256") and hit["sha256"] != digest: raise Err("checksum mismatch")
+                    if r.modern() and hit.get("location","").startswith("runs/"):
+                        committed=(r.root/hit["location"]).resolve()
+                        if not committed.is_relative_to(r.dir.resolve()) or not committed.is_file() or file_sha256(committed)!=digest:
+                            raise Err("local artifact bytes do not match its repository location")
                     if hit.get("size") and hit["size"] != f.stat().st_size: raise Err("size mismatch")
                     if hit.get("duration") and dur and abs(hit["duration"] - dur) > 0.1: raise Err(f"duration mismatch: file is {dur}s")
                     if hit["type"] in ("narration", "final_video") and dur is None: raise Err("cannot measure duration; install ffprobe")
+                    quality=None
+                    if r.modern() and hit["type"]=="thumbnail": thumbnail_quality(f)
+                    if r.modern() and hit["type"]=="narration":
+                        data,_=media_probe(f)
+                        if not any(v.get("codec_type")=="audio" for v in data.get("streams",[])): raise Err("narration requires a readable audio stream")
+                    if r.modern() and hit["type"]=="final_video":
+                        nar=next((i for i in r.arts["artifacts"] if i["type"]=="narration" and i.get("verified")),None)
+                        if r.state.get("format")!="clip" and not nar: raise Err("verified narration required")
+                        quality=hit.get("qa") if hit.get("verified") and hit.get("sha256")==digest else None
+                        if not quality: quality=final_video_quality(f,r.state.get("format","short"),nar.get("duration") if nar else None)
                     if hit["type"] == "timestamps":
                         data = json.loads(f.read_text(encoding="utf-8"))
                         words = data if isinstance(data, list) else data.get("words") or [w for g in data.get("segments", []) for w in g.get("words", [])]
                         nar = next((i for i in r.arts["artifacts"] if i["type"] == "narration" and i["verified"]), None)
                         if not words or not nar: raise Err("need word entries and a verified narration")
+                        if r.modern():
+                            prev=0
+                            for w in words:
+                                start,end=float(w["start"]),float(w["end"])
+                                if not all(map(math.isfinite,(start,end))) or start<0 or end<start or start<prev-0.05:
+                                    raise Err("timestamp words must have ordered finite nonnegative ranges")
+                                prev=end
                         end = float(words[-1]["end"])
                         if not 0 <= nar["duration"] - end <= 3: raise Err(f"timestamps end {end}s, narration {nar['duration']}s")
-                    hit.update(size=f.stat().st_size, sha256=digest, duration=dur or hit.get("duration"), accessible=True, verified=True, verified_by=x.by, verified_at=stamp)
+                    hit.update(size=f.stat().st_size, sha256=digest, duration=dur or hit.get("duration"), accessible=True, verified=True, verified_by=x.by or x.agent, verified_at=stamp)
+                    if quality: hit["qa"] = quality
                 jdump(r.dir / "artifacts.json", r.arts); r.save(); print("ok", x.id)
         finally:
             if mutating: lock.unlink(missing_ok=True)
         return 0
-    except (Err, json.JSONDecodeError, KeyError, ValueError) as e:
+    except (Err, json.JSONDecodeError, KeyError, ValueError, TypeError, subprocess.TimeoutExpired) as e:
         print(e, file=sys.stderr); return 2
 
 if __name__ == "__main__": sys.exit(main())

@@ -1,0 +1,141 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readdirSync,readFileSync} from 'node:fs';
+import worker,{processInbox,githubRuns} from '../worker/index.js';
+const raw=new DatabaseSync(':memory:');
+for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(n=>n.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const item of items)await item.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
+const env={DB,GITHUB_WEBHOOK_SECRET:'only-a-fictitious-webhook-secret-for-regression-test'};
+const base='https://studio.test',origin='https://bbgshah.github.io',shaA='a'.repeat(40),shaB='b'.repeat(40),shaC='c'.repeat(40);
+const proof=Buffer.alloc(32,7).toString('base64url'),newProof=Buffer.alloc(32,9).toString('base64url');
+const hash=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
+raw.prepare('INSERT INTO owner_key(id,salt,verifier) VALUES(1,?,?)').run('fixture-salt',await hash(proof));
+const req=(p,m='GET',d=null,h={},ctx)=>worker.fetch(new Request(base+p,{method:m,headers:{origin,...h,...(m==='POST'?{'content-type':'application/json'}:{})},body:d?JSON.stringify(d):undefined}),env,ctx);
+let ownerToken=(await(await req('/auth/unlock','POST',{proof})).json()).token;
+const ownerHeaders=()=>({authorization:'Bearer '+ownerToken});
+const run={run:'example',topic:'Original idea',format:'short',version:4,revision:1,steps:{'01-research':{state:'pending'},'09-render-qa':{state:'pending'}},approvals:{render:'pending'},artifacts:[]};
+const profile={id:'googledrive_fixture',email:'account@example.test',label:'Drive'};
+const queue=(id,payload,at=new Date().toISOString())=>raw.prepare("INSERT INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").run(id,JSON.stringify(payload),at,at);
+const status=id=>raw.prepare('SELECT status,attempts,next_attempt,payload,failure_kind,result FROM sync_inbox WHERE id=?').get(id);
+const workflow=()=>JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload);
+const actualFetch=globalThis.fetch;
+let branch=shaA,listing=['example'],readCount=0,httpError=0,immutableState={...run};
+const githubFetch=async url=>{
+ const u=new URL(url);
+ if(httpError)return Response.json({error:'unavailable'},{status:httpError,headers:httpError===429?{'Retry-After':'300'}:{}});
+ if(u.hostname==='api.github.com'){
+  if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:branch}});
+  assert.equal(u.searchParams.get('ref'),branch);return Response.json(listing.map(name=>({name,type:'dir'})));
+ }
+ assert.equal(u.hostname,'raw.githubusercontent.com');assert(u.pathname.includes('/'+branch+'/runs/example/'));readCount++;
+ return Response.json(u.pathname.endsWith('/state.json')?immutableState:{artifacts:[]});
+};
+globalThis.fetch=githubFetch;
+try{
+ // Initial complete trusted coordinator observation; no provider work.
+ let at=new Date().toISOString();
+ queue('coord-start',{runs:[run],qa:{},roster:[profile],drives:[{...profile,files:[]}],githubHead:shaA,observedAt:at},at);
+ await processInbox(env);assert.equal(status('coord-start').status,'done');assert.equal(workflow().runs.length,1);
+ assert.equal((await req('/api/request','POST',{kind:'render_backend',value:'internal',profile:profile.id,run:run.run,revision:1,confirmed:true},ownerHeaders())).status,200);
+ const pending=raw.prepare("SELECT id FROM requests WHERE status='pending'").get().id;
+ const eventId=raw.prepare('SELECT id FROM handoffs LIMIT 1').get().id;
+ raw.prepare("INSERT INTO push_deliveries(event_id,subscription_id,payload,status,attempts,next_attempt,updated) VALUES(?,?,?,'pending',0,?,?)").run(eventId,'dummy','{}',at,at);
+ // Signed deletion arrives late, and reads current main (not older after SHA).
+ const hookEvent={repository:{full_name:'bbgshah/videoworkflow'},ref:'refs/heads/main',after:shaA,commits:[{removed:['runs/example/state.json','runs/example/artifacts.json']}]};
+ assert.deepEqual(githubRuns(hookEvent),['example']);
+ const key=await crypto.subtle.importKey('raw',new TextEncoder().encode(env.GITHUB_WEBHOOK_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+ async function signedHook(event,id){
+  const body=JSON.stringify(event),sig='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',key,new TextEncoder().encode(body))).toString('hex');
+  return worker.fetch(new Request(base+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':sig,'X-GitHub-Event':'push','X-GitHub-Delivery':id},body}),env)
+ }
+ const deletionID='12345678-0000-0000-0000-000000000001';
+ branch=shaB;listing=[];
+ assert.equal((await signedHook(hookEvent,deletionID)).status,202);await processInbox(env);
+ assert.equal(status('github:'+deletionID).status,'done');assert.equal(workflow().runs.length,0);assert.equal(readCount,0);
+ assert.equal(raw.prepare('SELECT status FROM requests WHERE id=?').get(pending).status,'cancelled');
+ assert.equal(raw.prepare('SELECT status FROM push_deliveries WHERE event_id=?').get(eventId).status,'failed');
+ let dash=await(await req('/api/dashboard','GET',null,ownerHeaders())).json();
+ assert.equal(dash.events.length,0);assert.equal(dash.historicalEvents.length,1);
+ // A job that was held earlier must not revive a removed run.
+ queue('coord-old',{runs:[run],githubHead:shaA,observedAt:'2020-01-01T00:00:00.000Z'},'2020-01-01T00:00:00.000Z');
+ await processInbox(env);assert.equal(status('coord-old').failure_kind,'stale');assert.equal(workflow().runs.length,0);
+ // A delayed old snapshot created later, but without immutable HEAD evidence,
+ // cannot resurrect deleted state when GitHub is temporarily inaccessible.
+ httpError=503;queue('coord-legacy',{runs:[run],qa:{}});
+ await processInbox(env);assert.equal(status('coord-legacy').status,'done');assert.equal(workflow().runs.length,0);
+ // Permission denial is terminal, not interpreted as an empty run listing.
+ httpError=403;queue('native:github:denied',{native:'github'});
+ await processInbox(env);assert.equal(status('native:github:denied').status,'failed');assert.equal(status('native:github:denied').failure_kind,'permission');
+ // 429 backoff honors Retry-After, three bounded attempts; scrub terminal payload.
+ httpError=429;const flaky='native:github:rate-limited';queue(flaky,{native:'github'});await processInbox(env);
+ assert.equal(status(flaky).status,'pending');assert(Date.parse(status(flaky).next_attempt)-Date.now()>295000);
+ await processInbox(env);assert.equal(status(flaky).attempts,1);
+ for(let i=0;i<2;i++){raw.prepare('UPDATE sync_inbox SET next_attempt=? WHERE id=?').run('2020-01-01T00:00:00Z',flaky);await processInbox(env)}
+ assert.equal(status(flaky).status,'failed');assert.equal(status(flaky).attempts,3);assert.equal(status(flaky).payload,'{}');
+ // Owner-only status/backup and free-tier guards use measured current usage.
+ let reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
+ assert(reliability.queue.failed>=3);assert(reliability.queue.deadLetter.some(j=>j.source==='github'));assert.equal(reliability.quota.status,'unknown');
+ assert(!JSON.stringify(reliability).includes('fixture-salt'));assert(!JSON.stringify(reliability).includes(proof));
+ assert(reliability.checkpoints.length>=2);
+ const checkpoint=await(await req('/api/reliability/checkpoint?id='+reliability.checkpoints[0].id,'GET',null,ownerHeaders())).json();
+ assert.equal(checkpoint.snapshot.schema,1);assert(!('analytics' in checkpoint.snapshot));assert(!('roster' in checkpoint.snapshot));
+ assert.equal((await req('/api/reliability')).status,401);
+ assert.equal((await req('/api/reliability','GET',null,{...ownerHeaders(),origin:'https://other.test'})).status,401);
+ const date=new Date().toISOString(),today=date.slice(0,10);
+ raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('cloudflare_stats',?,?)").run(JSON.stringify({checkedAt:date,window:{todayUTC:today},workers:{today:{requests:85000}},limits:{requestsDaily:100000}}),date);
+ reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();assert.equal(reliability.quota.status,'near_limit');
+ assert.equal((await req('/api/reliability/retry','POST',{source:'github',confirmed:true},ownerHeaders())).status,429);
+ raw.prepare("DELETE FROM workspace WHERE id='cloudflare_stats'").run();
+ assert.equal((await req('/api/reliability/retry','POST',{source:'github',confirmed:false},ownerHeaders())).status,400);
+ const retry=await req('/api/reliability/retry','POST',{source:'github',confirmed:true},ownerHeaders());assert.equal(retry.status,202);
+ httpError=0;await processInbox(env);assert.equal(workflow().runs.length,0);
+ // Canonical run with same ID may be independently recreated. Its new
+ // generation has its own active handoffs, old generation remains historical.
+ branch=shaC;listing=['example'];immutableState={...run,topic:'New generation'};
+ const recreateID='12345678-0000-0000-0000-000000000002';
+ assert.equal((await signedHook({...hookEvent,commits:[{added:['runs/example/state.json']}]},recreateID)).status,202);await processInbox(env);
+ assert.equal(workflow().runs[0].topic,'New generation');assert.equal(workflow().eventEpochs.example,2);
+ dash=await(await req('/api/dashboard','GET',null,ownerHeaders())).json();
+ assert.equal(dash.events.length,1);assert(dash.events[0].id.includes(':g2:'));assert.equal(dash.historicalEvents.length,1);
+ assert.equal((await req('/api/request','POST',{kind:'render_backend',value:'internal',profile:profile.id,run:run.run,revision:1,confirmed:true},ownerHeaders())).status,200);
+ assert.equal(raw.prepare("SELECT COUNT(*) n FROM requests WHERE status='pending'").get().n,1);
+ // Trusted coordinator current immutable observation allows update while
+ // native is denied; an inconsistent same-HEAD payload is rejected.
+ const badAt=new Date().toISOString();queue('coord-inconsistent',{runs:[],githubHead:shaC,observedAt:badAt},badAt);await processInbox(env);
+ assert.equal(status('coord-inconsistent').status,'failed');assert.equal(workflow().runs.length,1);
+ const validAt=new Date().toISOString();queue('coord-delete',{runs:[],githubHead:'d'.repeat(40),observedAt:validAt},validAt);await processInbox(env);
+ assert.equal(status('coord-delete').status,'done');assert.equal(workflow().runs.length,0);
+ // Drive key actions remain owner-only, and only explicit owner confirmation
+ // creates a simulated rotation request. No real external operation occurs.
+ raw.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profile.id,profile.email,await hash(newProof),'fixture-root','fixture-key',date);
+ const dLogin=await(await req('/auth/drive-unlock','POST',{email:profile.email,proof:newProof})).json();
+ assert.equal(dLogin.access,'drive');const driveHeaders={authorization:'Bearer '+dLogin.token};
+ for(const path of ['/api/reliability','/api/reliability/checkpoint?id='+checkpoint.id,'/api/drive-key/rotations','/api/planner-drafts?profile='+profile.id])assert.equal((await req(path,'GET',null,driveHeaders)).status,403);
+ for(const path of ['/api/security/revoke','/api/security/rotate-owner','/api/reliability/retry','/api/drive-key/rotate','/api/planner-drafts'])assert.equal((await req(path,'POST',{confirmed:true},driveHeaders)).status,403);
+ assert.equal((await req('/api/drive-key/rotations','GET',null,ownerHeaders())).status,200);
+ const plan={profile:profile.id,expectedRevision:0,confirmed:true,drafts:{ideas:[{title:'draft only'}]}};
+ assert.equal((await req('/api/planner-drafts','GET',null,ownerHeaders())).status,200);
+ assert.equal((await req('/api/planner-drafts','POST',plan,{...ownerHeaders(),origin:'https://other.test'})).status,403);
+ assert.equal((await req('/api/planner-drafts','POST',plan,ownerHeaders())).status,200);
+ assert.equal((await req('/api/planner-drafts','POST',plan,ownerHeaders())).status,409);
+ assert.equal((await(await req('/api/planner-drafts?profile='+profile.id,'GET',null,ownerHeaders())).json()).drafts.ideas[0].title,'draft only');
+ 
+ assert.equal((await req('/api/drive-key/rotate','POST',{confirmed:false,profile:profile.id},ownerHeaders())).status,400);
+ assert.equal((await req('/api/drive-key/rotate','POST',{confirmed:true,profile:profile.id},{...ownerHeaders(),origin:'https://other.test'})).status,403);
+ assert.equal((await req('/api/drive-key/rotate','POST',{confirmed:true,profile:profile.id},ownerHeaders())).status,202);
+ assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_key_rotations').get().n,1);
+ assert.equal((await req('/api/security/revoke','POST',{scope:'drive',profile:profile.id,confirmed:true},ownerHeaders())).status,200);
+ assert.equal((await req('/api/dashboard','GET',null,driveHeaders)).status,401);
+ // Owner rotation needs current proof plus explicit confirmation. No
+ // presented proof or owner verifier is returned by owner status API.
+ const newSalt='9'.repeat(64);
+ assert.equal((await req('/api/security/rotate-owner','POST',{currentProof:newProof,newProof:proof,newSalt,confirmed:true},ownerHeaders())).status,403);
+ assert.equal((await req('/api/security/rotate-owner','POST',{currentProof:proof,newProof,newSalt,confirmed:true},ownerHeaders())).status,200);
+ assert.equal((await req('/api/dashboard','GET',null,ownerHeaders())).status,401);
+ assert.equal((await req('/auth/unlock','POST',{proof})).status,401);
+ const newLogin=await(await req('/auth/unlock','POST',{proof:newProof})).json();ownerToken=newLogin.token;
+ assert(ownerToken);assert.equal((await req('/api/dashboard','GET',null,ownerHeaders())).status,200);
+ assert.equal((await req('/api/security/revoke','POST',{scope:'owner',confirmed:true},ownerHeaders())).status,200);
+ assert.equal((await req('/api/dashboard','GET',null,ownerHeaders())).status,401);
+}finally{globalThis.fetch=actualFetch}
+console.log('PASS: trusted exact snapshots, delayed deletion webhook, no stale resurrection, bounded retry and dead-letter, generations, checkpoint integrity, owner-only reliability/security, quota guard and confirmed rotation queue.');

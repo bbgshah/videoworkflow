@@ -1,4 +1,4 @@
-import json, shutil, sys, tempfile, unittest, wave, io, contextlib
+import json, shutil, sys, tempfile, unittest, wave, io, contextlib, subprocess, math
 from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]; sys.path.insert(0, str(ROOT / "scripts"))
 import workflow as W
@@ -8,6 +8,9 @@ class WorkflowTests(unittest.TestCase):
         self.t = Path(tempfile.mkdtemp()); self.addCleanup(shutil.rmtree, self.t)
         for f in ("workflow.json", "AGENTS.md"): shutil.copy(ROOT / f, self.t / f)
         for d in ("roles", "skills"): shutil.copytree(ROOT / d, self.t / d, ignore=lambda p, n: [x for x in n if x == "assets"])
+        # Preserve the original suite as backward-compatibility tests. v4 uses
+        # a different optional graph and strict review revision binding.
+        f=self.t/"workflow.json"; wf=json.loads(f.read_text()); wf["version"]=3; f.write_text(json.dumps(wf))
         self.assertEqual(self.run_("init", "--agent", "Gemini"), 0)
     def run_(self, cmd, *a):
         with contextlib.redirect_stdout(io.StringIO()) as o, contextlib.redirect_stderr(io.StringIO()) as e:
@@ -248,6 +251,179 @@ class WorkflowTests(unittest.TestCase):
         for n in cards.AGENTS: self.assertEqual((ROOT / "agents" / f"{n}.md").read_text(), cards.card(wf, n), n)
     def test_validate(self):
         self.assertEqual(W.validate(self.t), ([], []))
+
+class ModernWorkflowTests(unittest.TestCase):
+    run_=WorkflowTests.run_
+    report=WorkflowTests.report
+    finish=WorkflowTests.finish
+    def setUp(self):
+        self.t=Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,self.t)
+        for f in ("workflow.json","AGENTS.md"):shutil.copy(ROOT/f,self.t/f)
+        for d in ("roles","skills"):shutil.copytree(ROOT/d,self.t/d,ignore=lambda p,n:[x for x in n if x=="assets"])
+        self.assertEqual(self.run_("init","--agent","Gemini"),0,self.err)
+    def state(self):return W.Run(self.t,"r1").load()
+    def approve(self,gate,*extra,expected=None):
+        rev=self.state().state["revision"] if expected is None else expected
+        self.assertEqual(self.run_("approve","--gate",gate,"--owner-authorized","--quote","upload now" if gate=="final" else "exact approval words","--expect-revision",str(rev),*extra),0,self.err)
+    def scripts(self):
+        self.finish("02-hooks","ChatGPT");self.finish("03-script","Gemini");self.finish("04-critic","ChatGPT")
+    def test_no_reference_is_skipped_not_blocking(self):
+        self.assertEqual(self.state().st("05-reference")["state"],"skipped")
+        self.finish("01-research","Gemini");self.approve("topic")
+        self.assertEqual(self.run_("claim","--agent","Muse","--step","05"),2)
+        self.assertEqual(self.run_("block","--agent","Muse","--step","05","--reason","unexpected"),2)
+        self.scripts();self.approve("storyline")
+        self.assertEqual(self.run_("next"),0);self.assertIn("06-art",self.out);self.assertNotIn("05-reference",self.out)
+        self.assertEqual(self.run_("context","--step","06"),0)
+        self.assertIn("Optional reference skipped",self.out)
+        self.assertEqual(W.validate(self.t)[0],[])
+    def test_reference_parallel_and_gate_scope(self):
+        self.finish("01-research","Gemini")
+        self.approve("topic","--reference","https://youtu.be/abcdefghijk?si=removed")
+        self.assertEqual(self.state().state["reference"],"https://www.youtube.com/watch?v=abcdefghijk")
+        self.assertEqual(self.run_("next"),0);self.assertIn("02-hooks",self.out);self.assertIn("05-reference",self.out)
+        self.assertEqual(self.run_("claim","--step","05","--agent","Muse"),0,self.err)
+        self.scripts();self.approve("storyline")
+        self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),2)
+        self.report("05-reference")
+        self.assertEqual(self.run_("complete","--step","05","--agent","Muse"),0,self.err)
+        r=self.state()
+        self.assertTrue(r.gate_approved(r.step("06")))
+        self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),0,self.err)
+    def test_waiver_and_reference_security(self):
+        self.finish("01-research","Gemini")
+        args=("approve","--gate","topic","--owner-authorized","--quote","yes","--expect-revision",str(self.state().state["revision"]))
+        self.assertEqual(self.run_(*args,"--reference","https://elsewhere.invalid/video"),2)
+        self.approve("topic","--reference","https://www.youtube.com/shorts/abcdefghijk")
+        self.assertEqual(self.run_("claim","--step","05","--agent","Muse"),0)
+        args=("skip-reference","--reason","plugin unavailable","--quote","skip it","--expect-revision",str(self.state().state["revision"]))
+        self.assertEqual(self.run_(*args),2)
+        self.assertEqual(self.run_(*args,"--owner-authorized"),0,self.err)
+        self.scripts();self.approve("storyline")
+        self.assertIn("06-art",self.out)
+    def test_exact_review_revision_and_changed_content(self):
+        self.finish("01-research","Gemini")
+        self.assertEqual(self.run_("approve","--gate","topic","--owner-authorized","--quote","yes"),2)
+        self.assertEqual(self.run_("approve","--gate","topic","--owner-authorized","--quote","yes","--expect-revision","1"),2)
+        reviewed=self.state().state["revision"]
+        self.approve("topic",expected=reviewed)
+        entry=self.state().state["approval_log"][-1]
+        self.assertEqual(entry["revision"],reviewed);self.assertRegex(entry["scope_sha256"],r"^[0-9a-f]{64}$")
+        self.scripts();self.approve("storyline")
+        (self.t/"runs/r1/04-critic.md").write_text("replaced unreviewed report\n## Handoff\n")
+        self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),2)
+        self.assertTrue(any("report changed" in e for e in W.validate(self.t)[0]))
+    def test_stale_handoff_inspection_and_safe_recovery(self):
+        self.finish("01-research","Gemini");self.approve("topic")
+        self.finish("02-hooks","ChatGPT")
+        self.assertEqual(self.run_("claim","--step","03","--agent","Gemini"),0)
+        r=self.state();r.st("03-script")["claimed_at"]="2000-01-01T00:00:00+00:00";r.save()
+        self.assertEqual(self.run_("inspect"),0)
+        d=json.loads(self.out);self.assertTrue(d["needs_recovery_review"])
+        self.assertTrue(next(x for x in d["steps"] if x["step"]=="03-script")["stale"])
+        self.report("03-script")
+        self.assertEqual(self.run_("complete","--step","03","--agent","Gemini"),0,self.err)
+        self.finish("04-critic","ChatGPT");self.approve("storyline")
+        rev=self.state().state["revision"]
+        args=("recover","--step","03","--quote","redo script","--reason","research updated","--expect-revision",str(rev))
+        self.assertEqual(self.run_(*args),2)
+        self.assertEqual(self.run_(*args,"--owner-authorized"),0,self.err)
+        r=self.state();self.assertEqual(r.st("02-hooks")["state"],"done")
+        self.assertEqual(r.st("03-script")["state"],"pending")
+        self.assertEqual(r.st("05-reference")["state"],"skipped")
+        self.assertEqual(r.state["approvals"]["storyline"],"pending")
+        self.assertEqual(r.state["approvals"]["topic"],"approved")
+        self.assertEqual(r.state["recovery_log"][-1]["from_revision"],rev)
+        self.assertEqual(r.state["revision_log"][-1]["revision"],rev+1)
+        self.assertEqual(self.run_(*args,"--owner-authorized"),2)  # stale recovery request
+    def test_restore_verified_checkpoint_does_not_replay_claims_or_approval(self):
+        self.finish("01-research","Gemini");self.approve("topic");self.finish("02-hooks","ChatGPT")
+        historical=self.state()
+        old_state=self.t/"historical-state.json"; old_artifacts=self.t/"historical-artifacts.json"
+        W.jdump(old_state,historical.state); W.jdump(old_artifacts,historical.arts)
+        self.finish("03-script","Gemini");self.finish("04-critic","ChatGPT");self.approve("storyline")
+        rev=self.state().state["revision"]
+        args=("restore-checkpoint","--state",str(old_state),"--artifacts",str(old_artifacts),"--quote","restore reviewed checkpoint",
+              "--reason","try alternate script","--expect-revision",str(rev),"--owner-authorized")
+        old=json.loads(old_state.read_text());old["brief"]="tampered checkpoint";W.jdump(old_state,old)
+        self.assertEqual(self.run_(*args),2);self.assertIn("digest",self.err)
+        W.jdump(old_state,historical.state)
+        self.assertEqual(self.run_(*args),0,self.err)
+        r=self.state()
+        self.assertEqual(r.st("01-research")["state"],"done");self.assertEqual(r.st("02-hooks")["state"],"done")
+        self.assertEqual(r.st("03-script")["state"],"pending");self.assertEqual(r.st("05-reference")["state"],"skipped")
+        self.assertEqual(r.state["approvals"]["topic"],"approved");self.assertEqual(r.state["approvals"]["storyline"],"pending")
+        self.assertEqual(r.state["recovery_log"][-1]["checkpoint_revision"],historical.state["revision"])
+        self.assertEqual(r.state["revision"],rev+1)
+        self.assertEqual(W.validate(self.t)[0],[])
+    def test_artifact_schema_actual_svg_and_tampering(self):
+        self.finish("01-research","Gemini");self.approve("topic");self.scripts();self.approve("storyline")
+        local=self.t/"runs/r1/art/original.svg";local.parent.mkdir();local.write_text('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"></svg>')
+        args=("artifact","add","--id","t","--agent","Claude","--type","thumbnail","--file","original.svg","--location","runs/r1/art/original.svg")
+        self.assertEqual(self.run_(*args),2) # must claim producer
+        self.assertEqual(self.run_("claim","--agent","Claude","--step","06"),0)
+        self.assertEqual(self.run_(*args),0,self.err)
+        self.assertEqual(self.run_("artifact","verify","--id","t","--agent","Claude","--path",str(local)),0,self.err)
+        r=self.state();self.assertTrue(r.ready("thumbnail"))
+        self.report("06-art");self.assertEqual(self.run_("complete","--step","06","--agent","Claude"),0,self.err)
+        local.write_text("not an SVG")
+        self.assertEqual(self.run_("artifact","verify","--id","t","--agent","Claude","--path",str(local)),2)
+        self.assertIn("checksum mismatch",self.err)
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"ffmpeg/ffprobe required")
+    def test_v4_real_entrypoint_render_quality_final_revision(self):
+        self.finish("01-research","Gemini");self.approve("topic");self.scripts();self.approve("storyline")
+        art=self.t/"runs/r1/art/t.svg";art.parent.mkdir();art.write_text('<svg xmlns="http://www.w3.org/2000/svg"/>')
+        wav=self.t/"test.wav";mp4=self.t/"test.mp4";timestamps=self.t/"timestamps.json"
+        # Synthetic media fixtures generated only inside this disposable test.
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","sine=frequency=600:duration=1","-af","volume=3",str(wav)],check=True,capture_output=True)
+        subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s=1080x1920:r=30:d=1","-i",str(wav),
+               "-c:v","libx264","-preset","ultrafast","-threads","1","-c:a","aac","-shortest",str(mp4)],check=True,capture_output=True)
+        def add(kind,file,location,agent):
+            self.assertEqual(self.run_("artifact","add","--agent",agent,"--id",kind,"--type",kind,"--file",file.name,"--location",location),0,self.err)
+        def verify(kind,file,agent,expected=0):
+            self.assertEqual(self.run_("artifact","verify","--agent",agent,"--id",kind,"--path",str(file)),expected,self.err)
+        self.assertEqual(self.run_("claim","--agent","Claude","--step","06"),0)
+        add("thumbnail",art,"runs/r1/art/t.svg","Claude");verify("thumbnail",art,"Claude")
+        self.report("06-art");self.assertEqual(self.run_("complete","--agent","Claude","--step","06"),0,self.err)
+        self.assertEqual(self.run_("claim","--agent","Gemini","--step","07"),0)
+        add("narration",wav,"https://drive.google.com/example-test-audio","Gemini");verify("narration",wav,"Gemini")
+        self.report("07-voice");self.assertEqual(self.run_("complete","--agent","Gemini","--step","07"),0,self.err)
+        self.finish("08-motion","Muse")
+        self.approve("render","--backend","internal")
+        self.assertEqual(self.run_("claim","--agent","Muse","--step","09"),0,self.err)
+        W.jdump(timestamps,{"words":[{"word":"bad","start":0.7,"end":0.8},{"word":"order","start":0.1,"end":0.9}]})
+        add("timestamps",timestamps,"https://drive.google.com/example-test-timestamps","Muse")
+        verify("timestamps",timestamps,"Muse",2);self.assertIn("ordered",self.err)
+        W.jdump(timestamps,{"words":[{"word":"test","start":0.1,"end":0.9}]})
+        verify("timestamps",timestamps,"Muse")
+        add("final_video",mp4,"https://drive.google.com/example-test-video","Muse");verify("final_video",mp4,"Muse")
+        self.report("09-render-qa");self.assertEqual(self.run_("complete","--agent","Muse","--step","09"),0,self.err)
+        self.finish("10-package","ChatGPT")
+        self.assertEqual(self.run_("claim","--agent","Muse","--step","11"),0,self.err)
+        self.report("11-quality-check");self.assertEqual(self.run_("complete","--agent","Muse","--step","11"),2)
+        (self.t/"runs/r1/11-quality-check.md").write_text("Verdict: PASS\n## Handoff\n- reviewed\n")
+        self.assertEqual(self.run_("complete","--agent","Muse","--step","11"),0,self.err)
+        self.assertEqual(self.run_("approve","--gate","final","--owner-authorized","--quote","yes","--expect-revision",str(self.state().state["revision"])),2)
+        self.approve("final");r=self.state()
+        self.assertTrue(r.gate_approved(r.step("12-upload")));self.assertTrue(r.ready("final_video"))
+        self.assertEqual(W.validate(self.t)[0],[])
+        # Changed packaging cannot reuse the user's earlier post approval.
+        (self.t/"runs/r1/10-package.md").write_text("Changed title\n## Handoff\n")
+        self.assertEqual(self.run_("claim","--agent","Claude","--step","12"),2)
+        self.assertIn("approval",self.err)
+    @unittest.skipUnless(shutil.which("ffmpeg") and shutil.which("ffprobe"),"ffmpeg/ffprobe required")
+    def test_measured_final_quality_and_invalid_dimensions(self):
+        valid=self.t/"valid.mp4";bad=self.t/"bad.mp4"
+        for file,size in ((valid,"1080x1920"),(bad,"320x240")):
+            # Synthetic frame + test tone only; no real run or user media.
+            subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-f","lavfi","-i","color=c=black:s="+size+":r=30:d=1",
+               "-f","lavfi","-i","sine=frequency=600:duration=1","-af","volume=3","-c:v","libx264","-preset","ultrafast","-threads","1","-c:a","aac","-shortest",str(file)],check=True,capture_output=True)
+        qa=W.final_video_quality(valid,"short",1)
+        self.assertEqual((qa["width"],qa["height"],qa["fps"]),(1080,1920,30))
+        self.assertTrue(math.isfinite(qa["lufs"]))
+        with self.assertRaisesRegex(W.Err,"wrong export dimensions"):W.final_video_quality(bad,"short",1)
+        self.assertTrue(W.qc_pass("Verdict: PASS\n## Handoff\n"))
+        self.assertFalse(W.qc_pass("Verdict: FAIL\n## Handoff\n"))
 
 class ExistingRunTests(unittest.TestCase):
     def test_repo_valid(self):

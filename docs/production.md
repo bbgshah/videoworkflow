@@ -14,6 +14,9 @@ Shorts follow the `short` skill: Node canvas animation · Whisper (word timestam
 ## Voice
 Gemini TTS **Charon**. Direction format, quota, checks and trim: `roles/07-voice.md`. No heavy denoise; clean sentence ends. Gemini does not mux or burn captions.
 
+## Optional visual reference
+For v4 Short/Video, Muse may use an owner-supplied public YouTube link with Rea Video after topic approval in parallel with script development. The output is a visual brief and original asset requirements; no reference means skipped. No copyright or reuse right is implied. Art waits for approved script and completed/skipped optional reference.
+
 ## Motion and art
 Purposeful animation; no still pose held over narration; no morph/region-move passed off as character animation; no code shapes over painted plates.
 
@@ -26,9 +29,11 @@ Hook chosen from ≥5 · open gap + loop + comment trigger · match/gap stated �
 429/quota: stop, report reset time. Reference unmatchable: propose closest version, owner decides. Slow render: preview 10 s first. Any paid step: ask.
 
 ## Cleanup
-After final approval and upload, `python3 scripts/workflow.py finish --run <run> --owner-authorized` deletes the run folder. No archive.
+After final approval and upload, `python3 scripts/workflow.py finish --run <run> --owner-authorized --expect-revision N` deletes the run folder. No archival upload or resurrection of removed runs. Bounded evidence checkpoints support recovery of active runs only; exact owner authorization and current artifact integrity are required.
 
 ## Learning
-The owner reviews YouTube Studio. Optional: `python3 scripts/memory.py record ...` with real numbers.
+The owner reviews YouTube Studio. Research may use owner-authorized vidIQ or YouTube competitor/retention evidence if available; pass actual counts and provenance to the local Studio toolkit, otherwise state the gap. Optional: `python3 scripts/memory.py record ...` with real numbers.
 
-The private Pidailey Studio analytics feedback tool exposes measured channel/video-level metrics for authorized agents. Read it privately before topic, hook, script and critic decisions if connected. Use meaningful sample sizes, distinguish editorial scores from observed retention, and avoid inferring causal creative lessons from aggregates without examining the relevant videos. Keep raw metrics, account IDs, private artifact links and private Site credentials out of this public repository. Owner-confirmed app recovery requests must still pass current state/claim/approval checks.\n\nFor console synchronization, see [Companion console synchronization](console-sync.md). Read-only refresh does not bypass workflow approval or publishing gates.\n
+The private Pidailey Studio analytics feedback tool exposes measured channel/video-level metrics for authorized agents. Read it privately before topic, hook, script and critic decisions if connected. Use meaningful sample sizes, distinguish editorial scores from observed retention, and avoid inferring causal creative lessons from aggregates without examining the relevant videos. Keep raw metrics, account IDs, private artifact links and private Site credentials out of this public repository. Owner-confirmed app recovery requests must still pass current state/claim/approval checks.
+
+For console synchronization, see [Companion console synchronization](console-sync.md). Read-only refresh does not bypass workflow approval or publishing gates.

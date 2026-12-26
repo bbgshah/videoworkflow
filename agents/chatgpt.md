@@ -9,7 +9,7 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
-5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first): `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
+5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
 7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
@@ -18,6 +18,7 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 - GitHub connector for this repo. Nothing to install.
 
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
+For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
 ## Tools (use from the start)

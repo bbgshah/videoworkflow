@@ -1,0 +1,145 @@
+import {readFileSync} from 'node:fs';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+const app=readFileSync(new URL('../pages/app.js',import.meta.url),'utf8'), html=readFileSync(new URL('../pages/index.html',import.meta.url),'utf8'), css=readFileSync(new URL('../pages/studio.css',import.meta.url),'utf8');
+assert(html.includes('Ask Subhajit for an Encryption Key.'));
+assert(html.includes('src="/logo.png"'));assert(html.includes('background:#000'));
+assert(html.includes('data-tab="assignments"'));assert(html.includes('data-tab="live"'));
+assert(css.includes('.assignment-review'));assert(app.includes('POLL_MS=60000,LIVE_POLL_MS=30000'));
+const partial=app.slice(app.indexOf('function ongoingRuns()'),app.indexOf('function recovery()'));
+let context=vm.createContext({data:{workspace:{runs:[
+  {run:'done',topic:'Completed',revision:1,view:{done:12,total:12,steps:[]}},
+  {run:'a',topic:'Sharks',revision:44,view:{done:9,total:12,steps:[{id:'06-art',label:'Art',state:'done',agent:'Muse'},{id:'10-package',label:'Packaging',state:'pending',agent:'ChatGPT'},{id:'12-upload',label:'Upload',state:'pending',agent:'ChatGPT'}]}},
+  {run:'b',topic:'Future',revision:5,view:{done:2,total:12,steps:[{id:'06-art',label:'Art',state:'pending',agent:'Claude'},{id:'08-motion',label:'Motion',state:'claimed',agent:'Muse/Subhajit'}]}}
+]}},assignmentRunId:'',assignmentStepId:'',assignmentAgent:'',activeRun(){return this?.data?.workspace?.runs?.[1]},esc:x=>String(x),card:(title,body)=>body,requests:()=>''});
+vm.runInContext(partial,context);
+let m=vm.runInContext('assignmentModel()',context);
+assert.equal(m.runs.length,2);assert.equal(m.run.run,'a');assert.equal(m.steps.length,1);assert.equal(m.step.id,'12-upload');assert.deepEqual(Array.from(m.agents),['Claude']);
+const form=vm.runInContext('assignments()',context);
+for(const id of ['assignRun','assignTask','assignAgent','reassignButton'])assert(form.includes('id="'+id+'"'));
+context.assignmentRunId='b';context.assignmentStepId='';context.assignmentAgent='';
+m=vm.runInContext('assignmentModel()',context);assert.equal(m.run.run,'b');assert.equal(m.step.id,'06-art');assert.deepEqual(Array.from(m.agents),['Muse']);assert(!m.steps.some(x=>x.state==='claimed'));
+console.log('PASS: actual-logo gate, OLED lock design, live controls, multiple ongoing runs, eligible task and replacement agent filters.');
+
+const statsCode=app.slice(app.indexOf('let infra=null'),app.indexOf('function users(){'));
+const statsContext=vm.createContext({accessMode:'owner',canPoll:()=>true,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,fetch(){throw Error('Unexpected test request')}});
+vm.runInContext(statsCode,statsContext);
+const fixture={status:'ok',checkedAt:new Date().toISOString(),window:{todayUTC:'2026-12-25'},workers:{count:1,today:{requests:42},last24h:{requests:42,errors:0,subrequests:2,cpuP50Ms:2.4,cpuP99Ms:8.9},hourly:[{time:'2026-12-25T21:00Z',requests:42}],outcomes:[{status:'success',requests:42,errors:0}],items:[{name:'synthetic-worker',publicEndpoint:true}]},d1:{count:1,storageBytes:131072,days:[{date:'2026-12-25',database:'example',rowsRead:88,rowsWritten:11}],items:[]},limits:{requestsDaily:100000,d1ReadsDaily:5000000,d1WritesDaily:100000,d1StorageBytes:5000000000},deployments:[],cron:[],build:{has_reached_build_minutes_limit:false}};
+statsContext.fixture=fixture;vm.runInContext('infra=fixture',statsContext);
+const statsHtml=vm.runInContext('cloudflare()',statsContext);
+for(const part of ['Workers · last 24 hours','42 Requests','Request activity','Free-tier quota reference','D1 query activity','0.04%','Cloudflare dashboard'])assert(statsHtml.includes(part),part);
+assert(html.includes('data-tab="cloudflare"'));assert(app.includes("location.pathname==='/stats'"));
+console.log('PASS: actual-metric view, hourly chart, free tier references and authenticated stats route.');
+
+// Exercise the generated entry script across fresh tab lifecycles; no real key or browser data.
+const keyCode=readFileSync(new URL('../pages/key.js',import.meta.url),'utf8');
+const STORAGE='pidailey-pages-session-v1',token='x'.repeat(43);
+const memory=(initial={})=>{const m=new Map(Object.entries(initial));return {getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)}};
+function launch(local,tabStorage,response=200){
+ let shown=false,requests=[],reloads=[],events={};const el={addEventListener(){},focus(){},remove(){},content:{cloneNode(){return {}}}};
+ const window={localStorage:local,sessionStorage:tabStorage,addEventListener:(n,fn)=>events[n]=fn};window.self=window;window.top=window;
+ const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,location:{pathname:'/',search:'?view=cloudflare',replace:x=>reloads.push(x)},document:{getElementById:()=>({...el}),createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},fetch:async(url,opt)=>{requests.push([url,opt.headers.get('Authorization')]);if(response==='offline')throw Error('offline');return {ok:response===200,status:response}},console});
+ vm.runInContext(keyCode,ctx);return {window,requests,reloads,events,shown:()=>shown};
+}
+const wait=()=>new Promise(r=>setTimeout(r,0));
+const saved=memory(),oldTab=memory({[STORAGE]:token});
+const first=launch(saved,oldTab);await wait();assert(first.shown());assert.equal(saved.getItem(STORAGE),token);assert.equal(oldTab.getItem(STORAGE),null);
+const reopened=launch(saved,memory());await wait();assert(reopened.shown());assert.equal(reopened.requests[0][0].split('/').at(-1),'remember');
+assert.equal(reopened.requests[0][1],'Bearer '+token);
+const offline=launch(saved,memory(),'offline');await wait();assert(!offline.shown());assert.equal(saved.getItem(STORAGE),token);
+await reopened.window.studioFetch('/auth/lock',{method:'POST'});assert.equal(saved.getItem(STORAGE),null);assert(reopened.reloads.length);
+const fresh=launch(saved,memory());await wait();assert(!fresh.shown());assert.equal(fresh.requests.length,0);
+const revoked=launch(memory({[STORAGE]:token}),memory(),401);await wait();assert(!revoked.shown());assert.equal(revoked.window.localStorage.getItem(STORAGE),null);assert(revoked.reloads.length);
+console.log('PASS: browser reopen remembers token, legacy tab migration, offline preservation, lock clears and expired session rejected.');
+const messages=[],renders=[];statsContext.toast=x=>messages.push(x);statsContext.tab='cloudflare';statsContext.render=()=>renders.push(vm.runInContext('cloudflare()',statsContext));statsContext.window={studioFetch:async()=>({ok:true,json:async()=>fixture})};
+await vm.runInContext('refreshInfra(true)',statsContext);
+assert(renders[0].includes('Checking…'));assert(messages[0].includes('no newer provider snapshot'),JSON.stringify(messages));assert(renders.at(-1).includes('Latest saved metrics loaded'));
+statsContext.window.studioFetch=async()=>({ok:true,json:async()=>({...fixture,checkedAt:new Date(Date.now()+60000).toISOString()})});
+await vm.runInContext('refreshInfra(true)',statsContext);assert(messages.at(-1).includes('New provider snapshot loaded'));
+console.log('PASS: refresh shows loading, unchanged snapshot and newer snapshot feedback.');
+
+// Polling gates: no API reads while hidden/offline; live view uses faster polling.
+const timingCode=app.slice(app.indexOf('const POLL_MS='),app.indexOf('let data=null'));
+const timing=vm.createContext({navigator:{onLine:true},document:{visibilityState:'visible'},tab:'dashboard',data:{requests:[]},pollError:false});
+vm.runInContext(timingCode,timing);
+assert.equal(vm.runInContext('pollDelay()',timing),60000);
+timing.tab='live';assert.equal(vm.runInContext('pollDelay()',timing),30000);
+timing.tab='dashboard';timing.data={requests:[{status:'pending'}]};assert.equal(vm.runInContext('pollDelay()',timing),30000);
+timing.pollError=true;assert.equal(vm.runInContext('pollDelay()',timing),120000);
+timing.document.visibilityState='hidden';assert.equal(vm.runInContext('canPoll()',timing),false);
+timing.document.visibilityState='visible';timing.navigator.onLine=false;assert.equal(vm.runInContext('canPoll()',timing),false);
+let reads=0;statsContext.canPoll=()=>false;statsContext.window.studioFetch=async()=>{reads++;return {ok:true,json:async()=>fixture}};
+await vm.runInContext('readNative(true)',statsContext);await vm.runInContext('refreshInfra(true,true)',statsContext);assert.equal(reads,0);
+statsContext.canPoll=()=>true;await vm.runInContext('readNative(true)',statsContext);assert.equal(reads,1);
+await vm.runInContext('readNative()',statsContext);assert.equal(reads,1);
+assert(app.includes("window.addEventListener('online',resumeVisible)"));assert(app.includes("if(!canPoll())return;if(!loading"));
+console.log('PASS: adaptive visible polling, error backoff, offline/hidden gating, status read throttle and immediate resume.');
+
+// Release 41: parallel optional branch, true terminal skip state, and fixed owner gates.
+const {statusFor}=await import('../worker/studio.js');
+const ids=['01-research','02-hooks','03-script','04-critic','05-reference','06-art','07-voice','08-motion','09-render-qa','10-package','11-quality-check','12-upload'];
+const modern={run:'example',version:4,revision:3,format:'short',approvals:{topic:'approved',storyline:'pending',render:'pending',final:'pending'},steps:Object.fromEntries(ids.map(id=>[id,{state:'pending'}]))};
+modern.steps['01-research'].state='done';modern.steps['05-reference'].state='skipped';
+let view=statusFor(modern);
+assert.equal(view.completed,1);assert.equal(view.skipped,1);assert.equal(view.done,2);
+assert.equal(view.steps.find(s=>s.id==='05-reference').state,'skipped');
+assert.deepEqual(view.steps.find(s=>s.id==='06-art').deps,['04-critic','05-reference']);
+assert.equal(view.next.id,'02-hooks');assert(view.next.ready);
+modern.steps['02-hooks'].state='done';modern.steps['05-reference'].state='pending';
+view=statusFor(modern);
+assert(view.steps.find(s=>s.id==='03-script').ready);assert(view.steps.find(s=>s.id==='05-reference').ready);
+assert(!view.steps.find(s=>s.id==='06-art').ready);
+for(const id of ['03-script','04-critic','05-reference'])modern.steps[id].state='done';
+assert.equal(statusFor(modern).waiting,'Storyline approval required');
+for(const id of ids)modern.steps[id].state=id==='05-reference'?'skipped':'done';
+assert.equal(statusFor(modern).percent,100);assert.equal(statusFor(modern).next,undefined);
+const legacy={...modern,version:3,steps:{...modern.steps,'05-reference':{state:'pending'}}};
+assert.deepEqual(statusFor(legacy).steps.find(s=>s.id==='05-reference').deps,['04-critic']);
+assert.equal(statusFor(legacy).steps.find(s=>s.id==='05-reference').gate,'storyline');
+console.log('PASS: v4 optional parallel branch, real dependency readiness, skipped terminal states and legacy v3 gate discipline.');
+
+const toolsCode=app.slice(app.indexOf('const OWNER_TABS='),app.indexOf('function render(){'));
+const dctx=vm.createContext({URL,data:{profiles:[{id:'profile-a',label:'Primary'}],workspace:{runs:[{...modern,view:statusFor(modern)}]}},profile:'profile-a',accessMode:'owner',activeRun:()=>null,esc:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),card:(t,v)=>'<h2>'+t+'</h2>'+v,stat:(v,t)=>String(v)+' '+t,pill:(v,t)=>t||v,fmt:x=>x||'Not synced',link:()=>'',usageCard:(x,u,l)=>x+' '+u+'/'+l,statusLabel:x=>x.state,canPoll:()=>true,toast(){},render(){},console,window:{studioFetch(){throw Error('Unexpected write from local drafts')}},Date});
+vm.runInContext(toolsCode,dctx);
+assert(vm.runInContext('validGraph(graphDependencies(null))',dctx));
+assert(!vm.runInContext('validGraph({"01-research":["02-hooks"],"02-hooks":["01-research"]})',dctx));
+assert(!vm.runInContext('validGraph({"01-research":["unknown"]})',dctx));
+assert.equal(vm.runInContext('graphDependencies(null)["05-reference"][0]',dctx),'01-research');
+assert.equal(vm.runInContext('normalizeDraft("templates",{name:"A",format:"short",brief:"B",reference:"https://youtu.be/abcdefghijk"}).reference',dctx),'https://youtu.be/abcdefghijk');
+assert.equal(vm.runInContext('normalizeDraft("templates",{name:"A",format:"clip",brief:"B",reference:"https://youtu.be/abcdefghijk"})',dctx),null);
+assert.equal(vm.runInContext('normalizeDraft("templates",{name:"A",format:"short",brief:"B",reference:"https://youtube.com/"})',dctx),null);
+assert.equal(vm.runInContext('normalizeDraft("assets",{name:"A",kind:"Footage",rights:"Owner authorized",source:"javascript:alert(1)"})',dctx),null);
+assert.equal(vm.runInContext('normalizeDraft("ideas",{title:"A",why:"B",hook:4,fit:3,confidence:2}).score',dctx),9);
+assert.equal(vm.runInContext('normalizeDraft("ideas",{title:"A",why:"B",hook:6,fit:3,confidence:2})',dctx),null);
+assert(vm.runInContext('planner().includes("Owner gates")',dctx));
+vm.runInContext('desk().ideas.push({title:"<script>private</script>",why:"original",hook:4,fit:3,confidence:2,score:9});deskSection="ideas"',dctx);
+assert(!vm.runInContext('planner()',dctx).includes('<script>private</script>'));
+assert(vm.runInContext('planner()',dctx).includes('&lt;script&gt;'));
+dctx.profile='profile-b';assert.equal(vm.runInContext('desk().ideas.length',dctx),0);
+dctx.profile='profile-a';assert.equal(vm.runInContext('desk().ideas.length',dctx),1);
+dctx.accessMode='drive';assert.equal(vm.runInContext('desk()',dctx),null);
+assert(!vm.runInContext('planner()',dctx).includes('private</script>'));
+assert(vm.runInContext('review()',dctx).includes('Owner key required'));
+assert(vm.runInContext('reliability()',dctx).includes('Owner key required'));
+let blockedReads=0;dctx.window.studioFetch=()=>{blockedReads++};await vm.runInContext('readReliability(true)',dctx);assert.equal(blockedReads,0);
+dctx.accessMode='owner';assert(vm.runInContext('agents()',dctx).includes('Verified assignments'));
+assert(vm.runInContext('review()',dctx).includes('local video'));
+assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is not zero'));
+for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
+assert(html.includes('media-src blob:'));assert(html.includes('20261226-release41'));
+assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));
+console.log('PASS: validated local proposals, safe URL and judgment scoring, cycle rejection, escaped content, account isolation, owner-only provider reads, draft review and release navigation.');
+
+// Explicit owner-only persistence: no autosave, safe revision compare, local changes retained.
+const writes=[],notices=[];Object.assign(dctx,{tab:'planner',TextEncoder,confirm:()=>true,toast:x=>notices.push(x)});
+dctx.window.studioFetch=async(url,options)=>{writes.push([url,options?.method||'GET',options?.body?JSON.parse(options.body):null]);if(url.includes('?profile='))return {ok:true,json:async()=>({profile:dctx.profile,revision:0,drafts:null})};return {ok:true,json:async()=>({profile:dctx.profile,revision:1})}};
+await vm.runInContext('savedDesk("save")',dctx);
+assert.equal(writes.length,2);assert(writes[0][0].endsWith('profile=profile-a'));assert.equal(writes[1][2].expectedRevision,0);assert.equal(writes[1][2].profile,'profile-a');assert.equal(writes[1][2].confirmed,true);
+assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),1);assert(writes[1][2].drafts.fields&&Object.keys(writes[1][2].drafts.fields).length===0);assert.equal(writes[1][2].drafts.ideas.length,1);
+dctx.window.studioFetch=async(url,options)=>({ok:false,status:409});
+await vm.runInContext('savedDesk("save")',dctx);assert(notices.at(-1).includes('local draft is unchanged'));assert.equal(vm.runInContext('desk().ideas.length',dctx),1);
+dctx.accessMode='drive';let denied=0;dctx.window.studioFetch=async()=>{denied++};await vm.runInContext('savedDesk("save")',dctx);assert.equal(denied,0);
+dctx.accessMode='owner';dctx.window.studioFetch=async()=>({ok:true,json:async()=>({profile:'profile-a',revision:2,drafts:{ideas:[{title:'Restored',why:'Evidence',hook:2,fit:3,confidence:4}]}})});
+await vm.runInContext('savedDesk("load")',dctx);assert.equal(vm.runInContext('desk().ideas[0].title',dctx),'Restored');assert.equal(vm.runInContext('desk().ideas[0].score',dctx),9);assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),2);
+assert(keyCode.includes('planner-drafts'));assert(vm.runInContext('planner()',dctx).includes('no autosave'));
+console.log('PASS: owner-only explicit profile-isolated save/load, verified CAS revision, unvalidated fields excluded, stale save conflict preserves local work and invalid access performs no write.');

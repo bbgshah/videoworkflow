@@ -1,7 +1,7 @@
 name: ci
 on: [push, pull_request]
 jobs:
-  test:
+  workflow:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -12,3 +12,17 @@ jobs:
       - run: python scripts/workflow.py validate
       - run: for f in scripts/*.sh; do bash -n "$f"; done
       - run: python -m compileall -q scripts skills/yt_package skills/yt_script skills/yt_retention tests
+  console:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: "22"}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: npm test
+        working-directory: console
+      - run: python scripts/test_drive_onboarding.py
+        working-directory: console
+      - run: python scripts/test_drive_rotation.py
+        working-directory: console

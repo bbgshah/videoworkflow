@@ -9,7 +9,7 @@ Your steps: 06-art, 12-upload. Nothing else is yours.
 2. No run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
-5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first): `workflow.py claim --run <run> --step <step> --agent Claude`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
+5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Claude`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
 7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
@@ -21,6 +21,7 @@ Your steps: 06-art, 12-upload. Nothing else is yours.
 - Test-render with `skills/short/scripts/b-code-motion-kit.mjs` (`registerBundledFonts`, `renderCodeAnimation`). If you cannot view the frames, say NOT CHECKED.
 
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
+For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
 
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
@@ -32,8 +33,9 @@ Short: vertical 9:16.
 - Read: `roles/06-art.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 04-critic, 05-reference
-- Do and deliver: Code-drawn art as SVG committed under runs/<run>/art/, including the thumbnail base; register that SVG as artifact `thumbnail` with its repo path as --location. Muse renders it.
+- Do and deliver: Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it.
 - Save as: `runs/<run>/06-art.md`, ending with `## Handoff`
+- Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): thumbnail
 
 ### 12-upload: Uploader
