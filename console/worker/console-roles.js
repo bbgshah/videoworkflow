@@ -5,7 +5,7 @@ const token=v=>typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v);
 const sha=async v=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v))),b=>b.toString(16).padStart(2,'0')).join('');
 const same=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.length)return false;let d=0;for(let i=0;i<a.length;i++)d|=a.charCodeAt(i)^b.charCodeAt(i);return d===0};
 const random=()=>btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32)))).replaceAll('+','-').replaceAll('/','_').replace(/=+$/,'');
-export const CRITICAL_ACTIONS=new Set(['/api/monitor-permissions','/api/drive-key/lifecycle','/api/drive-key/rotate','/api/security/revoke','/api/security/recover-owner','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/delete']);
+export const CRITICAL_ACTIONS=new Set(['/api/monitor-permissions','/api/drive-key/lifecycle','/api/drive-key/rotate','/api/security/revoke','/api/security/recover-owner','/api/discord/notifications/register','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/delete']);
 export async function resolveConsoleActor(db,scope,id){
  if(!hex(id))return null;
  if(scope==='owner')return await db.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(id,now()).first()?{scope,id,role:'full',profile:null}:null;

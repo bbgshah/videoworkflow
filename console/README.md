@@ -371,6 +371,31 @@ the updated published privacy notice, and explicit server configuration of
 The private bot Worker retains its secret and receives only bounded generic
 notification categories, not run contents, personal identities or arbitrary text.
 
+The fixed public policy is served by the canonical Console at
+`/discord-privacy.html` (GET/HEAD only; no credentials, application data or
+network calls). Retain the privacy notice and register its exact URL and the
+signed interactions endpoint in the Discord Developer Portal before enabling
+the policy/interaction readiness flags. Private Worker registration additionally
+requires the matching configured application ID/public verification key and
+`DISCORD_SETUP_REGISTRATION_READY=true`. Keep these flags disabled until
+both Portal links and the private Worker configuration are verified.
+
+With configuration ready, Full explicitly clicks **Register /setup command**.
+Delegated Full reconfirms with their own registered key, the master credential
+uses its existing Full session. The private RPC first verifies the bot's
+current application ID and public verification key, reads that application's
+global commands and accepts an exactly equivalent guild-only command or
+creates the fixed command only if absent. No edit/delete/bulk overwrite route.
+Avoid concurrent external command edits: Discord's create API is an upsert by
+name, so an unexpected HTTP 200 or ambiguous create is terminal uncertain,
+never blindly retried. A durable workspace status prevents duplicate calls;
+provider-confirmed rate limits or read-only preflight failure may be retried
+only after the recorded delay and another explicit click. Conflict, blocked
+or uncertain results require manual review, not automatic retry or reset.
+Setup codes are unavailable until registration is verified; registration
+itself does not bind a channel or send a message.
+
+
 Only the actual Console owner may check setup, generate a one-time five-minute
 code, opt in to categories, enable/disable notices, queue a test or delete local
 notification data. Run `/setup code:<code>` in the intended ordinary guild text

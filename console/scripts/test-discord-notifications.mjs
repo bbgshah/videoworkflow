@@ -25,14 +25,14 @@ async function signed(code,dest=channel,override={}){
  return [b,sig,t]
 }
 let calls=[];
-env.DISCORD_IDENTITY={notify:async n=>{calls.push(n);return {status:'accepted',messageId:'123456789012345683'}}};
+env.DISCORD_IDENTITY={registerSetupCommand:async(a,k)=>{assert.equal(a,app);assert.equal(k,pub);return {status:'registered'}},notify:async n=>{calls.push(n);return {status:'accepted',messageId:'123456789012345683'}}};
 assert.equal((await status()).ready,false);assert.equal((await call('/code','POST',{confirmed:true})).status,503);
 for(const suffix of ['', '/code','/config','/test','/delete'])assert.equal((await call(suffix,suffix?'POST':'GET',suffix?{confirmed:true}:undefined,null)).status,401);
 assert.equal((await call('/code','POST',{confirmed:true},cookie,{origin:'https://example.test'})).status,403);
 assert.equal((await call('/code','POST',{confirmed:true},cookie,{origin:''})).status,403);
 assert.equal((await call('/code','POST',{confirmed:true,channelId:channel})).status,400);
 Object.assign(env,{DISCORD_NOTIFICATION_POLICY_READY:'true',DISCORD_INTERACTIONS_READY:'true',DISCORD_APPLICATION_ID:app,DISCORD_PUBLIC_KEY:pub});
-assert.equal((await status()).ready,true);assert.equal((await status()).config.enabled,false);
+assert.equal((await status()).ready,false);assert.equal((await status()).registrationReady,true);assert.equal((await call('/code','POST',{confirmed:true})).status,503);assert.equal((await call('/register','POST',{confirmed:true})).status,200);assert.equal((await status()).ready,true);assert.equal((await status()).registration,'registered');assert.equal((await status()).config.enabled,false);
 const setup=new DiscordSetup({},env);
 let code=await issue(),args=await signed(code.code);
 assert(!JSON.stringify(raw.prepare('SELECT * FROM discord_notification_config').get()).includes(code.code));

@@ -280,20 +280,32 @@ console.log('PASS: identity redaction preserves numerical metrics through pendin
  const code='AAAAAAAAAAAAAAAAAAAAAA';
  const c=vm.createContext({accessMode:'owner',data:{access:'owner',role:'full'},appOpen:true,tab:'api',canPoll:()=>visible,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:String,fmt:String,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},confirm:()=>true,window:{studioFetch:async(url,options)=>{
    calls.push({url,body:options.body?JSON.parse(options.body):null});
-   const value=url.endsWith('/code')?{code,expiresAt:new Date(Date.now()+300000).toISOString()}:url.endsWith('/test')?{ok:true,status:'queued'}:{ready:true,config:url.endsWith('/delete')?{...cfg,linked:false,guildId:null,channelId:null,generation:3}:cfg};
+   const value=url.endsWith('/code')?{code,expiresAt:new Date(Date.now()+300000).toISOString()}:url.endsWith('/test')?{ok:true,status:'queued'}:{ready:true,registrationReady:true,registration:'registered',registrationRetryAt:null,config:url.endsWith('/delete')?{...cfg,linked:false,guildId:null,channelId:null,generation:3}:cfg};
    return {ok:true,json:async()=>value}
  }}});
  vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
  const act=a=>vm.runInContext('discordNotificationAction('+JSON.stringify(a)+')',c);
+ const initial={ready:false,registrationReady:true,registration:'not_checked',registrationRetryAt:null,config:cfg};const registered={...initial,ready:true,registration:'registered'};
+ c.initial=initial;c.registered=registered;
+ vm.runInContext('discordNotice=initial',c);c.render();assert(paint.includes('Register /setup command'));assert(paint.includes('Privacy notice'));assert(paint.includes('https://console.pidailey.workers.dev/discord-privacy.html'));assert.match(paint,/data-discord-action="code" disabled/);
+ const beforeRegister=c.window.studioFetch;c.window.studioFetch=async(url,opts)=>{calls.push({url,body:opts.body?JSON.parse(opts.body):null});return {ok:true,json:async()=>registered}};c.confirm=()=>false;await act('register');assert.equal(calls.length,0);c.confirm=()=>true;await act('register');assert.deepEqual(calls,[{url:'/api/discord/notifications/register',body:{confirmed:true}}]);assert(paint.includes('Command verified. Generate a setup code next.'));assert.match(paint,/data-discord-action="register" disabled/);assert(!paint.match(/data-discord-action="code" disabled/));await act('register');assert.equal(calls.length,1);
+ for(const status of ['conflict','uncertain','blocked','registering','registered']){c.status={...initial,registration:status};vm.runInContext('discordNotice=status',c);await act('register');assert.equal(calls.length,1,status)}
+ c.status={...initial,registration:'rate_limited',registrationRetryAt:new Date(Date.now()+60000).toISOString()};vm.runInContext('discordNotice=status',c);await act('register');assert.equal(calls.length,1);
+ c.status={...initial,registration:'rate_limited',registrationRetryAt:new Date(Date.now()-1000).toISOString()};vm.runInContext('discordNotice=status',c);await act('register');assert.equal(calls.length,2);
+ c.accessMode='drive';c.data={role:'read_only',access:'drive',actorProfile:'fixture'};vm.runInContext('discordNotice=initial',c);c.render();assert(!paint.includes('Register /setup command'));await act('register');assert.equal(calls.length,2);
+ c.accessMode='owner';c.data={role:'full',access:'owner'};vm.runInContext('clearDiscordIdentity()',c);calls.length=0;c.window.studioFetch=beforeRegister;
+ assert(app.includes("'/api/discord/notifications/register'"));
+ console.log('PASS: explicit Full-only fixed /setup registration, safe command status/retry gate, privacy link, no implicit code or notification.');
+
  c.render();assert(paint.includes('Check notification setup'));assert.equal(calls.length,0);
  for(const role of ['none']){c.accessMode='drive';c.data={access:'drive',role:role,monitorAccess:role};c.render();assert(!paint.includes('Check notification setup'));await act('check')}
- assert.equal(calls.length,0);c.data={role:'read_only',access:'drive',actorProfile:'fixture'};const originalFetch=c.window.studioFetch;c.window.studioFetch=async(url,opts)=>{calls.push({url,body:opts.body||null});return {ok:true,json:async()=>({ready:true,config:{...cfg,guildId:null,channelId:null}})}};await act('check');assert(paint.includes('Linked channel'));assert(!paint.includes(cfg.channelId));const roCalls=calls.length;for(const a of ['code','apply','test','delete'])await act(a);assert.equal(calls.length,roCalls);calls.length=0;c.window.studioFetch=originalFetch;c.accessMode='owner';c.data={role:'full',access:'owner'};await act('check');assert(paint.includes('Linked channel'));assert.equal(calls[0].url,'/api/discord/notifications');assert.equal(calls[0].body,null);
+ assert.equal(calls.length,0);c.data={role:'read_only',access:'drive',actorProfile:'fixture'};const originalFetch=c.window.studioFetch;c.window.studioFetch=async(url,opts)=>{calls.push({url,body:opts.body||null});return {ok:true,json:async()=>({ready:true,registrationReady:true,registration:'registered',registrationRetryAt:null,config:{...cfg,guildId:null,channelId:null}})}};await act('check');assert(paint.includes('Linked channel'));assert(!paint.includes(cfg.channelId));const roCalls=calls.length;for(const a of ['code','apply','test','delete'])await act(a);assert.equal(calls.length,roCalls);calls.length=0;c.window.studioFetch=originalFetch;c.accessMode='owner';c.data={role:'full',access:'owner'};await act('check');assert(paint.includes('Linked channel'));assert.equal(calls[0].url,'/api/discord/notifications');assert.equal(calls[0].body,null);
  await act('code');assert(paint.includes(code));assert.deepEqual(calls.at(-1).body,{confirmed:true});assert(paint.includes('/setup'));
  visible=false;vm.runInContext('pauseInfraIdentity()',c);assert(!paint.includes(code));assert(!paint.includes(cfg.channelId));visible=true;
  await act('check');vm.runInContext("discordDraftCategories=['stage_completed'];discordDraftEnabled=true",c);await act('apply');assert.deepEqual(calls.at(-1),{url:'/api/discord/notifications/config',body:{confirmed:true,expectedGeneration:2,enabled:true,categories:['stage_completed']}});
  await act('test');assert(paint.includes('Test queued'));assert.deepEqual(calls.at(-1).body,{confirmed:true,expectedGeneration:2});
  await act('delete');assert(paint.includes('Stored notification setup deleted'));assert(!paint.includes(cfg.channelId));
- c.window.studioFetch=()=>new Promise(r=>resolveLate=r);const pending=act('check');assert(resolveLate);visible=false;vm.runInContext('pauseInfraIdentity()',c);resolveLate({ok:true,json:async()=>({ready:true,config:cfg})});await pending;assert(!paint.includes(cfg.channelId));
+ c.window.studioFetch=()=>new Promise(r=>resolveLate=r);const pending=act('check');assert(resolveLate);visible=false;vm.runInContext('pauseInfraIdentity()',c);resolveLate({ok:true,json:async()=>({ready:true,registrationReady:true,registration:'registered',registrationRetryAt:null,config:cfg})});await pending;assert(!paint.includes(cfg.channelId));
  assert(app.includes('if(b.dataset.discordAction)'));assert(app.includes('data-discord-action'));assert(app.includes('data-discord-category'));
  console.log('PASS: actual generated Discord notification controls Full/Read-only, explicit setup/code/category/test/delete, no polling, ephemeral state and late-response rejection.')
 }
@@ -636,7 +648,7 @@ console.log('PASS: account sync queues authoritative owner request; displays tru
 // remain transient, exactly bound to the action, with no dispatch on cancel,
 // expiry or role loss.
 {
- const body={profile:'fixture',mode:'none',revision:'a'.repeat(64),confirmed:true},path='/api/monitor-permissions',key='A'.repeat(43),salt='b'.repeat(64),challenge='C'.repeat(43),calls=[];
+ const body={confirmed:true},path='/api/discord/notifications/register',key='A'.repeat(43),salt='b'.repeat(64),challenge='C'.repeat(43),calls=[];
  const c=vm.createContext({accessMode:'drive',data:{access:'drive',role:'full',actorProfile:'fixture'},canPoll:()=>true,telemetryEpoch:1,crypto:globalThis.crypto,TextEncoder,btoa,Date,window:{studioFetch:async(url,opts)=>{calls.push([url,opts]);if(url.endsWith('/challenge'))return {ok:true,json:async()=>({challenge,salt,expiresAt:new Date(Date.now()+120000).toISOString()})};return {ok:true}}}});
  vm.runInContext(techCode+stepCode,c);c.syntheticKey=key;c.syntheticBody=body;c.syntheticPath=path;
  vm.runInContext('localProofDialog=async()=>syntheticKey',c);

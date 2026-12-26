@@ -12,6 +12,8 @@ import {policyReady,issueSetupCode,ownerNoticeConfig,updateNoticeConfig,queueNot
 export {DiscordSetup} from './discord-setup-entry.js';
 import {projectProviderObservations,PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES} from './provider-observations.js';
 import {readDriveStorageObservation} from './drive-storage-observations.js';
+import {registrationView,registerCommand} from './discord-command-registration.js';
+import {discordPrivacy} from './discord-privacy.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
@@ -421,7 +423,7 @@ async function processInbox(env){
  await db.prepare("INSERT OR IGNORE INTO sync_lock(id,holder,expires) VALUES(1,'',0)").run();
  const lock=await db.prepare('UPDATE sync_lock SET holder=?,expires=? WHERE id=1 AND expires<=?').bind(holder,exp,now()).run();
  if(!lock.meta?.changes)return;
- try{await processOne(env);if(discordNotificationsReady(env)&&Date.now()-started<105000){try{await drainNotice(db,env.DISCORD_IDENTITY,true,Date.now(),Date.now,async()=>Date.now()-started<105000&&!['near_limit','exhausted'].includes((await quotaStatus(db)).status))}catch{}}}finally{await db.prepare('UPDATE sync_lock SET holder=?,expires=0 WHERE id=1 AND holder=?').bind('',holder).run()}
+ try{await processOne(env);if(discordNotificationsReady(env)&&Date.now()-started<105000&&(await registrationView(env)).ready){try{await drainNotice(db,env.DISCORD_IDENTITY,true,Date.now(),Date.now,async()=>Date.now()-started<105000&&!['near_limit','exhausted'].includes((await quotaStatus(db)).status))}catch{}}}finally{await db.prepare('UPDATE sync_lock SET holder=?,expires=0 WHERE id=1 AND holder=?').bind('',holder).run()}
 }
 async function processOne(env){
  const db=env.DB,t=iso(),stale=new Date(Date.now()-10*60000).toISOString();
@@ -783,16 +785,27 @@ async function technicalKeyRoute(req,env,path,actor,canonical){
 
 // Notification channel management is not a delegated technical role.
 const discordNotificationsReady=env=>policyReady(env)&&!!env.DISCORD_IDENTITY&&typeof env.DISCORD_IDENTITY.notify==='function';
-const discordNotificationRoutes=new Set(['/api/discord/notifications','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/test','/api/discord/notifications/delete']);
+const discordNotificationRoutes=new Set(['/api/discord/notifications','/api/discord/notifications/register','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/test','/api/discord/notifications/delete']);
 async function discordNotificationApi(req,env,path,ownerId){
- const u=new URL(req.url),db=env.DB,ready=discordNotificationsReady(env);
+ const u=new URL(req.url),db=env.DB;
  if(u.origin!==CONSOLE_BROWSER_ORIGIN||u.search)return denied(403);
+ const state=await registrationView(env),ready=state.ready;
  if(path==='/api/discord/notifications'&&req.method==='GET'){
-  const config=await ownerNoticeConfig(db,ownerId);return config?json({ready,config}):denied();
+  const config=await ownerNoticeConfig(db,ownerId);return config?json({...state,config}):denied();
  }
  if(req.method!=='POST'||!sameOrigin(req)||path==='/api/discord/notifications')return denied(403);
  if(req.headers.get('content-type')?.split(';')[0].trim()!=='application/json')return denied(400);
  const body=await smallBody(req,512);if(!body||typeof body!=='object'||Array.isArray(body)||body.confirmed!==true)return denied(400);
+ if(path.endsWith('/register')){
+  if(Object.keys(body).length!==1)return denied(400);
+  if(!state.registrationReady)return json({error:'Discord command registration is not configured'},503);
+  if(['near_limit','exhausted'].includes((await quotaStatus(db)).status))return json({error:'Deferred to protect the Cloudflare quota'},503);
+  const result=await registerCommand(env,ownerId);
+  if(result.status===403)return denied(403);
+  if(result.status===429)return json({error:'Discord provider cooldown is active'},429);
+  const next=await registrationView(env),config=await ownerNoticeConfig(db,ownerId);
+  return config?json({...next,config},result.status):denied();
+ }
  if(path.endsWith('/code')){
   if(Object.keys(body).length!==1)return denied(400);
   if(!ready)return json({error:'Discord setup is not enabled'},503);
@@ -806,7 +819,7 @@ async function discordNotificationApi(req,env,path,ownerId){
  }
  const ok=path.endsWith('/delete')?await deleteNoticeData(db,ownerId,body):await updateNoticeConfig(db,ownerId,body,ready);
  if(!ok)return json({error:'Setup changed, authorization unavailable, or a delivery is in flight. Check status.'},409);
- const config=await ownerNoticeConfig(db,ownerId);return config?json({ready,config}):denied();
+ const config=await ownerNoticeConfig(db,ownerId);return config?json({...await registrationView(env),config}):denied();
 }
 // The Discord credential remains exclusively in the private named Worker.
 // A single exact owner-confirmed attempt consumes a durable rolling cooldown;
@@ -878,6 +891,7 @@ export default {
  async fetch(req,env,ctx){
   try{
    const url=new URL(req.url),path=url.pathname;
+   if(path==='/discord-privacy.html')return discordPrivacy(req);
    if(path==='/hooks/github')return await receiveGithub(req,env,ctx);
    const origin=req.headers.get('origin'),pages=origin===PAGE_ORIGIN;
    if(pages){

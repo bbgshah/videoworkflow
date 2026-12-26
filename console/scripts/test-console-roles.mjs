@@ -90,9 +90,10 @@ raw.prepare('UPDATE drive_access_keys SET created=? WHERE profile=?').run('repla
 const app='123456789012345678',guild='123456789012345679',channel='123456789012345680';
 const signing=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']);
 env.DISCORD_APPLICATION_ID=app;env.DISCORD_PUBLIC_KEY=Buffer.from(await crypto.subtle.exportKey('raw',signing.publicKey)).toString('hex');
-env.DISCORD_NOTIFICATION_POLICY_READY='true';env.DISCORD_INTERACTIONS_READY='true';env.DISCORD_IDENTITY={notify:async()=>{throw Error('No real sends in fixture')}};
+env.DISCORD_NOTIFICATION_POLICY_READY='true';env.DISCORD_INTERACTIONS_READY='true';env.DISCORD_IDENTITY={registerSetupCommand:async()=>({status:'registered'}),notify:async()=>{throw Error('No real sends in fixture')}};
 const signed=async(code,n)=>{const t=String(epoch()),data={application_id:app,version:1,type:2,id:'123456789012345'+n,guild_id:guild,channel_id:channel,channel:{id:channel,type:0},context:0,authorizing_integration_owners:{'0':guild},member:{permissions:'32'},app_permissions:'3072',data:{type:1,name:'setup',options:[{name:'code',type:3,value:code}]}};const bytes=new TextEncoder().encode(JSON.stringify(data)),sig=Buffer.from(await crypto.subtle.sign('Ed25519',signing.privateKey,Buffer.concat([Buffer.from(t),bytes]))).toString('hex');return [bytes,sig,t]};
-const discordPath='/api/discord/notifications/code',setupBody={confirmed:true};
+const discordPath='/api/discord/notifications/code',setupBody={confirmed:true},registrationPath='/api/discord/notifications/register';
+let registrationCode=await step(registrationPath,setupBody);assert.equal((await finish(registrationPath,setupBody,registrationCode)).status,200);
 code=await step(discordPath,setupBody);let setupCode=await finish(discordPath,setupBody,code);assert.equal(setupCode.status,200);let setupValue=(await setupCode.json()).code;
 const setup=new DiscordSetup({},env);role(A,'read_only');assert.equal(await setup.accept(...await signed(setupValue,701)),'denied');
 role(A,'full');code=await step(discordPath,setupBody);setupCode=await finish(discordPath,setupBody,code);assert.equal(setupCode.status,200);setupValue=(await setupCode.json()).code;

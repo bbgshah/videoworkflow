@@ -88,7 +88,7 @@ function technicalLabel(id){return technicalAccounts().find(x=>x.id===id)?.label
 function monitorNativeAccess(){return monitorAccess()}
 function clearDeniedTelemetry(){clearProviderTelemetry();lastInfraPoll=Date.now();lastNativePoll=Date.now();infraError='Monitor authorization temporarily unavailable. Sign in or refresh access.';if(['cloudflare','api'].includes(tab))render()}
 function monitorPermissionFailure(status){return [401,403,503].includes(status)}
-const stepUpPaths=new Set(['/api/monitor-permissions','/api/drive-key/lifecycle','/api/drive-key/rotate','/api/security/revoke','/api/security/recover-owner','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/delete']);
+const stepUpPaths=new Set(['/api/monitor-permissions','/api/drive-key/lifecycle','/api/drive-key/rotate','/api/security/revoke','/api/security/recover-owner','/api/discord/notifications/register','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/delete']);
 let stepUpCancel=null,stepUpBusy=false;
 function cancelStepUp(){if(stepUpCancel)stepUpCancel()}
 function localProofDialog(master=false){
@@ -250,7 +250,7 @@ function clearDiscordIdentity(){
 }
 function discordIdentityCard(){
  if(!monitorAccess())return '';
- const usage='<p class="meta">Native Discord API usage: unavailable.</p>'+usageDashboardLink('https://discord.com/developers/applications','Discord developer portal');
+ const usage='<p class="meta">Native Discord API usage: unavailable.</p>'+usageDashboardLink('https://discord.com/developers/applications','Discord developer portal')+usageDashboardLink('https://console.pidailey.workers.dev/discord-privacy.html','Privacy notice');
  if(!technicalWrite())return card('Discord',usage+discordNotificationControls(),'span12');
  const d=discordIdentity,health={not_configured:'Private bot secret or verifier is not configured.',authorization_failed:'Discord rejected authentication. Reset the token and update the private Worker secret.',rate_limited:'Discord rate-limited the verification. Try again later.',cooldown:'Wait at least one minute between verification attempts.',deferred_quota:'Deferred to protect the Cloudflare quota.',invalid_identity_response:'Discord did not return a valid bot identity.',unavailable:'Verification unavailable. Try again later.'};
  const status=discordIdentityBusy?'Verifying bot identity…':d?.ok===true&&canPoll()?'Verified bot: '+d.username+' · ID '+d.id:d?.health?health[d.health]||health.unavailable:'No verification in this view.';
@@ -268,6 +268,14 @@ async function verifyDiscordBot(){
  }catch{if(owns())discordIdentity={ok:false,health:'unavailable'}}
  finally{if(owns()){discordIdentityBusy=false;render()}}
 }
+const discordRegistrationLabels={not_checked:'Not registered yet',registered:'Registered',conflict:'Existing command conflicts with this setup',uncertain:'Registration uncertain; do not retry blindly',blocked:'Registration blocked',rate_limited:'Rate limited',unavailable:'Registration unavailable',registering:'Registration pending verification'};
+function discordRegistrationRetry(v){return typeof v==='string'&&Number.isFinite(Date.parse(v))?Date.parse(v):null}
+function discordCanRegister(d){
+ if(!technicalWrite()||d?.registrationReady!==true)return false;
+ if(d.registration==='not_checked')return true;
+ const at=discordRegistrationRetry(d.registrationRetryAt);
+ return ['rate_limited','unavailable'].includes(d.registration)&&at!==null&&at<=Date.now()
+}
 function discordNotificationControls(){
  if(!technicalRead())return '';
  const d=canPoll()?discordNotice:null,c=d?.config,code=canPoll()&&discordSetupCode&&Date.parse(discordSetupCode.expiresAt)>Date.now()?discordSetupCode:null;
@@ -276,15 +284,19 @@ function discordNotificationControls(){
  let out='<div class="rule"></div><h3>Notifications</h3><p class="meta">Use the one-time setup code in the desired Discord server text channel. Notifications remain off until you enable specific categories. No message history, account identities or private workflow details are read or sent.</p>'+btn('check','Check notification setup');
  if(discordNoticeMessage)out+='<p role="status" aria-live="polite">'+esc(discordNoticeMessage)+'</p>';
  if(!c)return out+'<p class="small">Check the saved configuration first. No automatic Discord request is made.</p>';
- out+='<p class="meta">'+(ready?'Signed setup is available.':'Setup unavailable until the signed interaction endpoint and policy are configured.')+'</p>';
- out+=btn('code','Generate setup code',!ready);
+  const registration=d?.registration,registered=registration==='registered',retryAt=discordRegistrationRetry(d?.registrationRetryAt);
+ out+='<div class="row"><strong>/setup command</strong>'+pill(registered?'ok':'warning',discordRegistrationLabels[registration]||'Not verified')+'</div>';
+ if(retryAt!==null&&retryAt>Date.now())out+='<p class="small">Retry after '+esc(fmt(retryAt))+'</p>';
+ if(technicalWrite())out+=btn('register','Register /setup command',!discordCanRegister(d));
+ out+='<p class="meta">'+(ready&&registered?'Command verified. Generate a code, then run /setup in your intended Discord server channel.':d?.registrationReady===true?'Register and verify the command before generating a code.':'Setup unavailable until the signed interaction endpoint and policy are configured.')+'</p>';
+ out+=btn('code','Generate setup code',!ready||!registered);
  if(code)out+='<div class="notice"><p>Run <strong>/setup</strong> in the intended server text channel and enter this one-time code:</p><p class="mono"><strong>'+esc(code.code)+'</strong></p><p class="small">Expires '+esc(fmt(code.expiresAt))+'; shown only in this view. Do not share it.</p></div>';
  if(linked){
   out+='<div class="task"><strong>Linked channel</strong>'+(technicalWrite()?'<p class="small">Server ID '+esc(c.guildId)+' · Channel ID '+esc(c.channelId)+'</p>':'')+pill(c.enabled?'ok':'warning',c.enabled?'Notifications enabled':'Notifications off')+'</div><p class="meta">Choose generic event notices to send to this channel. Existing events are not replayed.</p>';
   out+=Object.entries(discordCategoryLabels).map(([k,label])=>'<label class="row"><span>'+esc(label)+'</span><input type="checkbox" data-discord-category="'+k+'" '+(discordDraftCategories.includes(k)?'checked ':'')+disabled+'></label>').join('');
   out+='<label class="row"><span>Enable notifications for selected categories</span><input type="checkbox" id="discord-notice-enabled" '+(discordDraftEnabled?'checked ':'')+disabled+'></label>';
   out+=btn('apply','Apply notification settings',discordDraftEnabled&&(!ready||!discordDraftCategories.length))+btn('test','Send test notification',!ready);
- }else out+='<p class="small">No channel linked yet. Generate a fresh code and use /setup in the desired channel.</p>';
+ }else out+='<p class="small">No channel linked yet.</p>';
  if(c.cooldownUntil)out+='<p class="small">Provider cooldown until '+esc(fmt(c.cooldownUntil))+'</p>';
  const totals=c.last30Days||{};
  out+='<p class="small">Last 30 days in the local journal: '+['accepted','pending','sending','uncertain','failed','cancelled'].map(k=>esc(nfmt(totals[k]))+' '+esc(k)).join(' · ')+'. Accepted means Discord accepted the message, not that anyone read it.</p>';
@@ -293,14 +305,16 @@ function discordNotificationControls(){
 }
 function validDiscordConfig(response){
  const c=response?.config,validId=v=>typeof v==='string'&&/^[1-9][0-9]{16,19}$/.test(v);
- return typeof response?.ready==='boolean'&&c&&Number.isSafeInteger(c.generation)&&c.generation>0&&typeof c.linked==='boolean'&&typeof c.enabled==='boolean'&&(!c.linked||(technicalWrite()?validId(c.guildId)&&validId(c.channelId):c.guildId===null&&c.channelId===null))&&Array.isArray(c.categories)&&c.categories.every(k=>Object.hasOwn(discordCategoryLabels,k))&&new Set(c.categories).size===c.categories.length
+ return typeof response?.ready==='boolean'&&typeof response.registrationReady==='boolean'&&Object.hasOwn(discordRegistrationLabels,response.registration)&&(!response.ready||response.registrationReady&&response.registration==='registered')&&(response.registrationRetryAt===null||response.registrationRetryAt===undefined||discordRegistrationRetry(response.registrationRetryAt)!==null)&&c&&Number.isSafeInteger(c.generation)&&c.generation>0&&typeof c.linked==='boolean'&&typeof c.enabled==='boolean'&&(!c.linked||(technicalWrite()?validId(c.guildId)&&validId(c.channelId):c.guildId===null&&c.channelId===null))&&Array.isArray(c.categories)&&c.categories.every(k=>Object.hasOwn(discordCategoryLabels,k))&&new Set(c.categories).size===c.categories.length
 }
 async function discordNotificationAction(action){
  if(!technicalRead()||action!=='check'&&!technicalWrite()||tab!=='api'||!canPoll()||discordNoticeBusy)return;
  const d=discordNotice,c=d?.config,ready=d?.ready===true;
  let path='/api/discord/notifications',body=null;
- if(action==='code'){
-  if(!ready)return;path+='/code';body={confirmed:true}
+ if(action==='register'){
+  if(!discordCanRegister(d)||!confirm('Register the single /setup command for this Discord application? No channel is linked and no notification is sent.'))return;path+='/register';body={confirmed:true}
+ }else if(action==='code'){
+  if(!ready||d?.registration!=='registered')return;path+='/code';body={confirmed:true}
  }else if(action==='apply'){
   if(!c?.linked||discordDraftEnabled&&(!ready||!discordDraftCategories.length))return;
   if(!confirm(discordDraftEnabled?'Enable selected generic workflow notices in channel '+c.channelId+'? This allows future automatic project notifications.':'Disable notification delivery?'))return;
@@ -327,7 +341,7 @@ async function discordNotificationAction(action){
   }else{
    if(!validDiscordConfig(value))throw Error('Invalid setup status');
    discordNotice=value;discordDraftEnabled=value.config.enabled;discordDraftCategories=[...value.config.categories];
-   discordNoticeMessage=action==='delete'?'Stored notification setup deleted.':action==='apply'?'Notification settings saved.':'Saved notification setup checked.'
+   discordNoticeMessage=action==='register'?(value.registration==='registered'?'Command verified. Generate a setup code next.':discordRegistrationLabels[value.registration]||'Registration not confirmed.'):action==='delete'?'Stored notification setup deleted.':action==='apply'?'Notification settings saved.':'Saved notification setup checked.'
   }
  }catch{if(owns()){discordNotice=null;discordSetupCode=null;discordNoticeMessage='Setup unavailable. Check status before retrying.'}}
  finally{if(owns()){discordNoticeBusy=false;render()}}
