@@ -211,18 +211,20 @@ const composio=async(url,opts)=>{
  }
  const rest=result=>ok({success:true,result});
  if(tool==='CLOUDFLARE_QUERY_GRAPHQL_ANALYTICS'){if(args.query.includes('scriptName:'))assert(args.query.includes('scriptName:"console"'));
-  if(args.query.includes('d1Analytics'))return ok({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
+  if(args.query.includes('d1Analytics'))return ok(d1Payload());
   return ok({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:workerGroups??[{sum:{requests:10,errors:0,subrequests:1},quantiles:{cpuTimeP50:1000,cpuTimeP99:2000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
  if(tool==='CLOUDFLARE_LIST_WORKERS')return rest([{name:'console',subdomain:{}}]);
- if(tool==='CLOUDFLARE_LIST_D1_DATABASES')return rest([{uuid:'db'}]);
- if(tool==='CLOUDFLARE_GET_D1_DATABASE')return rest({uuid:'db',name:'DB',file_size:147456,num_tables:12,running_in_region:'APAC'});
+ if(tool==='CLOUDFLARE_LIST_D1_DATABASES')return rest(d1Sizes.map((_,i)=>({uuid:'db'+i})));
+ if(tool==='CLOUDFLARE_GET_D1_DATABASE')return rest({uuid:args.database_id,name:'DB',file_size:d1Sizes[Number(args.database_id.slice(2))],num_tables:12,running_in_region:'APAC'});
  if(tool==='CLOUDFLARE_LIST_WORKER_DEPLOYMENTS'){assert.equal(args.script_name,'console');return rest({deployments:[]})}
  if(tool==='CLOUDFLARE_MANAGE_WORKER_SCHEDULES'){assert.equal(args.script_name,'console');assert(!('schedules' in args));return rest({schedules:[{cron:'*/2 * * * *'}]})}
  if(tool==='CLOUDFLARE_GET_ACCOUNT_BUILD_LIMITS')return rest({has_reached_build_minutes_limit:false});
  throw Error('Unexpected tool '+tool);
 };
 let workerGroups;
+let d1Sizes=[147456],d1Days=[],d1AccountsOverride=null;
+const d1Payload=()=>({errors:null,data:{viewer:{accounts:d1AccountsOverride??[{d1AnalyticsAdaptiveGroups:d1Days}]}}});
 const d=await driveReconcile(privateEnv,[data],composio);assert.equal(d.roster.length,1);assert.equal(d.drives[0].files.length,2);
 sharedRoot=true;const shared=await driveReconcile(privateEnv,[data],composio);assert.equal(shared.failed,1);assert.equal(shared.drives.length,0);sharedRoot=false;
 driveFailed=true;const partial=await driveReconcile(privateEnv,[data],composio);assert.equal(partial.roster.length,1);assert.equal(partial.drives.length,0);assert.equal(partial.failed,1);
@@ -238,13 +240,14 @@ const direct=async(url,opts)=>{
  const rest=result=>fake({success:true,result});
  if(u.pathname==='/client/v4/graphql'){
   assert.equal(opts.method,'POST');const {query,variables}=JSON.parse(opts.body);assert.equal(variables.a,accountId);assert(query.startsWith('query '));if(query.includes('scriptName:'))assert(query.includes('scriptName:"console"'));
-  if(query.includes('d1Analytics'))return fake({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
+  if(query.includes('d1Analytics'))return fake(d1Payload());
   return fake({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:workerGroups??[{sum:{requests:25,errors:1,subrequests:2},quantiles:{cpuTimeP50:3000,cpuTimeP99:5000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
  assert.equal(opts.method,'GET');assert(!opts.body);assert(u.pathname.startsWith(root+'/'));
  if(u.pathname===root+'/workers/workers')return rest([{name:'console',subdomain:{}}]);
- if(u.pathname===root+'/d1/database')return rest([{uuid:dbId}]);
- if(u.pathname===root+'/d1/database/'+dbId)return rest({uuid:dbId,name:'DB',file_size:147456,running_in_region:'APAC'});
+ const ids=d1Sizes.map((_,i)=>dbId.slice(0,-2)+String(i).padStart(2,'0'));
+ if(u.pathname===root+'/d1/database')return rest(ids.map(uuid=>({uuid})));
+ if(ids.some(id=>u.pathname===root+'/d1/database/'+id)){const id=u.pathname.split('/').at(-1);return rest({uuid:id,name:'DB',file_size:d1Sizes[ids.indexOf(id)],running_in_region:'APAC'})}
  if(u.pathname===root+'/workers/scripts/console/deployments')return rest({deployments:[]});
  if(u.pathname===root+'/workers/scripts/console/schedules')return rest({schedules:[{cron:'*/2 * * * *'}]});
  if(u.pathname===root+'/builds/account/limits')return rest({has_reached_build_minutes_limit:false});
@@ -283,6 +286,23 @@ for(const [groups,expected] of [
 }
 workerGroups=undefined;
 console.log('PASS: Cloudflare direct and Composio fallback missing/invalid groups stay unknown, measured zero preserved in shared projection; no invented traffic.');
+// Missing or malformed D1 sizes cannot be silently added as zero/offsets.
+for(const [sizes,want,items] of [[[0],0,[0]],[[147456,2],147458,[147456,2]],[[147456,null],null,[147456,null]],[[147456,undefined],null,[147456,null]],[[147456,-1],null,[147456,null]],[[147456,'2'],null,[147456,null]],[[],0,[]]]){
+ d1Sizes=sizes;
+ for(const [sourceEnv,fetcher] of [[directEnv,direct],[privateEnv,composio]]){
+  const observation=await cloudflareReconcile(sourceEnv,fetcher);
+  assert.equal(observation.d1.storageBytes,want);assert.deepEqual(observation.d1.items.map(x=>x.storageBytes),items);
+  const projected=projectCloudflare({payload:JSON.stringify(observation),updated:observation.checkedAt});assert.equal(projected.d1.storageBytes,want);assert.deepEqual(projected.d1.items.map(x=>x.storageBytes),items);
+ }
+}
+d1Sizes=[147456];d1Days=[{dimensions:{date:'2026-12-25',databaseId:'db0'},sum:{readQueries:0,writeQueries:'3',rowsRead:-1,rowsWritten:4,unexpected:7},quantiles:{queryBatchTimeMsP90:'9'}}];
+for(const [sourceEnv,fetcher] of [[directEnv,direct],[privateEnv,composio]]){
+ const observation=await cloudflareReconcile(sourceEnv,fetcher),{date,database,...metrics}=observation.d1.days[0];
+ assert.deepEqual(metrics,{readQueries:0,writeQueries:null,rowsRead:null,rowsWritten:4,p90Ms:null});
+ d1AccountsOverride=[{d1AnalyticsAdaptiveGroups:[]},{d1AnalyticsAdaptiveGroups:[]}];
+ await assert.rejects(cloudflareReconcile(sourceEnv,fetcher),/Incomplete Cloudflare inventory/);d1AccountsOverride=null;
+}
+d1Days=[];console.log('PASS: D1 missing or invalid sizes remain unknown, true zero retained, numeric metrics bounded and ambiguous GraphQL account rejected.');
 
 await assert.rejects(cloudflareReconcile(directEnv,async()=>fake({error:'denied'},403)),/Provider returned HTTP 403/);
 

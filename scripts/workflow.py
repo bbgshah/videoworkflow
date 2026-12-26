@@ -873,7 +873,22 @@ def main(argv=None):
             if ref: r.state["reference"] = ref
             if r.modern() and "05-reference" in r.steps and not ref:
                 r.state["steps"]["05-reference"] = {"state":"skipped","updated":now().isoformat(),"note":"No reference link supplied"}
-            r.arts = {"artifacts": []}; jdump(r.dir / "artifacts.json", r.arts); r.save("init"); print(r.dir); return 0
+            # Reserve only after every input/creative choice is validated.
+            # The earlier existence check is advisory: another initializer may
+            # have created this ID in the meantime. Never overwrite its state.
+            try:
+                r.dir.mkdir(parents=True, exist_ok=False)
+            except FileExistsError:
+                raise Err("run exists") from None
+            except OSError:
+                raise Err("cannot reserve run directory") from None
+            try:
+                r.arts = {"artifacts": []}
+                jdump(r.dir / "artifacts.json", r.arts)
+                r.save("init")
+            except (OSError, Err, ValueError, TypeError, KeyError):
+                raise Err("run initialization incomplete; preserve the reserved directory and reconcile before retrying") from None
+            print(r.dir); return 0
         r.load()
         rev = getattr(x, "expect_revision", None)
         lock = r.dir / ".lock"

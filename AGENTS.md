@@ -47,7 +47,7 @@ Before Short/Video 09 claim/render, Muse asks Internal Hardware (Muse sandbox) o
 
 No media commits except small JPEGs in `runs/<run>/preview/`. Everyone including Muse uses Composio Drive: resolve connected account's private My Drive `subhajit-workflow` root by ID; find/create its exact `<run-id>/` child by ID for all new workflow files. No loose uploads/other accounts' folders. Share authorized individual media only as “Anyone with the link: Viewer”. Producer fixes inaccessible links; never guess content.
 
-Never share root or read its single private sign-in key `subhajit-workflow/key.subhajitkey` for production, commit/share/move key or change permissions. Owner deletion: coordinator verifies GitHub deletion and folder identity, trashes only exact managed run subfolder per connected account. No permanent deletion or unrelated trash; no legacy moves without specific authorization.
+Never share root or read its single managed private sign-in key `subhajit-workflow/auth.subhajitkey` for production, commit/share/move key or change permissions. Previously downloaded legacy `key.subhajitkey` copies are compatibility sign-in files, not another managed Drive key. Owner deletion: coordinator verifies GitHub deletion and folder identity, trashes only exact managed run subfolder per connected account. No permanent deletion or unrelated trash; no legacy moves without specific authorization.
 
 ## Reference studies
 

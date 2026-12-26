@@ -3,7 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync,readdirSync} from 'node:fs';
 import worker,{DiscordSetup} from '../worker/index.js';
 import {applyRoster,ingest} from '../worker/studio.js';
-import {DELEGATED_CLAIM_SQL,DELEGATED_PREAPPLY_SQL,DELEGATED_RESOLVE_SQL,delegatedRequestGuard,cancelInvalidDelegatedRequests,pruneExpiredRateBuckets} from '../worker/console-roles.js';
+import {DELEGATED_CLAIM_SQL,DELEGATED_PREAPPLY_SQL,DELEGATED_RESOLVE_SQL,delegatedRequestGuard,cancelInvalidDelegatedRequests,pruneExpiredSessions,pruneExpiredRateBuckets} from '../worker/console-roles.js';
 const raw=new DatabaseSync(':memory:');
 for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 let beforeRun,beforeRead;
@@ -122,4 +122,55 @@ migrationFixture.exec(readFileSync(new URL('../migrations/0015_console_roles.sql
 // Expired rate rows only; current and previous bucket preserved.
 const bucket=Math.floor(Date.now()/600000);raw.prepare('INSERT INTO auth_rate VALUES(?,?,?)').run('old-fixture',bucket-2,8);raw.prepare('INSERT INTO auth_rate VALUES(?,?,?)').run('previous-fixture',bucket-1,8);raw.prepare('INSERT INTO auth_rate VALUES(?,?,?)').run('current-fixture',bucket,8);await pruneExpiredRateBuckets(DB);
 assert.equal(raw.prepare("SELECT COUNT(*) n FROM auth_rate WHERE id='old-fixture'").get().n,0);assert.equal(raw.prepare("SELECT COUNT(*) n FROM auth_rate WHERE id IN ('previous-fixture','current-fixture')").get().n,2);
+// Daily expiry maintenance: exact cutoff, bounded indexed batches and the
+// existing session deletion trigger scopes. Independent in-memory fixture.
+{
+ const expireDb=new DatabaseSync(':memory:');
+ expireDb.exec('PRAGMA foreign_keys=ON');
+ for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())expireDb.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+ const bound={prepare(sql){const p=expireDb.prepare(sql);return {bind(...args){return {run:async()=>({meta:p.run(...args)})}}}},batch:async items=>{expireDb.exec('BEGIN');try{const out=[];for(const i of items)out.push(await i.run());expireDb.exec('COMMIT');return out}catch(e){expireDb.exec('ROLLBACK');throw e}}};
+ const cutoff=1800000000,profile='googledrive_expiry_fixture',email='expiry@example.test',generation='fixture-generation',stamp='2026-01-01T00:00:00Z';
+ expireDb.prepare('INSERT INTO drive_profiles(id,email,payload,updated,active) VALUES(?,?,?,?,1)').run(profile,email,'{}',stamp);
+ expireDb.prepare('INSERT INTO drive_access_keys(profile,email,verifier,folder_id,key_file_id,created) VALUES(?,?,?,?,?,?)').run(profile,email,'fixture-verifier','fixture-folder','fixture-file',generation);
+ expireDb.prepare('INSERT INTO monitor_permissions(profile,email,mode,updated) VALUES(?,?,?,?)').run(profile,email,'full',stamp);
+ for(let i=0;i<101;i++){
+  expireDb.prepare('INSERT INTO owner_sessions VALUES(?,?)').run('m-exp-'+i,cutoff-100+i);
+  expireDb.prepare('INSERT INTO drive_access_sessions VALUES(?,?,?,?,?)').run('d-exp-'+i,profile,email,generation,cutoff-100+i);
+ }
+ expireDb.prepare('INSERT INTO owner_sessions VALUES(?,?)').run('m-live',cutoff+1);
+ expireDb.prepare('INSERT INTO drive_access_sessions VALUES(?,?,?,?,?)').run('d-live',profile,email,generation,cutoff+1);
+ for(const [scope,id] of [['owner','m-exp-0'],['owner','m-live'],['drive','d-exp-0'],['drive','d-live']]){
+  const fk=scope==='owner'?'owner_id':'drive_id';
+  expireDb.prepare('INSERT INTO session_info(display_id,'+fk+',first_seen,last_seen) VALUES(?,?,?,?)').run(id,id,cutoff-200,cutoff-100);
+  expireDb.prepare('INSERT INTO push_subscriptions(id,actor,endpoint,p256dh,auth,created,updated) VALUES(?,?,?,?,?,?,?)').run(id,(scope==='owner'?'console-master:':'console-delegated:')+id,'fixture-endpoint','fixture-p256dh','fixture-auth',stamp,stamp);
+ }
+ expireDb.prepare('INSERT INTO push_subscriptions(id,actor,endpoint,p256dh,auth,created,updated) VALUES(?,?,?,?,?,?,?)').run('site','site-fixture','fixture','fixture','fixture',stamp,stamp);
+ expireDb.prepare("INSERT INTO push_deliveries(event_id,subscription_id,payload,status,next_attempt,updated) VALUES('accepted-fixture','d-exp-0','{}','accepted',?,?)").run(stamp,stamp);
+ expireDb.prepare("INSERT INTO push_deliveries(event_id,subscription_id,payload,status,next_attempt,updated) VALUES('pending-fixture','d-live','{}','pending',?,?)").run(stamp,stamp);
+ for(const [id,state,actor] of [['expired-pending','pending','d-exp-0'],['live-pending','pending','d-live'],['expired-applying','applying','d-exp-0']]){
+  expireDb.prepare('INSERT INTO requests(id,actor,profile,run,revision,kind,value,status,created,updated,actor_session) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,'fixture',profile,'',0,'refresh','accounts',state,stamp,stamp,actor);
+ }
+ expireDb.prepare("INSERT INTO console_stepup(id,session_id,profile,key_created,role_updated,action,payload_hash,expires) VALUES('valid-proof','d-live',?,?,?,'/api/security/revoke','fixture-hash',?)").run(profile,generation,stamp,cutoff+120);
+ await assert.rejects(pruneExpiredSessions(bound,NaN),/Invalid session cleanup time/);
+ const count=table=>expireDb.prepare('SELECT COUNT(*) n FROM '+table).get().n;
+ await pruneExpiredSessions(bound,cutoff*1000);
+ assert.equal(count('owner_sessions'),2);assert.equal(count('drive_access_sessions'),2);
+ assert(expireDb.prepare("SELECT 1 FROM owner_sessions WHERE id='m-exp-100'").get());
+ assert(expireDb.prepare("SELECT 1 FROM drive_access_sessions WHERE id='d-exp-100'").get());
+ assert.equal(count('session_info'),2);
+ for(const id of ['m-exp-0','d-exp-0'])assert.equal(expireDb.prepare('SELECT active FROM push_subscriptions WHERE id=?').get(id).active,0);
+ for(const id of ['m-live','d-live','site'])assert.equal(expireDb.prepare('SELECT active FROM push_subscriptions WHERE id=?').get(id).active,1);
+ assert.equal(expireDb.prepare("SELECT status FROM requests WHERE id='expired-pending'").get().status,'cancelled');
+ assert.equal(expireDb.prepare("SELECT status FROM requests WHERE id='live-pending'").get().status,'pending');
+ assert.equal(expireDb.prepare("SELECT status FROM requests WHERE id='expired-applying'").get().status,'applying');
+ assert.equal(expireDb.prepare("SELECT status FROM push_deliveries WHERE event_id='accepted-fixture'").get().status,'accepted');
+ assert.equal(expireDb.prepare("SELECT status FROM push_deliveries WHERE event_id='pending-fixture'").get().status,'pending');
+ assert.equal(count('drive_access_keys'),1);assert.equal(count('monitor_permissions'),1);
+ assert(expireDb.prepare("SELECT 1 FROM console_stepup WHERE id='valid-proof' AND session_id='d-live'").get());
+ await pruneExpiredSessions(bound,cutoff*1000);assert.equal(count('owner_sessions'),1);assert.equal(count('drive_access_sessions'),1);
+ const before=expireDb.prepare('SELECT total_changes() n').get().n;
+ await pruneExpiredSessions(bound,cutoff*1000);assert.equal(expireDb.prepare('SELECT total_changes() n').get().n,before);
+ expireDb.close();
+ console.log('PASS bounded expired-session cleanup, exact cutoff, valid-session/step-up preservation, scoped trigger and accepted-history retention.');
+}
 console.log('PASS unified roles: exact scoped dashboards, Full privilege proof binding/replay/expiry/downgrade, master CAS and session isolation, dual cookies, delegated request atomic claim/expiry/target fences, bounded rate retention; no live provider operations.');

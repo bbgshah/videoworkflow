@@ -10,7 +10,7 @@ these from a deployment environment.
 Use the current Git blob hashes and open only the files for the requested change.
 - Canonical Console, legacy redirect and retired Pages fixtures: [pages-alias/README.md](pages-alias/README.md).
 - Sign-in, Drive key picker, session or API access: `worker/index.js`, `scripts/test-access.mjs` and `scripts/test-ui.mjs`; `scripts/build-pages.mjs` for the static lock page.
-- Authenticated Console browser behavior: `worker/studio-client.js`; layout and style: `worker/studio-page.js` and `worker/studio-style.js`; static brand assets: `worker/studio-assets.js` (do not read huge asset literals for ordinary UI tasks). Use `worker/studio.js` only for its server routes, workspace data projection and push/MCP logic, with relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner chose the direct birthday link. The new Console hostname is distinct from the birthday origin; historical GitHub browser credentials may remain on devices at the old, no-longer-controlled hostname. Preserve the fixed link, no opener/referrer or credential parameters. See the linked docs.
+- Authenticated Console browser behavior: `worker/studio-client.js`; layout and style: `worker/studio-page.js` and `worker/studio-style.js`; static brand assets: `worker/studio-assets.js` (do not read huge asset literals for ordinary UI tasks). Use `worker/studio.js` only for its server routes, workspace data projection and push/MCP logic, with relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner chose the direct birthday link. The new Console hostname is distinct from the birthday origin; historical GitHub browser credentials may remain on devices; the restored redirect does not inspect or revoke them. Preserve the fixed link, no opener/referrer or credential parameters. See the linked docs.
 - Account provisioning or rotation: `scripts/drive_onboarding.py` or `scripts/drive_rotation.py`, matching Python tests, and [sync/access docs](../docs/console-sync.md). The canonical managed filename is `auth.subhajitkey`; .txt remains rejected.
 - Native sync, reliability or mail: `worker/native-sync.js`, relevant `scripts/test-native-sync.mjs` / `scripts/test-reliability.mjs`, or `scripts/project_mail*.py` and its tests. Use [email docs](../docs/email-notifications.md) only for mail changes.
 - Read run data only if required to reproduce the specific console issue; never claim or alter a production step during maintenance.
@@ -32,10 +32,11 @@ The primary public entry is https://console.pidailey.workers.dev/ via the existi
 Worker renamed in place to `console`. Preserve its existing D1 database and
 secrets; the database name is not renamed. The former Pages projects are
 retired from this deployment. Do not publish the generated static interface
-over the GitHub root redirect. On the canonical Worker, GitHub-origin access
-is restricted to the legacy bearer lock request; the UI and APIs use the
-existing secure host-only cookie and same-origin requests. See the linked
-redirect README.
+over the restored GitHub root redirect. The public root now serves only a
+fixed static redirect and fallback link, without scripts or credential
+handling. The canonical Worker retains the narrow legacy bearer lock request
+as compatibility; its UI and private APIs use the existing secure host-only
+cookie and same-origin requests. See the linked redirect README.
 
 ## Owner style library
 
@@ -371,10 +372,11 @@ the updated published privacy notice, and explicit server configuration of
 The private bot Worker retains its secret and receives only bounded generic
 notification categories, not run contents, personal identities or arbitrary text.
 
-The fixed public policy is served by the canonical Console at
-`/discord-privacy.html` (GET/HEAD only; no credentials, application data or
-network calls). Retain the privacy notice and register its exact URL and the
-signed interactions endpoint in the Discord Developer Portal before enabling
+The fixed public policy is served at
+https://console.pidailey.workers.dev/discord-privacy.html (GET/HEAD only; no
+credentials, application data or network calls). The signed public ingress is
+https://discord-interactions.pidailey.workers.dev/interactions. Register those
+exact URLs in the Discord Developer Portal and verify them before enabling
 the policy/interaction readiness flags. Private Worker registration additionally
 requires the matching configured application ID/public verification key and
 `DISCORD_SETUP_REGISTRATION_READY=true`. Keep these flags disabled until
@@ -402,9 +404,14 @@ notification data. Run `/setup code:<code>` in the intended ordinary guild text
 channel as a server administrator/Manage Guild member. The signed interaction
 binds that exact channel and leaves notifications disabled until separately
 enabled. Setup codes are shown once, stored only as hashes and cannot be reused.
-Never paste a bot token into the Console or chat. No Discord command registration,
-public interaction endpoint, new schedules or third-party credentials are created
-by this Console code.
+Never paste a bot token into the Console or chat. Command registration is
+explicit, verified and separate from channel binding or opt-in. The Console
+never creates a Discord application, its credentials, the public ingress,
+or a new notification schedule.
+
+Deployment checkpoint (2026-12-26): the public privacy notice and signed
+ingress were verified, and the fixed `/setup` command was registered. Channel
+setup was deferred by the owner; registration does not enable notices.
 
 Notifications use existing workflow event IDs and the existing reconciliation
 lease. Only future selected events are queued; no historical messages are

@@ -571,6 +571,53 @@ class ModernWorkflowTests(unittest.TestCase):
         self.assertTrue(W.qc_pass("Verdict: PASS\n## Handoff\n"))
         self.assertFalse(W.qc_pass("Verdict: FAIL\n## Handoff\n"))
 
+class InitializationSafetyTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        shutil.copy(ROOT / "workflow.json", self.root / "workflow.json")
+
+    def init(self, topic, *extra):
+        return W.main(["--root", str(self.root), "init", "--run", "fixture-race",
+                       "--format", "clip", "--agent", "Muse", "--topic", topic, *extra])
+
+    def test_concurrent_same_run_init_has_exactly_one_winner(self):
+        import concurrent.futures
+        import threading
+        from unittest.mock import patch
+        barrier = threading.Barrier(2, timeout=5)
+        original = W.check_agent
+        def synchronized_check(*args, **kwargs):
+            original(*args, **kwargs)
+            barrier.wait()
+        topics = ("first synthetic topic", "second synthetic topic")
+        with patch.object(W, "check_agent", synchronized_check):
+            with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+                results = list(pool.map(self.init, topics))
+        self.assertEqual(sorted(results), [0, 2])
+        run = self.root / "runs/fixture-race"
+        state = W.jload(run / "state.json")
+        self.assertEqual(state["topic"], topics[results.index(0)])
+        self.assertEqual(state["revision"], 1)
+        self.assertEqual(W.jload(run / "artifacts.json"), {"artifacts": []})
+        self.assertEqual(self.init("must not overwrite"), 2)
+        self.assertEqual(W.jload(run / "state.json"), state)
+
+    def test_validation_does_not_reserve_and_partial_write_does_not_retry(self):
+        from unittest.mock import patch
+        run = self.root / "runs/fixture-race"
+        self.assertEqual(self.init("bad minutes", "--minutes", "21"), 2)
+        self.assertFalse(run.exists())
+        with patch.object(W, "jdump", side_effect=OSError("synthetic write failure")):
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                self.assertEqual(self.init("interrupted"), 2)
+            self.assertIn("initialization incomplete", err.getvalue())
+        self.assertTrue(run.is_dir())
+        self.assertFalse((run / "state.json").exists())
+        self.assertEqual(self.init("must reconcile first"), 2)
+        self.assertFalse((run / "state.json").exists())
+
 class ExistingRunTests(unittest.TestCase):
     def test_repo_valid(self):
         self.assertEqual(W.validate(ROOT)[0], [])

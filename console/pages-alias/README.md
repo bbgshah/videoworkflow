@@ -9,9 +9,10 @@ retiring the previous Pages projects.
 
 The direct UI uses the existing secure host-only HttpOnly cookie with
 SameSite Strict and a 30-day expiry. All private APIs require existing
-authorization and same-origin access. The GitHub root can only retire its
-own stored legacy bearer via CORS POST `/auth/lock`; it cannot authenticate
-or read dashboard data from the new Console. Sessions at other browser
+authorization and same-origin access. The canonical Worker retains the
+narrow historical GitHub-origin CORS POST `/auth/lock` compatibility route
+for retiring old stored bearers. The current restored GitHub root does not
+call it, handle credentials, or read dashboard data. Sessions at other browser
 origins cannot migrate automatically; a device may need a fresh sign-in.
 Install or subscribe to push on the canonical hostname (preserve the VAPID
 key, and do not infer handset delivery).
@@ -21,7 +22,8 @@ only as a historical regression/recovery fixture. Do not recreate or deploy
 either retired Pages project. Keep `DIRECT_CONSOLE_BROWSER_HOST` unset in
 the direct canonical deployment. The canonical hostname never redirects
 to another Console; `/unlock` remains the direct recovery entry. The
-separate private ChatGPT Site/service and its credential are not this Worker.
+historical separate private ChatGPT Site/service and its credential are not
+this Worker; do not rely on a second deployment or ongoing mirror.
 
 Public Resource and API Monitor shortcuts are separate redirect-only Workers
 which send only recognized fixed navigation selectors to the same canonical
@@ -29,6 +31,24 @@ Console, not additional authenticated dashboards.
 
 ## GitHub entry and ongoing releases
 
-Deploy only `redirect/index.html` and `redirect/key.js` to the root website when the redirect changes. The tiny fixed redirect preserves only the recognized Pidailey, Resource Monitor and API Monitor selectors; the legacy public module link opens the existing birthday path. It clears only the previous Console browser session slot and best-effort locks the exact old stored bearer sessions against the existing upstream endpoint with a 1.2-second deadline. It never transfers credentials, arbitrary query values, or fragments. The prior GitHub hostname is no longer trusted by the backend; old browser storage at that hostname cannot be remotely removed, and a previously copied bearer may remain valid until expiry or explicit revocation. Do not transfer or read old keys. No unrelated browser data is touched and the new host's cookie remains separate. The manual fallback link points at the new hostname. After the GitHub account rename, the old hostname is no longer controlled, so obsolete generated dashboard/PWA assets were removed from the new root. Only the redirect and favicon are served there; historical assets remain in Git history. Install or subscribe on the primary Console hostname for PWA features. Do not republish the generated old authenticated static frontend to the GitHub root.
+The restored public root https://pidailey.github.io/ is the separate
+`pidailey/pidailey.github.io` repository, with GitHub Pages serving the
+single static `index.html` from main/root. Verified on 2026-12-26: it has a
+zero-delay fixed redirect and fallback link to the canonical Console, no
+script, no referrer, no credential or browser-storage access, and no
+copied authenticated frontend. It does not read incoming query selectors or
+fragments, clear local sessions, or revoke old bearers. Use the canonical
+Modules launcher or the existing direct https://pidailey.github.io/birthday/
+link for the separate game. Do not redeploy the old selector/key scripts to
+the restored root.
+
+`redirect/index.html` and `redirect/key.js` remain historical compatibility
+and rollback test fixtures for the previous selector-based, local
+bearer-lock redirect, not current deployment inputs. The old GitHub browser
+storage is not remotely erased by the current root; prior copied bearer
+sessions may remain valid until expiry or explicit revocation. Do not
+transfer or read old keys. The canonical host cookie remains separate.
+Install or subscribe on the primary Console hostname for PWA features.
+Do not republish the generated old authenticated static frontend to GitHub.
 
 Keep `scripts/build-pages.mjs` and existing frontend tests for legacy compatibility/regression testing only. Normal releases deploy the existing canonical Worker; verify its direct UI, owner-only API and legacy redirect after releases. Do not overwrite the root redirect with generated full-interface HTML.

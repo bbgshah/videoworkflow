@@ -40,7 +40,7 @@ console.log('PASS: actual-logo gate, OLED lock design, live controls, multiple o
 
 const statsCode=app.slice(app.indexOf('let infra=null'),app.indexOf('function users(){'));
 const statsContext=vm.createContext({accessMode:'owner',data:{role:'full',access:'owner'},canPoll:()=>true,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,fetch(){throw Error('Unexpected test request')}});
-vm.runInContext(statsCode,statsContext);
+Object.assign(statsContext,{AbortController,setTimeout,clearTimeout});vm.runInContext(statsCode,statsContext);
 const fixture={status:'ok',checkedAt:new Date().toISOString(),window:{todayUTC:'2026-12-25',start:'2026-12-25T06:00:00Z',end:'2026-12-26T06:00:00Z'},workers:{count:1,today:{requests:42},last24h:{requests:42,errors:0,subrequests:2,cpuP50Ms:2.4,cpuP99Ms:8.9},studio:{requests:12,errors:0,cpuP50Ms:1.2,cpuP99Ms:6.8},hourly:[{time:'2026-12-25T21:00Z',requests:42,cpuP50Ms:2.1,cpuP99Ms:9.2},{time:'2026-12-25T22:00Z',requests:0,cpuP50Ms:null,cpuP99Ms:null}],outcomes:[{status:'success',requests:42,errors:0}],items:[{name:'synthetic-worker',publicEndpoint:true}]},d1:{count:1,storageBytes:131072,days:[{date:'2026-12-25',database:'example',rowsRead:88,rowsWritten:11,readQueries:5,writeQueries:2,p90Ms:0.5}],items:[]},limits:{requestsDaily:100000,d1ReadsDaily:5000000,d1WritesDaily:100000,d1StorageBytes:5000000000,cpuMs:10},deployments:[],cron:[],build:{has_reached_build_minutes_limit:false}};
 statsContext.fixture=fixture;vm.runInContext('infra=fixture',statsContext);
 const statsHtml=vm.runInContext('cloudflare()',statsContext);
@@ -233,7 +233,7 @@ statsContext.accessMode='owner';statsContext.data={role:'full',access:'owner'};s
  const c=vm.createContext({accessMode:'drive',data:{access:'drive',role:'full',monitorAccess:'full'},appOpen:true,tab:'api',
   canPoll:()=>visible&&online,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},updatePulse(){},refresh(){},relevantOwnerMaintenance(){},
   document:{addEventListener:(name,fn)=>events[name]=fn},window:{addEventListener:(name,fn)=>events[name]=fn,studioFetch:async()=>{calls++;return {ok:true,json:async()=>snapshot}}}});
- vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
+ Object.assign(c,{AbortController,setTimeout,clearTimeout});vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
  const start=app.indexOf('function resumeVisible(){'),end=app.indexOf('\n',start);
  vm.runInContext(app.slice(start,end),c);
  const eventStart=app.indexOf("document.addEventListener('visibilitychange',()=>{if(canPoll())resumeVisible()");
@@ -263,7 +263,7 @@ console.log('PASS: identity redaction preserves numerical metrics through pendin
 {
  let visible=true,calls=0,paint='',finish;
  const c=vm.createContext({accessMode:'owner',data:{access:'owner',role:'full'},appOpen:true,tab:'api',canPoll:()=>visible,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x).replaceAll('<','&lt;'),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},window:{studioFetch:async(url,opts)=>{calls++;assert.equal(url,'/api/discord/verify');assert.equal(opts.method,'POST');assert.equal(opts.body,'{"confirmed":true}');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>({ok:true,bot:true,id:'123456789012345678',username:'<synthetic_bot>'})}}}});
- vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};c.render();
+ Object.assign(c,{AbortController,setTimeout,clearTimeout});vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};c.render();
  assert(paint.includes('<h2>Discord</h2>'));assert(!paint.includes('<h2>Discord bot identity</h2>'));assert(paint.includes('Verify Discord bot'));assert.equal(calls,0);
  for(const role of ['read_only','none']){
   c.accessMode='drive';c.data={access:'drive',role:role,monitorAccess:role};c.render();assert(!paint.includes('Verify Discord bot'));await vm.runInContext('verifyDiscordBot()',c)
@@ -283,7 +283,7 @@ console.log('PASS: identity redaction preserves numerical metrics through pendin
    const value=url.endsWith('/code')?{code,expiresAt:new Date(Date.now()+300000).toISOString()}:url.endsWith('/test')?{ok:true,status:'queued'}:{ready:true,registrationReady:true,registration:'registered',registrationRetryAt:null,config:url.endsWith('/delete')?{...cfg,linked:false,guildId:null,channelId:null,generation:3}:cfg};
    return {ok:true,json:async()=>value}
  }}});
- vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
+ Object.assign(c,{AbortController,setTimeout,clearTimeout});vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
  const act=a=>vm.runInContext('discordNotificationAction('+JSON.stringify(a)+')',c);
  const initial={ready:false,registrationReady:true,registration:'not_checked',registrationRetryAt:null,config:cfg};const registered={...initial,ready:true,registration:'registered'};
  c.initial=initial;c.registered=registered;
@@ -491,12 +491,13 @@ console.log('PASS: owner-only explicit profile-isolated save/load, verified CAS 
 // An authoritative stale-roster pause or real revocation clears already
 // rendered private dashboard data, but a temporary pause keeps session
 // and allows automatic visible polling to resume on next valid snapshot.
+const savedGetCode=app.slice(app.indexOf('async function savedGet('),app.indexOf('let nativeSources=null'));
 const accessCode=app.slice(app.indexOf('function discardDashboard('),app.indexOf('function switchProfile('));
 const els={},navigations=[],alerts=[];
 const el=k=>els[k]??=( {textContent:'private label',innerHTML:'private content',classList:{add(){},toggle(){}},disabled:false} );
 let accessResponse={ok:false,status:503,json:async()=>({code:'drive_roster_stale'})},clearCount=0,renderCount=0;
 const ac=vm.createContext({data:{account:'profile-fixture',workspace:{runs:[{run:'old-private'}]},events:[]},profile:'profile-fixture',runIndex:0,selectedNode:'old-node',lastPoll:42,accessMode:'drive',tab:'users',assignmentRunId:'',assignmentStepId:'',assignmentAgent:'',draftRefreshPending:false,studioLocked:false,appOpen:true,consoleRouteEpoch:0,pollError:false,loading:false,nextPoll:0,Date,window:{studioFetch:async()=>accessResponse},location:{pathname:'/',search:'',replace:x=>navigations.push(x)},document:{querySelectorAll:()=>[]},localStorage:{setItem(){}},$:el,esc:String,clearPrivateDesk:()=>clearCount++,updatePulse(){},canPoll:()=>true,pollDelay:()=>120000,activeRun(){return null},toast:m=>alerts.push(m),ensurePushConfig(){},draftUserEditing:()=>false,render:()=>renderCount++});
-vm.runInContext(techCode+accessCode,ac);await vm.runInContext('refresh()',ac);
+Object.assign(ac,{AbortController,setTimeout,clearTimeout});vm.runInContext(techCode+savedGetCode+accessCode,ac);await vm.runInContext('refresh()',ac);
 assert.equal(ac.data,null);assert.equal(ac.accessMode,'drive');assert.equal(ac.studioLocked,false);assert.equal(clearCount,1);assert.equal(navigations.length,0);
 assert(els['#body'].innerHTML.includes('Access resumes automatically'));assert(!els['#body'].innerHTML.includes('private content'));assert.equal(els['#profiles'].textContent,'');
 accessResponse={ok:true,json:async()=>({account:'profile-fixture',actorProfile:'profile-fixture',access:'drive',role:'none',workspace:{runs:[]},events:[]})};await vm.runInContext('refresh()',ac);assert.equal(ac.data.access,'drive');assert.equal(renderCount,1);
@@ -961,3 +962,40 @@ function legacyModuleHarness(){
 const legacyModule=legacyModuleHarness();await wait();assert.equal(legacyModule.requests.length,0);assert.equal(legacyModule.navigations.length,0);assert(!legacyModule.shown());assert.equal(legacyModule.storageReads.length,0);
 assert.equal(legacyModule.local.getItem(STORAGE),token);assert.equal(legacyModule.tabStorage.getItem(STORAGE),'q'.repeat(43));assert.equal(legacyModule.element('restore-heading').textContent,'Open the gng house');assert.equal(legacyModule.element('legacy-gng-link').hidden,false);assert.equal(legacyModule.element('gate').hidden,true);assert.equal(legacyModule.element('restore-manual').hidden,true);
 console.log('PASS: legacy public module route shows explicit direct link without restoring, revoking, or transferring Console authorization.');
+
+
+// Actual emitted saved GET lifecycle: simulate a transport that ignores abort,
+// then a response whose JSON body never settles. No real timers or network.
+function deadlineClock(context){
+ const timers=new Map();let next=0,scheduled=0;
+ context.setTimeout=(fn,ms)=>{assert.equal(ms,15000);scheduled++;const id=++next;timers.set(id,fn);return id};
+ context.clearTimeout=id=>timers.delete(id);
+ return {fire(){assert.equal(timers.size,1);const [id,fn]=timers.entries().next().value;timers.delete(id);fn()},empty(){assert.equal(timers.size,0)},count:()=>scheduled};
+}
+{
+ const clock=deadlineClock(ac),snapshot={account:'other-fixture',actorProfile:'other-fixture',access:'drive',role:'full',workspace:{runs:[]},events:[]};
+ let count=0,signal,late;
+ const reset=()=>{ac.data=snapshot;ac.accessMode='drive';ac.profile=snapshot.account;ac.studioLocked=false;ac.appOpen=true;ac.canPoll=()=>true;ac.tab='api';ac.loading=false;ac.consoleRouteEpoch++;els['#body'].innerHTML='private content'};
+ const assertHidden=()=>{assert.equal(ac.data,null);assert.equal(ac.loading,false);assert.equal(els['#refresh'].disabled,false);assert(els['#body'].innerHTML.includes('Access check unavailable'));assert(!els['#body'].innerHTML.includes('private content'));assert.equal(ac.pollError,true);clock.empty()};
+ reset();ac.window.studioFetch=(path,opts)=>{count++;assert(path.startsWith('/api/dashboard?'));signal=opts.signal;return new Promise(r=>late=r)};
+ let pending=vm.runInContext('refresh()',ac);assert.equal(ac.loading,true);clock.fire();await pending;assert(signal.aborted);assertHidden();
+ late({ok:true,json:async()=>snapshot});await new Promise(r=>setImmediate(r));assertHidden();assert.equal(count,1);
+ reset();ac.window.studioFetch=async(path,opts)=>{count++;signal=opts.signal;return {ok:true,json:()=>new Promise(r=>late=r)}};
+ pending=vm.runInContext('refresh()',ac);await new Promise(r=>setImmediate(r));clock.fire();await pending;assert(signal.aborted);assertHidden();late(snapshot);await new Promise(r=>setImmediate(r));assertHidden();assert.equal(count,2);
+ ac.window.studioFetch=async()=>{count++;return {ok:true,json:async()=>snapshot}};await vm.runInContext('refresh()',ac);assert.equal(ac.data.role,'full');assert.equal(ac.loading,false);assert.equal(count,3);clock.empty();assert.equal(clock.count(),3);
+}
+{
+ const c=statsContext,clock=deadlineClock(c),email='deadline-private@example.test';
+ const snapshot={...billingFixture,composioAccountIdentities:[{id:'account-1',email}]};
+ c.deadlineSnapshot=snapshot;c.accessMode='owner';c.data={role:'full',access:'owner'};c.tab='api';c.canPoll=()=>true;c.render=()=>{};c.toast=()=>{};
+ vm.runInContext('infra=deadlineSnapshot;infraLoading=false;nativeLoading=false',c);
+ let count=0,signal,late;c.window.studioFetch=(path,opts)=>{count++;assert.equal(path,'/api/cloudflare-stats');signal=opts.signal;return new Promise(r=>late=r)};
+ let pending=vm.runInContext('refreshInfra(true)',c);assert.equal(vm.runInContext('infraLoading',c),true);clock.fire();await pending;assert(signal.aborted);assert.equal(vm.runInContext('infraLoading',c),false);assert(!JSON.stringify(vm.runInContext('infra',c)).includes(email));assert.match(vm.runInContext('infraError',c),/timed out/);clock.empty();
+ late({ok:true,json:async()=>snapshot});await new Promise(r=>setImmediate(r));assert(!JSON.stringify(vm.runInContext('infra',c)).includes(email));assert.equal(count,1);
+ c.window.studioFetch=async(path,opts)=>{count++;signal=opts.signal;return {ok:true,json:()=>new Promise(r=>late=r)}};
+ pending=vm.runInContext('refreshInfra(true)',c);await new Promise(r=>setImmediate(r));clock.fire();await pending;assert(signal.aborted);assert.equal(vm.runInContext('infraLoading',c),false);late(snapshot);await new Promise(r=>setImmediate(r));assert(!JSON.stringify(vm.runInContext('infra',c)).includes(email));assert.equal(count,2);clock.empty();
+ c.window.studioFetch=async(path,opts)=>{count++;assert.equal(path,'/api/native-sync');signal=opts.signal;return {ok:true,json:()=>new Promise(r=>late=r)}};
+ pending=vm.runInContext('readNative(true)',c);await new Promise(r=>setImmediate(r));clock.fire();assert.equal(await pending,null);assert(signal.aborted);assert.equal(vm.runInContext('nativeLoading',c),false);late({sources:[{source:'late-fixture'}]});await new Promise(r=>setImmediate(r));assert(!JSON.stringify(vm.runInContext('nativeSources',c)).includes('late-fixture'));assert.equal(count,3);clock.empty();
+ c.window.studioFetch=async(path)=>{count++;assert.equal(path,'/api/cloudflare-stats');return {ok:true,json:async()=>snapshot}};await vm.runInContext('refreshInfra(true)',c);assert.equal(vm.runInContext('infraLoading',c),false);assert(JSON.stringify(vm.runInContext('infra',c)).includes(email));assert.equal(count,4);clock.empty();assert.equal(clock.count(),4);
+}
+console.log('PASS: 15s saved GET deadline covers fetch/body, aborts stalled transport, hides Full dashboard, releases monitor loaders, ignores late responses and preserves explicit recovery; no retries.');

@@ -71,6 +71,17 @@ export async function recoverOwnerKey(db,authorized,body){
  // successful UPDATE; a failed concurrent CAS cannot revoke new sessions.
  return result.meta?.changes===1;
 }
+// Expired sessions are already unusable. Daily bounded deletion also runs
+// existing session/device cleanup triggers when the browser never logs in
+// again; valid sessions, key registrations and accepted delivery history stay.
+export async function pruneExpiredSessions(db,time=Date.now()){
+ const cutoff=Math.floor(time/1000);
+ if(!Number.isSafeInteger(cutoff)||cutoff<0)throw Error('Invalid session cleanup time');
+ await db.batch([
+  db.prepare('DELETE FROM owner_sessions WHERE id IN (SELECT id FROM owner_sessions WHERE expires<=? ORDER BY expires LIMIT 100)').bind(cutoff),
+  db.prepare('DELETE FROM drive_access_sessions WHERE id IN (SELECT id FROM drive_access_sessions WHERE expires<=? ORDER BY expires LIMIT 100)').bind(cutoff)
+ ]);
+}
 export async function pruneStepup(db){await db.prepare('DELETE FROM console_stepup WHERE id IN (SELECT id FROM console_stepup WHERE expires<=? LIMIT 1000)').bind(now()).run()}
 // The coordinator must also apply this live validity predicate immediately
 // before claiming a delegated request; expiry can occur without a DB trigger.
