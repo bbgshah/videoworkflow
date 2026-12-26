@@ -36,9 +36,9 @@ form.addEventListener('submit',async e=>{e.preventDefault();go.disabled=true;msg
 if(valid(session)){
  go.disabled=true;msg.textContent='Opening Studio…';
  call('/auth/remember',{method:'POST'}).then(async r=>{
-  if(!r.ok)throw Error('Could not restore saved session.');
+  if(!r.ok){let d;try{d=await r.json()}catch{}if(d?.code==='drive_roster_stale')throw Error('Drive access is paused until the next successful connection check. Reopen Studio shortly; your saved session is retained.');throw Error('Could not verify saved session. Reopen when connected.')}
   remember(session);await showStudio();
- }).catch(()=>{go.disabled=false;msg.textContent='Could not verify saved session. Reopen when connected.'});
+ }).catch(e=>{go.disabled=false;msg.textContent=e.message||'Could not verify saved session. Reopen when connected.'});
 }
 }
 `;

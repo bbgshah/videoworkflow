@@ -210,3 +210,19 @@ dctx.accessMode='owner';dctx.window.studioFetch=async()=>({ok:true,json:async()=
 await vm.runInContext('savedDesk("load")',dctx);assert.equal(vm.runInContext('desk().ideas[0].title',dctx),'Restored');assert.equal(vm.runInContext('desk().ideas[0].score',dctx),9);assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),2);
 assert(keyCode.includes('planner-drafts'));assert(vm.runInContext('planner()',dctx).includes('no autosave'));
 console.log('PASS: owner-only explicit profile-isolated save/load, verified CAS revision, unvalidated fields excluded, stale save conflict preserves local work and invalid access performs no write.');
+
+// An authoritative stale-roster pause or real revocation clears already
+// rendered private dashboard data, but a temporary pause keeps session
+// and allows automatic visible polling to resume on next valid snapshot.
+const accessCode=app.slice(app.indexOf('function discardDashboard('),app.indexOf('function switchProfile('));
+const els={},navigations=[],alerts=[];
+const el=k=>els[k]??=( {textContent:'private label',innerHTML:'private content',classList:{add(){},toggle(){}},disabled:false} );
+let accessResponse={ok:false,status:503,json:async()=>({code:'drive_roster_stale'})},clearCount=0,renderCount=0;
+const ac=vm.createContext({data:{account:'profile-fixture',workspace:{runs:[{run:'old-private'}]},events:[]},profile:'profile-fixture',runIndex:0,selectedNode:'old-node',lastPoll:42,accessMode:'drive',tab:'users',studioLocked:false,pollError:false,loading:false,nextPoll:0,Date,window:{studioFetch:async()=>accessResponse},location:{pathname:'/',search:'',replace:x=>navigations.push(x)},document:{querySelectorAll:()=>[]},localStorage:{setItem(){}},$:el,esc:String,clearPrivateDesk:()=>clearCount++,updatePulse(){},canPoll:()=>true,pollDelay:()=>120000,activeRun(){return null},toast:m=>alerts.push(m),ensurePushConfig(){},draftUserEditing:()=>false,render:()=>renderCount++});
+vm.runInContext(accessCode,ac);await vm.runInContext('refresh()',ac);
+assert.equal(ac.data,null);assert.equal(ac.accessMode,'drive');assert.equal(ac.studioLocked,false);assert.equal(clearCount,1);assert.equal(navigations.length,0);
+assert(els['#body'].innerHTML.includes('Access resumes automatically'));assert(!els['#body'].innerHTML.includes('private content'));assert.equal(els['#profiles'].textContent,'');
+accessResponse={ok:true,json:async()=>({account:'profile-fixture',access:'drive',workspace:{runs:[]},events:[]})};await vm.runInContext('refresh()',ac);assert.equal(ac.data.access,'drive');assert.equal(renderCount,1);
+accessResponse={ok:false,status:401};await vm.runInContext('refresh()',ac);assert.equal(ac.studioLocked,true);assert.equal(ac.data,null);assert.equal(navigations.length,1);
+const pausedStore=memory({[STORAGE]:token}),pausedLaunch=launch(pausedStore,memory(),503);await wait();assert(!pausedLaunch.shown());assert.equal(pausedStore.getItem(STORAGE),token);assert.equal(pausedLaunch.reloads.length,0);
+console.log('PASS: stale roster temporarily clears displayed private data; fresh sync resumes without re-login; revocation clears and returns to lock.');

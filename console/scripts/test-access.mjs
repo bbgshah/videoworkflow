@@ -208,3 +208,31 @@ assert.equal((await call('/auth/lock','POST',undefined,{cookie:newCookie})).stat
 directRace.release();
 assert.equal((await pendingDirect).status,401);
 console.log('PASS: Drive issuance rejects stale proof after rotation; cookie dashboard rejects in-flight revoked session.');
+
+// Drive access must not remain indefinitely valid while the authoritative
+// connector roster cannot be checked. Staleness pauses access, not the
+// existing registration or key; a verified subsequent roster resumes it.
+raw.exec('DELETE FROM auth_rate');
+const rosterLogin=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof},originHead);assert.equal(rosterLogin.status,200);
+const rosterHead={...originHead,authorization:'Bearer '+(await rosterLogin.json()).token};
+const ownerLive=await call('/auth/unlock','POST',{proof:newProof},originHead),ownerLiveHead={...originHead,authorization:'Bearer '+(await ownerLive.json()).token};
+const staleAt=new Date(Date.now()-71*60000).toISOString();
+raw.prepare("UPDATE workspace SET updated=? WHERE id='drive_roster'").run(staleAt);
+let paused=await call('/api/dashboard','GET',undefined,rosterHead);
+assert.equal(paused.status,503);assert.equal((await paused.json()).code,'drive_roster_stale');
+assert.equal((await call('/auth/remember','POST',undefined,rosterHead)).status,503);
+assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof},originHead)).status,503);
+assert.equal((await call('/auth/drive-unlock','POST',{email:'unknown@example.test',proof:rotatedDriveProof},originHead)).status,503);
+assert.equal((await call('/api/dashboard','GET',undefined,ownerLiveHead)).status,200);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_keys WHERE profile=?').get(profileA).n,1);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,1);
+await applyRoster(DB,{roster:[roster[0],{id:profileB,email:otherEmail,label:'Other'}],drives:[]});
+assert.equal((await call('/api/dashboard','GET',undefined,rosterHead)).status,200);
+assert.equal((await call('/auth/remember','POST',undefined,rosterHead)).status,200);
+await applyRoster(DB,{roster:[{id:profileB,email:otherEmail,label:'Other'}],drives:[]});
+assert.equal((await call('/api/dashboard','GET',undefined,rosterHead)).status,401);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,0);
+assert.equal(raw.prepare('SELECT active FROM drive_profiles WHERE id=?').get(profileA).active,0);
+assert.deepEqual(JSON.parse(raw.prepare('SELECT payload FROM drive_profiles WHERE id=?').get(profileA).payload).files,[]);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_keys WHERE profile=?').get(profileA).n,1);
+console.log('PASS: stale authoritative roster pauses Drive access without deleting identity; fresh roster resumes and disconnect revokes immediately.');

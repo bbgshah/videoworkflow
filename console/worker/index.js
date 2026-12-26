@@ -1,6 +1,6 @@
 // Independent hosting: one private owner access key, no third-party login.
 // Only the trusted Cloudflare D1 management connector can queue sync snapshots.
-import studio,{ingest,deliverPush,applyRoster,driveDashboard,validateSnapshot} from './studio.js';
+import studio,{ingest,deliverPush,applyRoster,driveDashboard,driveRosterFresh,driveRosterBounds,validateSnapshot} from './studio.js';
 import {driveKeyApi} from './drive-key.js';
 import {plannerDraftApi} from './planner-drafts.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
@@ -20,6 +20,7 @@ const compare=(a,b)=>{if(typeof a!=='string'||typeof b!=='string'||a.length!==b.
 const headers={'cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer','content-security-policy':"default-src 'self'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'"};
 const json=(data,status=200,additional={})=>new Response(JSON.stringify(data),{status,headers:{...headers,'content-type':'application/json;charset=utf-8',...additional}});
 const denied=(status=401)=>json({error:'Studio is locked'},status);
+const rosterUnavailable=()=>json({error:'Drive connection status is temporarily unverified. Access resumes after a successful sync.',code:'drive_roster_stale'},503);
 function sameOrigin(req){return req.headers.get('origin')===new URL(req.url).origin}
 const keyPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Pidailey Studio</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><style>html{color-scheme:dark;background:#000;color:#f5f5f7;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{margin:0;min-height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:28px max(24px,env(safe-area-inset-right)) 28px max(24px,env(safe-area-inset-left));background:#000}main{width:min(100%,340px);text-align:center}.lock-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 35px}.lock-brand img{width:45px;height:51px;object-fit:contain}.lock-brand span{font-size:23px;font-weight:650;letter-spacing:-.035em;white-space:nowrap}h1{font-weight:500;font-size:20px;line-height:1.35;letter-spacing:-.025em;margin:0 0 25px;color:#e9e9ed}form{display:grid;gap:12px}label{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden;white-space:nowrap}input,button{min-width:0;box-sizing:border-box;font:inherit;width:100%;min-height:52px;border-radius:13px;padding:14px 17px}input{background:#171719;color:#f5f5f7;border:1px solid #333336;outline:none;appearance:none;-webkit-appearance:none}input::placeholder{color:#909096}input:focus{border-color:#d1d1d6;box-shadow:0 0 0 2px #fafafa22}button{border:0;background:#f5f5f7;color:#111113;font-weight:650;cursor:pointer;appearance:none;-webkit-appearance:none}button:hover{background:#dedee3}button:active{transform:scale(.985)}button:disabled{opacity:.48;cursor:wait}button.secondary{margin-top:12px;background:#171719;color:#e9e9ed;border:1px solid #333336}button.secondary:hover{background:#242426}[hidden]{display:none!important}p{margin:15px 0 0;color:#a1a1a6;font-size:14px;line-height:1.5}p:empty{display:none}@media(max-width:350px){.lock-brand span{font-size:21px}.lock-brand img{width:40px;height:45px}h1{font-size:18px}}</style></head><body><main><div class="lock-brand"><img src="/logo.png" alt="Pidailey"><span>Pidailey Studio</span></div><h1>Ask Subhajit for an Encryption Key.</h1><form id="gate"><label for="email">Drive account email</label><input id="email" type="email" autocomplete="email" placeholder="Drive account email" maxlength="254" hidden><label for="key">Encryption key</label><input id="key" type="password" required autocomplete="current-password" placeholder="Encryption key" maxlength="512"><button id="go" type="submit">Enter</button></form><button type="button" class="secondary" id="drive-mode">Authenticate with Drive</button><p id="message" role="status"></p></main><script src="/key.js"></script></body></html>';
 const driveUi=`
@@ -63,8 +64,8 @@ async function driveSession(req,db,pages){
 async function setDriveSession(db,key,pages){
  const raw=token(),exp=now()+SESSION_TTL,id=await hash((pages?'drive:pages:':'drive:cookie:')+raw);
  await db.prepare('DELETE FROM drive_access_sessions WHERE expires<=?').bind(now()).run();
- const inserted=await db.prepare('INSERT INTO drive_access_sessions(id,profile,email,key_created,expires) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND lower(p.email)=k.email AND p.active=1 WHERE k.profile=? AND k.email=? AND k.created=? AND k.verifier=?)').bind(id,key.profile,key.email,key.created,exp,key.profile,key.email,key.created,key.verifier).run();
- if(!inserted.meta?.changes)return json({error:'Invalid email or Drive key.'},401);
+ const inserted=await db.prepare('INSERT INTO drive_access_sessions(id,profile,email,key_created,expires) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND lower(p.email)=k.email AND p.active=1 WHERE k.profile=? AND k.email=? AND k.created=? AND k.verifier=?) AND EXISTS(SELECT 1 FROM workspace WHERE id=\'drive_roster\' AND julianday(updated) BETWEEN julianday(?) AND julianday(?))').bind(id,key.profile,key.email,key.created,exp,key.profile,key.email,key.created,key.verifier,...driveRosterBounds()).run();
+ if(!inserted.meta?.changes)return await driveRosterFresh(db)?json({error:'Invalid email or Drive key.'},401):rosterUnavailable();
  if(pages)return json({ok:true,token:raw,expires:exp,access:'drive'});
  return json({ok:true,access:'drive'},200,{'set-cookie':DRIVE_COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'})
 }
@@ -74,6 +75,7 @@ async function driveAuth(req,db,path,pages){
  const email=normalizeEmail(data?.email);if(!email)return json({error:'Enter a valid email address.'},400);
  if(path==='/auth/drive-challenge')return json({salt:await driveSalt(email)}); // Identical shape for unknown/disconnected email; no account enumeration.
  if(!await rate(req,db))return json({error:'Too many attempts. Try in 10 minutes.'},429);
+ if(!await driveRosterFresh(db))return rosterUnavailable();
  if(!valid(data.proof))return json({error:'Invalid email or Drive key.'},401);
  const rows=(await db.prepare('SELECT k.profile,k.email,k.verifier,k.created FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND lower(p.email)=k.email AND p.active=1 WHERE k.email=? LIMIT 2').bind(email).all()).results;
  const key=rows.length===1?rows[0]:null,proof=await hash(data.proof),expected=key?.verifier||await hash('invalid:'+email);
@@ -106,9 +108,10 @@ async function auth(req,env,path,pages=false){
   if(!pages)return denied(403);
   const id=await bearerSession(req,db);if(!id){
    const ds=await driveSession(req,db,true);if(!ds)return denied();
+   if(!await driveRosterFresh(db))return rosterUnavailable();
    const t=now(),exp=t+SESSION_TTL;
    await db.prepare('UPDATE drive_access_sessions SET expires=? WHERE id=? AND expires>? AND expires<?').bind(exp,ds.id,t,exp-86400).run();
-   const renewed=await driveSession(req,db,true);return renewed?json({ok:true,expires:renewed.expires,access:'drive'}):denied();
+   const renewed=await driveSession(req,db,true);if(!renewed)return denied();return await driveRosterFresh(db)?json({ok:true,expires:renewed.expires,access:'drive'}):rosterUnavailable();
   }
   // Renew authenticated devices at most once per day. Never revive an expired or revoked token.
   const t=now(),exp=t+SESSION_TTL;
@@ -551,7 +554,7 @@ export default {
     if(path.startsWith('/auth/'))return cors(await auth(req,env,path,true));
     if(!await bearerSession(req,env.DB)){
      const ds=await driveSession(req,env.DB,true);if(!ds)return cors(denied());
-     if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return cors(view?json(view):denied())}
+     if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return cors(view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable())}
      return cors(json({error:'Owner key required for this action'},403));
     }
     if(path==='/api/native-sync')return cors(await nativeApi(req,env,ctx));
@@ -574,7 +577,7 @@ export default {
    const id=await session(req,env.DB);
    const ds=!id?await driveSession(req,env.DB,false):null;
    if(ds){
-    if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return view?json(view):denied()}
+    if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return view?json(view):await driveRosterFresh(env.DB)?denied():rosterUnavailable()}
     if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+ds.profile);return studio.fetch(new Request(req,{headers:h}),env)}
     return json({error:'Owner key required for this action'},403);
    }
