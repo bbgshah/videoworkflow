@@ -27,3 +27,13 @@ crons = ["*/2 * * * *"]
 # binding = "DISCORD_IDENTITY"
 # service = "discord-identity"
 # entrypoint = "DiscordIdentity"
+
+# Optional signed Discord setup support (disabled unless both flags are true).
+# Do not turn on until the separately reviewed ingress is live, linked in
+# Discord Developer Portal and the outbound notification privacy notice is live.
+# Public nonsecret variables, placeholders only:
+# DISCORD_APPLICATION_ID = "REPLACE-WITH-APPLICATION-ID"
+# DISCORD_PUBLIC_KEY = "REPLACE-WITH-64-CHARACTER-ED25519-PUBLIC-KEY"
+# DISCORD_NOTIFICATION_POLICY_READY = "false"
+# DISCORD_INTERACTIONS_READY = "false"
+# The future ingress Worker binds to this Console's named DiscordSetup entrypoint.

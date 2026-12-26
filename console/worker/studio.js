@@ -1,4 +1,5 @@
 import {driveRosterBounds} from './monitor.js';
+import {eventNoticeStatement,policyReady} from './discord-notifications.js';
 import {icon,assetBytes,iconPng,logoPng,icon512} from './studio-assets.js';
 import {client,lockClient} from './studio-client.js';
 import {page,manifest,sw} from './studio-page.js';
@@ -78,21 +79,21 @@ function validateSnapshot(data){
  if(data.roster!==undefined)validateRoster(data.roster,data.drives||[]);else if(data.drives?.length)throw Error("Drive snapshots require authoritative MCP roster");
 }
 async function ingest(db,data,env={}){
- validateSnapshot(data);if(data.roster!==undefined)await applyRoster(db,{roster:data.roster,drives:data.drives||[]});const t=now(),old=await row(db),events=[];let prev=new Map((old?.runs||[]).map(s=>[s.run,s]));
+ validateSnapshot(data);if(data.roster!==undefined)await applyRoster(db,{roster:data.roster,drives:data.drives||[]});const t=now(),old=await row(db),events=[],noticeCategories=new Map();let prev=new Map((old?.runs||[]).map(s=>[s.run,s]));
  const batch=[];
  const eventID=(s,suffix)=>s.run+((data.eventEpochs||{})[s.run]>1?':g'+data.eventEpochs[s.run]:'')+':'+s.revision+':'+suffix;
  for(const s of data.runs){
    const o=prev.get(s.run);if(o&&s.revision<o.revision)throw Error("Stale revision: "+s.run);
    if(o&&s.revision>o.revision){
-     for(const [id,v] of Object.entries(s.steps)){if(v.state==="done"&&o.steps?.[id]?.state!=="done")events.push({id:eventID(s,id),run:s.run,revision:s.revision,title:(STEPS[id]?.[0]||id)+" completed",detail:(statusFor(s).next?.agent||"Owner")+" · "+(statusFor(s).next?.label||"Run complete"),created:t})}
+     for(const [id,v] of Object.entries(s.steps)){if(v.state==="done"&&o.steps?.[id]?.state!=="done"){const eid=eventID(s,id),view=statusFor(s);events.push({id:eid,run:s.run,revision:s.revision,title:(STEPS[id]?.[0]||id)+" completed",detail:(view.next?.agent||"Owner")+" · "+(view.next?.label||"Run complete"),created:t});noticeCategories.set(eid,id==="12-upload"&&s.approvals?.final==="approved"&&view.total>0&&view.done===view.total?"workflow_complete":"stage_completed")}}
      const n=statusFor(s).next,p=statusFor(o).next;
-     if(n&&(n.id!==p?.id||n.state!==p?.state||s.approvals?.render!==o.approvals?.render))events.push({id:eventID(s,"handoff"),run:s.run,revision:s.revision,title:n.label+" · "+n.state,detail:n.agent+(statusFor(s).waiting?" · "+statusFor(s).waiting:""),created:t});
-   }else if(!o){const n=statusFor(s).next;events.push({id:eventID(s,"first"),run:s.run,revision:s.revision,title:"Run connected",detail:n?n.agent+" · "+n.label:"No pending steps",created:t})}
+     if(n&&(n.id!==p?.id||n.state!==p?.state||s.approvals?.render!==o.approvals?.render)){const eid=eventID(s,"handoff"),waiting=statusFor(s).waiting;events.push({id:eid,run:s.run,revision:s.revision,title:n.label+" · "+n.state,detail:n.agent+(waiting?" · "+waiting:""),created:t});noticeCategories.set(eid,waiting?"approval_waiting":"handoff")}
+   }else if(!o){const n=statusFor(s).next,eid=eventID(s,"first");events.push({id:eid,run:s.run,revision:s.revision,title:"Run connected",detail:n?n.agent+" · "+n.label:"No pending steps",created:t});noticeCategories.set(eid,"run_connected")}
  }
  const payload={runs:data.runs,eventEpochs:data.eventEpochs||old?.eventEpochs||{},qa:data.qa??old?.qa??{},analytics:data.analytics??old?.analytics??{status:"not synced",videos:[]},source:"pidailey/videoworkflow",syncNote:compact(data.syncNote,400)};
  batch.push(db.prepare("INSERT INTO workspace(id,payload,updated) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind("workflow",JSON.stringify(payload),t));
 
- for(const e of events)batch.push(db.prepare("INSERT OR IGNORE INTO handoffs(id,run,revision,title,detail,created) VALUES(?,?,?,?,?,?)").bind(e.id,e.run,e.revision,e.title,e.detail,e.created));
+ for(const e of events){const notice=eventNoticeStatement(db,e.id,noticeCategories.get(e.id),policyReady(env),Date.parse(t));if(notice)batch.push(notice);batch.push(db.prepare("INSERT OR IGNORE INTO handoffs(id,run,revision,title,detail,created) VALUES(?,?,?,?,?,?)").bind(e.id,e.run,e.revision,e.title,e.detail,e.created))}
  if(data.analytics?.status==="ok"&&Array.isArray(data.analytics.videos)&&data.analytics.videos.length)batch.push(db.prepare("INSERT OR IGNORE INTO analytics_history(id,payload,updated) VALUES(?,?,?)").bind(data.analytics.date||t.slice(0,10),JSON.stringify(data.analytics),t));
  batch.push(...eventPushBatch(db,events,data.runs,t));await db.batch(batch);const push=await deliverPush(db,env);return {ok:true,updated:t,events,revision:data.runs[0]?.revision??null,profiles:(data.drives||[]).map(p=>({id:p.id,count:p.files.length})),push};
 }

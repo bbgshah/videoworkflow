@@ -16,14 +16,14 @@ Use the current Git blob hashes and open only the files for the requested change
 - Read run data only if required to reproduce the specific console issue; never claim or alter a production step during maintenance.
 
 ## Local verification
-Use Node 22+ and Python 3.12+:
+Use Node 22.15+ (Node 24 recommended) and Python 3.12+:
 ```sh
 npm test
 python -m unittest discover -s scripts -p 'test_*.py'
 ```
 The test suite uses synthetic SQLite and provider fixtures, not real accounts.
 `npm test` already generates the static regression assets in `pages/`;
-run `node scripts/build-pages.mjs` separately only to regenerate those fixtures.
+run `node --import ./scripts/test-workers-runtime.mjs scripts/build-pages.mjs` separately only to regenerate those fixtures.
 The generator uses the non-routable `https://studio.example.invalid` origin
 and refuses a different `PIDAILEY_BACKEND_ORIGIN` before writing any assets.
 The generated full static frontend is for legacy compatibility tests only,
@@ -299,3 +299,40 @@ None and unauthenticated users cannot read it. Only the actual owner may
 revoke owner sessions. Metadata cascades away on session deletion and is
 pruned daily at UTC midnight for expired or invalid registrations; no session
 history is maintained.
+
+
+## Discord notification setup (disabled by default)
+
+The existing owner-only Discord bot identity check is unchanged. The separate
+notification feature requires reviewed deployment of a **signed** Discord
+Interactions endpoint, the exact public application ID and Ed25519 public key,
+the updated published privacy notice, and explicit server configuration of
+`DISCORD_NOTIFICATION_POLICY_READY=true` and `DISCORD_INTERACTIONS_READY=true`.
+The private bot Worker retains its secret and receives only bounded generic
+notification categories, not run contents, personal identities or arbitrary text.
+
+Only the actual Console owner may check setup, generate a one-time five-minute
+code, opt in to categories, enable/disable notices, queue a test or delete local
+notification data. Run `/setup code:<code>` in the intended ordinary guild text
+channel as a server administrator/Manage Guild member. The signed interaction
+binds that exact channel and leaves notifications disabled until separately
+enabled. Setup codes are shown once, stored only as hashes and cannot be reused.
+Never paste a bot token into the Console or chat. No Discord command registration,
+public interaction endpoint, new schedules or third-party credentials are created
+by this Console code.
+
+Notifications use existing workflow event IDs and the existing reconciliation
+lease. Only future selected events are queued; no historical messages are
+backfilled. A test is explicitly confirmed and queued, not sent immediately.
+The local journal distinguishes accepted, pending, uncertain, failed and
+cancelled delivery; accepted is provider acceptance, not read receipt. Provider
+rate limits are respected, ambiguous delivery is never automatically resent,
+and stale generation jobs cannot move to a new channel. The existing daily
+maintenance clears expired setup code hashes and prunes local delivery records
+older than 30 days in bounded batches. The owner can explicitly delete stored
+setup and journal records when no delivery is in flight. Local deletion does
+not delete messages already accepted by Discord. No channel history or moderation.
+
+Run `npm test` for the Node synthetic runtime/SQLite suite. Individual Worker
+entrypoint tests use `node --import ./scripts/test-workers-runtime.mjs <test>`;
+the runtime hook is test-only and is never part of the deployed Worker package.

@@ -7,6 +7,8 @@ import {recordSessionInfo,listSessionInfo,pruneSessionInfo} from './session-info
 import {MONITOR_MODES,monitorSession,monitorSnapshotRows,projectCloudflare,projectMonitorStatus,technicalGuard,technicalBindings,technicalAllowed,technicalLabel} from './monitor.js';
 import {plannerDraftApi} from './planner-drafts.js';
 import {projectRunCreative} from './creative-projection.js';
+import {policyReady,issueSetupCode,ownerNoticeConfig,updateNoticeConfig,queueNoticeTest,drainNotice,deleteNoticeData,pruneNoticeData,noticeCooldownActive} from './discord-notifications.js';
+export {DiscordSetup} from './discord-setup-entry.js';
 import {projectProviderObservations,PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES} from './provider-observations.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
@@ -411,11 +413,11 @@ async function mergeCoordinator(env,queued,job,fetcher){
  delete kept.githubHead;delete kept.observedAt;return kept;
 }
 async function processInbox(env){
- const db=env.DB,holder=token(),exp=now()+120;
+ const db=env.DB,holder=token(),exp=now()+120,started=Date.now();
  await db.prepare("INSERT OR IGNORE INTO sync_lock(id,holder,expires) VALUES(1,'',0)").run();
  const lock=await db.prepare('UPDATE sync_lock SET holder=?,expires=? WHERE id=1 AND expires<=?').bind(holder,exp,now()).run();
  if(!lock.meta?.changes)return;
- try{await processOne(env)}finally{await db.prepare('UPDATE sync_lock SET holder=?,expires=0 WHERE id=1 AND holder=?').bind('',holder).run()}
+ try{await processOne(env);if(discordNotificationsReady(env)&&Date.now()-started<105000){try{await drainNotice(db,env.DISCORD_IDENTITY,true,Date.now(),Date.now,async()=>Date.now()-started<105000&&!['near_limit','exhausted'].includes((await quotaStatus(db)).status))}catch{}}}finally{await db.prepare('UPDATE sync_lock SET holder=?,expires=0 WHERE id=1 AND holder=?').bind('',holder).run()}
 }
 async function processOne(env){
  const db=env.DB,t=iso(),stale=new Date(Date.now()-10*60000).toISOString();
@@ -757,6 +759,33 @@ async function technicalKeyRoute(req,env,path,actor,canonical){
  return r
 }
 
+// Notification channel management is not a delegated technical role.
+const discordNotificationsReady=env=>policyReady(env)&&!!env.DISCORD_IDENTITY&&typeof env.DISCORD_IDENTITY.notify==='function';
+const discordNotificationRoutes=new Set(['/api/discord/notifications','/api/discord/notifications/code','/api/discord/notifications/config','/api/discord/notifications/test','/api/discord/notifications/delete']);
+async function discordNotificationApi(req,env,path,ownerId){
+ const u=new URL(req.url),db=env.DB,ready=discordNotificationsReady(env);
+ if(u.origin!==CONSOLE_BROWSER_ORIGIN||u.search)return denied(403);
+ if(path==='/api/discord/notifications'&&req.method==='GET'){
+  const config=await ownerNoticeConfig(db,ownerId);return config?json({ready,config}):denied();
+ }
+ if(req.method!=='POST'||!sameOrigin(req)||path==='/api/discord/notifications')return denied(403);
+ if(req.headers.get('content-type')?.split(';')[0].trim()!=='application/json')return denied(400);
+ const body=await smallBody(req,512);if(!body||typeof body!=='object'||Array.isArray(body)||body.confirmed!==true)return denied(400);
+ if(path.endsWith('/code')){
+  if(Object.keys(body).length!==1)return denied(400);
+  if(!ready)return json({error:'Discord setup is not enabled'},503);
+  const code=await issueSetupCode(db,ownerId,ready);return code?json(code):denied();
+ }
+ if(path.endsWith('/test')){
+  if(!ready)return json({error:'Discord notifications are not enabled'},503);
+  if(['near_limit','exhausted'].includes((await quotaStatus(db)).status))return json({error:'Deferred to protect the Cloudflare quota'},503);
+  const queued=await queueNoticeTest(db,ownerId,body,ready);
+  return queued?json({ok:true,status:'queued'},202):json({error:'Test unavailable, too soon, or setup changed. Check status.'},409);
+ }
+ const ok=path.endsWith('/delete')?await deleteNoticeData(db,ownerId,body):await updateNoticeConfig(db,ownerId,body,ready);
+ if(!ok)return json({error:'Setup changed, authorization unavailable, or a delivery is in flight. Check status.'},409);
+ const config=await ownerNoticeConfig(db,ownerId);return config?json({ready,config}):denied();
+}
 // The Discord credential remains exclusively in the private named Worker.
 // A single exact owner-confirmed attempt consumes a durable rolling cooldown;
 // only its timestamp is retained. Never cache an identity or provider response.
@@ -769,6 +798,7 @@ async function discordIdentityApi(req,env,ownerId){
  if(!body||Object.keys(body).length!==1||body.confirmed!==true)return denied(400);
  if(!env.DISCORD_IDENTITY||typeof env.DISCORD_IDENTITY.verify!=='function')return json({ok:false,health:'not_configured'},503);
  if(['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status))return json({ok:false,health:'deferred_quota'},503);
+ if(policyReady(env)&&await noticeCooldownActive(env.DB))return json({ok:false,health:'rate_limited'},429);
  const t=Date.now(),stamp=new Date(t).toISOString(),cutoff=new Date(t-60000).toISOString();
  const claim=await env.DB.prepare("INSERT INTO workspace(id,payload,updated) SELECT 'discord_identity_cooldown','{}',? WHERE EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated WHERE julianday(workspace.updated)<=julianday(?)").bind(stamp,ownerId,Math.floor(t/1000),cutoff).run();
  if(!claim?.meta?.changes){
@@ -886,6 +916,7 @@ export default {
    }
    const ownerActor={scope:'owner',id};
    if(path==='/api/discord/verify')return discordIdentityApi(req,env,id);
+   if(discordNotificationRoutes.has(path))return discordNotificationApi(req,env,path,id);
    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,ownerActor);
    if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB,url.origin===CONSOLE_BROWSER_ORIGIN?id:null);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
@@ -897,6 +928,6 @@ export default {
    const response=await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env));if(req.method==='GET'&&['/','/stats','/api/dashboard'].includes(path)&&response.ok)await noteSession(env.DB,req,'owner',id);return response;
   }catch{return json({error:'Studio temporarily unavailable'},503)}
  },
- async scheduled(controller,env,ctx){ctx.waitUntil((async()=>{const t=new Date(controller.scheduledTime||Date.now());if(t.getUTCHours()===0&&t.getUTCMinutes()===0){try{await pruneSessionInfo(env.DB)}catch{}}if(t.getUTCMinutes()%30===0){const quota=await quotaStatus(env.DB);await queueNative(env,['near_limit','exhausted'].includes(quota.status)?['github']:['github','drive','cloudflare'],Math.floor(t.getTime()/120000));}await processInbox(env)})())}
+ async scheduled(controller,env,ctx){ctx.waitUntil((async()=>{const t=new Date(controller.scheduledTime||Date.now());if(t.getUTCHours()===0&&t.getUTCMinutes()===0){try{await pruneSessionInfo(env.DB)}catch{}try{await pruneNoticeData(env.DB)}catch{}}if(t.getUTCMinutes()%30===0){const quota=await quotaStatus(env.DB);await queueNative(env,['near_limit','exhausted'].includes(quota.status)?['github']:['github','drive','cloudflare'],Math.floor(t.getTime()/120000));}await processInbox(env)})())}
 };
 export {processInbox,githubRuns,githubSnapshot,driveUi};

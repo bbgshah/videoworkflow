@@ -23,6 +23,11 @@ const login=async p=>{const r=await call('/auth/drive-unlock','POST',{email:p.em
 const a=await login(A), b=await login(B), c=await login(C);
 const now=()=>new Date().toISOString(),setRole=(p,mode)=>raw.prepare("INSERT INTO monitor_permissions(profile,email,mode,updated) VALUES(?,?,?,?) ON CONFLICT(profile) DO UPDATE SET mode=excluded.mode,updated=excluded.updated").run(p.id,p.email,mode,now());
 setRole(A,'full');setRole(B,'read_only');
+for(const suffix of ['', '/code','/config','/test','/delete']){
+ const route='/api/discord/notifications'+suffix;
+ for(const who of [a,b,c])assert.equal((await call(route,suffix?'POST':'GET',suffix?{confirmed:true}:undefined,who)).status,403);
+ assert.equal((await call(route,suffix?'POST':'GET',suffix?{confirmed:true}:undefined,null)).status,401)
+}
 // Optional provider observations are actual-owner canonical-cookie data.
 {
  const route='/api/cloudflare-stats',at=new Date().toISOString(),reset=new Date(Date.now()+600000).toISOString();

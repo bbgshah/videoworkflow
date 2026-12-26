@@ -10,7 +10,7 @@ const app=readFileSync(new URL('../pages/app.js',import.meta.url),'utf8'), html=
 const fixtureFiles=['index.html','key.js','app.js','studio.css'];
 const fixtureBytes=fixtureFiles.map(name=>readFileSync(new URL('../pages/'+name,import.meta.url)));
 for(const obsoleteOrigin of ['https://console.example.invalid','https://studio.example.invalid/path','']){
-  const result=spawnSync(process.execPath,[fileURLToPath(new URL('./build-pages.mjs',import.meta.url))],
+  const result=spawnSync(process.execPath,['--import',fileURLToPath(new URL('./test-workers-runtime.mjs',import.meta.url)),fileURLToPath(new URL('./build-pages.mjs',import.meta.url))],
     {encoding:'utf8',env:{PIDAILEY_BACKEND_ORIGIN:obsoleteOrigin},timeout:10000});
   assert.equal(result.status,1);
   assert.match(result.stderr,/Legacy static regression fixture cannot use a real backend origin/);
@@ -257,6 +257,30 @@ console.log('PASS: identity redaction preserves numerical metrics through pendin
  visible=true;c.window.studioFetch=async()=>({ok:false,json:async()=>({ok:false,health:'cooldown'})});await vm.runInContext('verifyDiscordBot()',c);assert(paint.includes('Wait at least one minute'));
  console.log('PASS: Discord Verify control actual owner only, no automatic request, safe result and late/private redaction.')
 }
+{
+ let visible=true,calls=[],paint='',resolveLate;
+ const cfg={generation:2,linked:true,guildId:'123456789012345679',channelId:'123456789012345680',enabled:false,categories:[],cooldownUntil:null,counts:{},last30Days:{accepted:0,pending:0,sending:0,uncertain:0,failed:0,cancelled:0}};
+ const code='AAAAAAAAAAAAAAAAAAAAAA';
+ const c=vm.createContext({accessMode:'owner',data:{access:'owner'},appOpen:true,tab:'api',canPoll:()=>visible,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:String,fmt:String,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},confirm:()=>true,window:{studioFetch:async(url,options)=>{
+   calls.push({url,body:options.body?JSON.parse(options.body):null});
+   const value=url.endsWith('/code')?{code,expiresAt:new Date(Date.now()+300000).toISOString()}:url.endsWith('/test')?{ok:true,status:'queued'}:{ready:true,config:url.endsWith('/delete')?{...cfg,linked:false,guildId:null,channelId:null,generation:3}:cfg};
+   return {ok:true,json:async()=>value}
+ }}});
+ vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};
+ const act=a=>vm.runInContext('discordNotificationAction('+JSON.stringify(a)+')',c);
+ c.render();assert(paint.includes('Check notification setup'));assert.equal(calls.length,0);
+ for(const role of ['full','read_only','none']){c.accessMode='drive';c.data={access:'drive',monitorAccess:role};c.render();assert(!paint.includes('Check notification setup'));await act('check')}
+ assert.equal(calls.length,0);c.accessMode='owner';await act('check');assert(paint.includes('Linked channel'));assert.equal(calls[0].url,'/api/discord/notifications');assert.equal(calls[0].body,null);
+ await act('code');assert(paint.includes(code));assert.deepEqual(calls.at(-1).body,{confirmed:true});assert(paint.includes('/setup'));
+ visible=false;vm.runInContext('pauseInfraIdentity()',c);assert(!paint.includes(code));assert(!paint.includes(cfg.channelId));visible=true;
+ await act('check');vm.runInContext("discordDraftCategories=['stage_completed'];discordDraftEnabled=true",c);await act('apply');assert.deepEqual(calls.at(-1),{url:'/api/discord/notifications/config',body:{confirmed:true,expectedGeneration:2,enabled:true,categories:['stage_completed']}});
+ await act('test');assert(paint.includes('Test queued'));assert.deepEqual(calls.at(-1).body,{confirmed:true,expectedGeneration:2});
+ await act('delete');assert(paint.includes('Stored notification setup deleted'));assert(!paint.includes(cfg.channelId));
+ c.window.studioFetch=()=>new Promise(r=>resolveLate=r);const pending=act('check');assert(resolveLate);visible=false;vm.runInContext('pauseInfraIdentity()',c);resolveLate({ok:true,json:async()=>({ready:true,config:cfg})});await pending;assert(!paint.includes(cfg.channelId));
+ assert(app.includes('if(b.dataset.discordAction)'));assert(app.includes('data-discord-action'));assert(app.includes('data-discord-category'));
+ console.log('PASS: actual generated Discord notification controls owner-only, explicit setup/code/category/test/delete, no polling, ephemeral state and late-response rejection.')
+}
+
 
 
 
