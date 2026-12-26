@@ -3,7 +3,12 @@ import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{processInbox} from '../worker/index.js';
 const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
-const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
+let readBarrier=null;
+function pauseAfter(match){
+ let signal,release;const reached=new Promise(r=>signal=r),resume=new Promise(r=>release=r);
+ readBarrier={match,signal,resume};return {reached,release};
+}
+const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>{const result=p.get(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return result},all:async()=>{const results=p.all(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return {results}},run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
 const env={DB}, base='https://pidailey.test';
 const salt='synthetic-test-salt',proof=Buffer.alloc(32,7).toString('base64url'),invite=Buffer.alloc(32,8).toString('base64url');
 const hash=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
@@ -142,3 +147,64 @@ console.log('PASS: Drive challenge nonenumeration, key proof, exact profile isol
 raw.exec('DELETE FROM auth_rate');
 for(let i=0;i<10;i++)await call('/auth/unlock','POST',{proof:invite});assert.equal((await call('/auth/unlock','POST',{proof})).status,429);
 console.log('PASS: private key gate, setup single-use, rate limit, secure cookie, spoof rejection, cross-origin guard, unlock/lock, coordinator queue and private profile.');
+
+// A login that read the old verifier before an owner-authorized key rotation
+// must not insert a valid session after the rotation revoked old sessions.
+// Race fixture uses real HTTP routes over the synthetic database only.
+raw.exec('DELETE FROM auth_rate');
+const ownerBefore=await call('/auth/unlock','POST',{proof},originHead),ownerBeforeToken=(await ownerBefore.json()).token;
+const ownerBeforeHeaders={...originHead,authorization:'Bearer '+ownerBeforeToken};
+const ownerRace=pauseAfter(sql=>sql.includes('FROM owner_key WHERE id=1')&&sql.includes('invite_hash')&&!sql.startsWith('UPDATE'));
+const staleLogin=call('/auth/unlock','POST',{proof},originHead);
+await ownerRace.reached;
+const newProof=Buffer.alloc(32,12).toString('base64url'),newSalt='e'.repeat(64);
+assert.equal((await call('/api/security/rotate-owner','POST',{confirmed:true,currentProof:proof,newProof,newSalt},ownerBeforeHeaders)).status,200);
+ownerRace.release();
+const stale=await staleLogin;assert.equal(stale.status,401,'Old proof was able to mint an owner session after rotation');
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM owner_sessions').get().n,0);
+assert.equal((await call('/api/dashboard','GET',undefined,ownerBeforeHeaders)).status,401);
+assert.equal((await call('/auth/unlock','POST',{proof},originHead)).status,401);
+const after=await call('/auth/unlock','POST',{proof:newProof},originHead);assert.equal(after.status,200);
+assert.equal((await call('/api/dashboard','GET',undefined,{...originHead,authorization:'Bearer '+(await after.json()).token})).status,200);
+console.log('PASS: owner proof checked atomically at session issuance; key replacement cannot race old proof login.');
+
+// A Drive profile's stable connector ID can be reassociated by a verified
+// roster. An already authenticated stale request must not read new inventory.
+raw.exec('DELETE FROM auth_rate');
+const freshDrive=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof},originHead);assert.equal(freshDrive.status,200);
+const freshDriveHead={...originHead,authorization:'Bearer '+(await freshDrive.json()).token};
+const driveRace=pauseAfter(sql=>sql.includes('FROM drive_access_sessions s JOIN drive_access_keys k')&&sql.includes('WHERE s.id=?'));
+const staleDashboard=call('/api/dashboard','GET',undefined,freshDriveHead);
+await driveRace.reached;
+const {applyRoster}=await import('../worker/studio.js');
+const changedIdentity={id:profileA,email:'new-identity@example.test',label:'New identity'};
+await applyRoster(DB,{roster:[changedIdentity,{id:profileB,email:otherEmail,label:'Other'}],drives:[{...changedIdentity,files:[{name:'new identity private fixture'}]}]});
+driveRace.release();
+const staleDash=await staleDashboard;assert.equal(staleDash.status,401,'Stale profile session received the reassociated inventory');
+assert(!(await staleDash.text()).includes('new identity private fixture'));
+assert.equal((await call('/api/dashboard','GET',undefined,freshDriveHead)).status,401);
+console.log('PASS: Drive dashboard revalidates exact active session and key generation atomically with inventory read.');
+
+// Rotation/disconnection between a successful Drive proof read and issuance
+// must reject the login rather than return a dead or stale credential.
+await applyRoster(DB,{roster:[roster[0],{id:profileB,email:otherEmail,label:'Other'}],drives:[{...roster[0],files:[{name:'own inventory restored in fixture'}]}]});
+raw.exec('DELETE FROM auth_rate');
+const issuanceRace=pauseAfter(sql=>sql.includes('SELECT k.profile,k.email,k.verifier,k.created')&&sql.includes('WHERE k.email=?'));
+const pendingDrive=call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof});
+await issuanceRace.reached;
+const rotatedDriveProof=Buffer.alloc(32,15).toString('base64url');
+raw.prepare('UPDATE drive_access_keys SET verifier=?,created=? WHERE profile=?').run(await hash(rotatedDriveProof),'fixture-new-generation',profileA);
+raw.prepare('DELETE FROM drive_access_sessions WHERE profile=?').run(profileA);
+issuanceRace.release();
+const deniedDrive=await pendingDrive;assert.equal(deniedDrive.status,401);assert.equal(deniedDrive.headers.get('set-cookie'),null);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,0);
+const newDrive=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof});assert.equal(newDrive.status,200);
+const newCookie=newDrive.headers.get('set-cookie').split(';')[0];
+assert.equal((await call('/api/dashboard','GET',undefined,{cookie:newCookie})).status,200);
+const directRace=pauseAfter(sql=>sql.includes('FROM drive_access_sessions s JOIN drive_access_keys k')&&sql.includes('WHERE s.id=?'));
+const pendingDirect=call('/api/dashboard','GET',undefined,{cookie:newCookie});
+await directRace.reached;
+assert.equal((await call('/auth/lock','POST',undefined,{cookie:newCookie})).status,200);
+directRace.release();
+assert.equal((await pendingDirect).status,401);
+console.log('PASS: Drive issuance rejects stale proof after rotation; cookie dashboard rejects in-flight revoked session.');

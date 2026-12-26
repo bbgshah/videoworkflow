@@ -42,8 +42,13 @@ form.addEventListener('submit',async e=>{e.preventDefault();go.disabled=true;msg
 
 async function session(req,db){const cookies=(req.headers.get('cookie')||'').split(';').map(x=>x.trim());const raw=cookies.find(x=>x.startsWith(COOKIE+'='))?.slice(COOKIE.length+1);if(!valid(raw))return null;const id=await hash(raw);return (await db.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(id,now()).first())?.id||null}
 async function bearerSession(req,db){const a=req.headers.get('authorization')||'';if(!a.startsWith('Bearer ')||!valid(a.slice(7)))return null;const id=await hash('pages:'+a.slice(7));return (await db.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(id,now()).first())?.id||null}
-async function setSession(db,pages=false){
- const raw=token(), exp=now()+SESSION_TTL;await db.batch([db.prepare('DELETE FROM owner_sessions WHERE expires<=?').bind(now()),db.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').bind(await hash(pages?'pages:'+raw:raw),exp)]);
+async function setSession(db,pages,verifier,salt){
+ const raw=token(),exp=now()+SESSION_TTL,id=await hash(pages?'pages:'+raw:raw);
+ await db.prepare('DELETE FROM owner_sessions WHERE expires<=?').bind(now()).run();
+ // A key replacement can occur after proof comparison but before issuance.
+ // Bind insertion to the exact still-current key in a single SQL statement.
+ const inserted=await db.prepare('INSERT INTO owner_sessions(id,expires) SELECT ?,? WHERE EXISTS(SELECT 1 FROM owner_key WHERE id=1 AND verifier=? AND salt=?)').bind(id,exp,verifier,salt).run();
+ if(!inserted.meta?.changes)return json({error:'Key changed. Sign in again.'},401);
  if(pages)return json({ok:true,token:raw,expires:exp});
  return json({ok:true},200,{'set-cookie':COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'});
 }
@@ -57,7 +62,9 @@ async function driveSession(req,db,pages){
 }
 async function setDriveSession(db,key,pages){
  const raw=token(),exp=now()+SESSION_TTL,id=await hash((pages?'drive:pages:':'drive:cookie:')+raw);
- await db.batch([db.prepare('DELETE FROM drive_access_sessions WHERE expires<=?').bind(now()),db.prepare('INSERT INTO drive_access_sessions(id,profile,email,key_created,expires) VALUES(?,?,?,?,?)').bind(id,key.profile,key.email,key.created,exp)]);
+ await db.prepare('DELETE FROM drive_access_sessions WHERE expires<=?').bind(now()).run();
+ const inserted=await db.prepare('INSERT INTO drive_access_sessions(id,profile,email,key_created,expires) SELECT ?,?,?,?,? WHERE EXISTS(SELECT 1 FROM drive_access_keys k JOIN drive_profiles p ON p.id=k.profile AND lower(p.email)=k.email AND p.active=1 WHERE k.profile=? AND k.email=? AND k.created=? AND k.verifier=?)').bind(id,key.profile,key.email,key.created,exp,key.profile,key.email,key.created,key.verifier).run();
+ if(!inserted.meta?.changes)return json({error:'Invalid email or Drive key.'},401);
  if(pages)return json({ok:true,token:raw,expires:exp,access:'drive'});
  return json({ok:true,access:'drive'},200,{'set-cookie':DRIVE_COOKIE+'='+raw+'; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict'})
 }
@@ -114,14 +121,14 @@ async function auth(req,env,path,pages=false){
  if(!req.headers.get('content-type')?.startsWith('application/json')||Number(req.headers.get('content-length')||0)>2048)return denied(400);
  const text=await req.text();if(text.length>2048)return denied(400);let data;try{data=JSON.parse(text)}catch{return denied(400)}
  if(!valid(data?.proof))return denied(400);
- const key=await db.prepare('SELECT verifier,invite_hash,invite_expires FROM owner_key WHERE id=1').first();if(!key)return denied(503);
+ const key=await db.prepare('SELECT salt,verifier,invite_hash,invite_expires FROM owner_key WHERE id=1').first();if(!key)return denied(503);
  const verifier=await hash(data.proof);
  if(path==='/auth/setup'){
   if(key.verifier||!valid(data.invite)||key.invite_expires<=now()||!compare(await hash(data.invite),key.invite_hash))return denied(403);
   const updated=await db.prepare('UPDATE owner_key SET verifier=?,invite_hash=NULL,invite_expires=NULL WHERE id=1 AND verifier IS NULL AND invite_hash=? AND invite_expires>?').bind(verifier,key.invite_hash,now()).run();
   if(!updated.meta?.changes)return denied(403);
  }else if(!key.verifier||!compare(verifier,key.verifier))return json({error:'Invalid key.'},401);
- return setSession(db,pages);
+ return setSession(db,pages,verifier,key.salt);
 }
 const RUN_PATH=/^runs\/([A-Za-z0-9][A-Za-z0-9._-]{0,119})\/(?:state|artifacts)\.json$/;
 function githubRuns(event){const names=new Set();for(const c of Array.isArray(event?.commits)?event.commits:[]){for(const file of [...(Array.isArray(c.added)?c.added:[]),...(Array.isArray(c.modified)?c.modified:[]),...(Array.isArray(c.removed)?c.removed:[])]){if(typeof file==='string'){const m=RUN_PATH.exec(file);if(m)names.add(m[1])}}}return [...names].slice(0,50)}
@@ -544,7 +551,7 @@ export default {
     if(path.startsWith('/auth/'))return cors(await auth(req,env,path,true));
     if(!await bearerSession(req,env.DB)){
      const ds=await driveSession(req,env.DB,true);if(!ds)return cors(denied());
-     if(req.method==='GET'&&path==='/api/dashboard')return cors(json(await driveDashboard(env.DB,ds.profile)));
+     if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return cors(view?json(view):denied())}
      return cors(json({error:'Owner key required for this action'},403));
     }
     if(path==='/api/native-sync')return cors(await nativeApi(req,env,ctx));
@@ -567,7 +574,7 @@ export default {
    const id=await session(req,env.DB);
    const ds=!id?await driveSession(req,env.DB,false):null;
    if(ds){
-    if(req.method==='GET'&&path==='/api/dashboard')return json(await driveDashboard(env.DB,ds.profile));
+    if(req.method==='GET'&&path==='/api/dashboard'){const view=await driveDashboard(env.DB,ds.id);return view?json(view):denied()}
     if(req.method==='GET'&&(path==='/'||path==='/stats'||path==='/app.js')){h.set('oai-authenticated-user-id','cloudflare-drive:'+ds.profile);return studio.fetch(new Request(req,{headers:h}),env)}
     return json({error:'Owner key required for this action'},403);
    }

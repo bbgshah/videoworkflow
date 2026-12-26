@@ -110,11 +110,14 @@ async function getDashboard(db,actor,profile){
 }
 // Connected Drive-key access is scoped to exactly one active profile; no owner analytics,
  // owner requests, other profiles, or provider configuration are returned.
-async function driveDashboard(db,profile){
- const p=await db.prepare("SELECT id,email,label,payload,updated FROM drive_profiles WHERE id=? AND active=1").bind(profile).first();
- if(!p)throw Error('Drive profile no longer connected');
+async function driveDashboard(db,sessionId){
+ // Revalidate the exact live session, registered key generation, and email
+ // in the inventory SELECT itself. Never read a reassociated connection's
+ // new inventory using a profile ID from an earlier authentication read.
+ const p=await db.prepare("SELECT p.id,p.email,p.label,p.payload,p.updated FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND lower(p.email)=s.email AND p.active=1 WHERE s.id=? AND s.expires>?").bind(sessionId,Math.floor(Date.now()/1000)).first();
+ if(!p)return null;
  const profileData={id:p.id,email:p.email,label:p.label||p.email,updated:p.updated,connected:true,status:parse(p.payload,{}).status||'pending'};
- const w=await row(db);return {access:'drive',account:profile,profiles:[profileData],roster:{count:1},history:[],workspace:w?{runs:w.runs.map(s=>({...s,view:statusFor(s)})),qa:w.qa||{},syncedAt:w.syncedAt,syncNote:w.syncNote}:null,drive:{...parse(p.payload,{}),updated:p.updated},events:[],requests:[]}
+ const w=await row(db);return {access:'drive',account:p.id,profiles:[profileData],roster:{count:1},history:[],workspace:w?{runs:w.runs.map(s=>({...s,view:statusFor(s)})),qa:w.qa||{},syncedAt:w.syncedAt,syncNote:w.syncNote}:null,drive:{...parse(p.payload,{}),updated:p.updated},events:[],requests:[]}
 }
 // Standards-based Web Push (RFC 8291/8292/8188), WebCrypto only; no credentials shipped to browsers.
 const enc=new TextEncoder();
