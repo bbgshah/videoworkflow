@@ -23,3 +23,7 @@
 **Commit references:** `git log -- runs/<run>/` (a commit never stores its own SHA).
 
 **Artifacts:** `workflow.py artifact add --run R --id X --agent A --type narration --file voice.wav --location <url>`, then whoever holds the file runs `artifact verify --run R --id X --agent A --path voice.wav`. Gating types: `narration`, `timestamps` (Whisper JSON), `thumbnail`, `final_video`.
+
+## Managed Drive folder convention
+
+Use the exact connected Drive account's `subhajit-workflow/<run-id>/` folder for all new media and other workflow-generated files. Resolve the private root and run subfolder by IDs; create the run subfolder inside the root if absent. Do not use loose My Drive uploads. Only individual media artifacts may be shared as required by the workflow. The root `key.txt` belongs to that Drive account's sign-in; it is not a workflow artifact and must remain private. When a run is deleted, the coordinator trashes only its verified managed subfolder (recoverable); never touch the private root/key or unrelated legacy folders.

@@ -29,3 +29,9 @@ For infrastructure metrics, the backend supports a dedicated `CLOUDFLARE_READ_TO
 - Confirm the key gate rejects unauthenticated API access, the manual request reaches a completed queue record, the scheduled source check completes, GitHub revision is accurate, and account inventories remain isolated before disabling fallback work.
 
 The private backend maintenance README contains the implementation, tests and deployment checklist. Actual account identifiers, connection secrets, private service URLs and metrics remain private.
+
+## Drive account key sign-in and managed folders
+
+The lock screen offers **Authenticate with Drive**. Enter a connected Google Drive email, then its own randomly generated key from `subhajit-workflow/key.txt` in that account's private My Drive. The email step does not reveal which addresses are connected; the key is accepted only for an active matching Drive account. Drive-key sessions can read the shared workflow and their own Drive profile only. The owner key still controls global settings, metrics, other profiles and approval or sync actions. The backend stores a proof hash, not the raw key; the private key file must not be shared, copied into chat, or committed to this repository.
+
+Each newly generated workflow artifact belongs in the account's `subhajit-workflow/<run-id>/` folder. The coordinator discovers or creates managed run folders for verified active runs and trashes each exact mapped folder after the owner's run deletion is confirmed on GitHub. It does not permanently delete files, remove the root/key, or touch legacy folders. Media links remain individually shareable under existing workflow rules; the key/root remain private.
