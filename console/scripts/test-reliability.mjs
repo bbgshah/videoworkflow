@@ -74,6 +74,17 @@ try{
  assert.equal(status(flaky).status,'failed');assert.equal(status(flaky).attempts,3);assert.equal(status(flaky).payload,'{}');
  // Owner-only status/backup and free-tier guards use measured current usage.
  let reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
+ assert(reliability.providerRegistry.stale);assert(reliability.providerRegistry.items.every(i=>i.status==='unknown'));
+ const metadata={schema:1,observedAt:new Date().toISOString(),items:[{toolkit:'github',status:'connected',privateAccounts:1,email:'private@example.test',id:'private-account'},{toolkit:'gmail',status:'not_connected',privateAccounts:0},{toolkit:'vidiq_mcp',status:'connected',privateAccounts:0},{toolkit:'malicious',status:'connected',privateAccounts:999}]};
+ raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('provider_registry',?,?)").run(JSON.stringify(metadata),metadata.observedAt);
+ reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
+ assert.equal(reliability.providerRegistry.stale,false);
+ assert.equal(reliability.providerRegistry.items.find(i=>i.toolkit==='github').status,'connected');
+ assert.equal(reliability.providerRegistry.items.find(i=>i.toolkit==='gmail').status,'not_connected');
+ assert.equal(reliability.providerRegistry.items.find(i=>i.toolkit==='vidiq_mcp').status,'unknown');
+ assert(!JSON.stringify(reliability.providerRegistry).includes('private@example.test'));
+ assert(!JSON.stringify(reliability.providerRegistry).includes('private-account'));
+ assert(!JSON.stringify(reliability.providerRegistry).includes('malicious'));
  assert(reliability.queue.failed>=3);assert(reliability.queue.deadLetter.some(j=>j.source==='github'));assert.equal(reliability.quota.status,'unknown');
  assert(!JSON.stringify(reliability).includes('fixture-salt'));assert(!JSON.stringify(reliability).includes(proof));
  assert(reliability.checkpoints.length>=2);

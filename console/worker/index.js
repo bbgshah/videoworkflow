@@ -366,6 +366,21 @@ async function quotaStatus(db){
  const rates=[workersRequests,d1RowsRead,d1RowsWritten].map(x=>x.percent).filter(x=>x!==null),max=Math.max(-1,...rates),sameDay=m.window?.todayUTC===today,status=sameDay&&max>=100?'exhausted':sameDay&&max>=80?'near_limit':!fresh||max<0?'unknown':'ok';
  return {basis:'Published free-tier reference only; actual billing plan not verified.',checkedAt:m.checkedAt||null,status,stale:!fresh,workersRequests,d1RowsRead,d1RowsWritten,buildLimitReached:typeof m.build?.has_reached_build_minutes_limit==='boolean'?m.build.has_reached_build_minutes_limit:null};
 }
+// Only bounded connected-account metadata, never account IDs, labels, emails
+// or credential material. A connector connection does not prove API health.
+const REGISTRY_TOOLKITS={github:'GitHub',googledrive:'Google Drive',cloudflare:'Cloudflare',youtube:'YouTube',gmail:'Gmail',googlesheets:'Google Sheets',googlecalendar:'Google Calendar',googledocs:'Google Docs',discordbot:'Discord Bot',vidiq_mcp:'vidIQ MCP',uptimerobot:'UptimeRobot'};
+async function providerConnectionRegistry(db){
+ const row=await db.prepare("SELECT payload FROM workspace WHERE id='provider_registry'").first(),snap=parse(row?.payload,{});
+ const valid=snap?.schema===1&&isTime(snap.observedAt)&&Date.parse(snap.observedAt)<=Date.now()+5000&&Array.isArray(snap.items);
+ const observedAt=valid?snap.observedAt:null,stale=!valid||Date.now()-Date.parse(observedAt)>26*3600000;
+ const items=Object.entries(REGISTRY_TOOLKITS).map(([toolkit,label])=>{
+  const matches=valid?snap.items.filter(x=>x?.toolkit===toolkit):[],x=matches.length===1?matches[0]:null;
+  const count=Number.isInteger(x?.privateAccounts)&&x.privateAccounts>=0&&x.privateAccounts<=100?x.privateAccounts:null;
+  const status=x?.status==='connected'&&count>0?'connected':x?.status==='not_connected'&&count===0?'not_connected':'unknown';
+  return {toolkit,label,status,privateAccounts:status==='unknown'?null:count};
+ });
+ return {observedAt,stale,source:'Composio connected-account metadata (not a provider health or billing check)',items};
+}
 async function reliabilityStatus(env){
  const db=env.DB,counts={pending:0,processing:0,done:0,failed:0};
  for(const x of (await db.prepare("SELECT status,COUNT(*) n FROM sync_inbox GROUP BY status").all()).results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
@@ -376,7 +391,7 @@ async function reliabilityStatus(env){
  const checkpoints=(await db.prepare('SELECT id,created,run_count AS runCount FROM run_checkpoints ORDER BY created DESC LIMIT 12').all()).results;
  const native=await nativeStatus(env);
  const observation=await githubObservation(db);
- return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))}};
+ return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,providerRegistry:await providerConnectionRegistry(db),githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))}};
 }
 const failureMessage=kind=>({transient:'Provider temporarily unavailable; retry within limits',permission:'Provider access denied; verify authorization',stale:'Stale observation rejected',setup:'Provider identity/configuration not verified',invalid:'Incomplete or invalid observation retained last verified state'})[kind]||'Sync failed; previous verified data retained';
 async function smallBody(req,max=2048){

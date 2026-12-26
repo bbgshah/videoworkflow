@@ -125,6 +125,8 @@ let blockedReads=0;dctx.window.studioFetch=()=>{blockedReads++};await vm.runInCo
 dctx.accessMode='owner';assert(vm.runInContext('agents()',dctx).includes('Verified assignments'));
 assert(vm.runInContext('review()',dctx).includes('local video'));
 assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is not zero'));
+assert(vm.runInContext('reliability()',dctx).includes('Verified Composio connections'));
+assert(vm.runInContext('reliability()',dctx).includes('No verified connector metadata yet'));
 for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
 assert(html.includes('media-src blob:'));assert(html.includes('20261226-release41'));
 assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));

@@ -46,3 +46,10 @@ local proposals for owner review or use by the repository's validators.
 Provider-dependent operations require already configured authorized sources.
 The free-tier reference and observed quota counters are not a billing plan
 verification. Unapproved costs must not be incurred.
+
+The private provider registry uses a workspace metadata record named
+`provider_registry`, schema 1, with an observation timestamp and an allowlisted
+list of toolkit connection statuses and private-account counts. It is
+projected and validated only through owner reliability routes. Never store
+emails, selectors, OAuth tokens, or provider data in that record. A connected
+toolkit is not proof of live API health, remaining quota or provider cost.

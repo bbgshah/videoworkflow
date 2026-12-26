@@ -41,3 +41,12 @@ Each newly generated workflow artifact belongs in the account's `subhajit-workfl
 New verified private accounts connected through Composio are automatically registered on the regular sync: locate or create the owner-only root, create exactly one random private key, register only its one-way verifier, and create current run subfolders. An interrupted upload can be reconciled through integrity metadata; ambiguous or shared folders are left untouched. Existing registrations are not regenerated. An explicit owner-only key replacement request verifies and overwrites the existing account-owned key file, then updates its verifier and revokes prior sessions after verification. The key never appears in chat, API output or logs. No other Drive action is implied.
 
 The console shows genuine source freshness, queue/dead-letter history, measured quota references, account/session controls, agent lanes and run evidence. Owner-only plan Save/Load is private and revision-checked, not a workflow mutation or approval. Local proposals can be exported for [toolkit](studio-tools.md) and [blueprint](release-41.md) validation. A failed provider remains unavailable and retained snapshots are labelled stale; no unapproved spend or automatic upload.
+
+The owner-only **Verified Composio connections** panel displays a bounded
+metadata snapshot for the workflow's core and optional provider toolkits.
+It reports privately authorized connection counts, not account identities,
+available runtime credits, consumer chat access, or a provider health check.
+Absent/ambiguous metadata is unknown; stale observations retain their last
+status with a warning. The coordinator refreshes this infrequently (at most
+once per six hours unless the owner requests a fresh check or reports a
+new connection), with no provider-data calls or automatic connection setup.
