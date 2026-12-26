@@ -23,6 +23,49 @@ const login=async p=>{const r=await call('/auth/drive-unlock','POST',{email:p.em
 const a=await login(A), b=await login(B), c=await login(C);
 const now=()=>new Date().toISOString(),setRole=(p,mode)=>raw.prepare("INSERT INTO monitor_permissions(profile,email,mode,updated) VALUES(?,?,?,?) ON CONFLICT(profile) DO UPDATE SET mode=excluded.mode,updated=excluded.updated").run(p.id,p.email,mode,now());
 setRole(A,'full');setRole(B,'read_only');
+// Discord identity is separate from delegated technical/monitor access.
+{
+ const route='/api/discord/verify',request={confirmed:true},bot={ok:true,health:'verified',id:'123456789012345678',username:'synthetic_bot',bot:true};
+ let calls=0;
+ const clearCooldown=()=>raw.prepare("DELETE FROM workspace WHERE id='discord_identity_cooldown'").run();
+ const at=(cookie=ownerCookie,body=request,headers={})=>call(route,'POST',body,cookie,headers);
+ const ok=async()=>{const r=await at();assert.equal(r.status,200);assert.deepEqual(await r.json(),bot);assert.equal(r.headers.get('cache-control'),'private, no-store')};
+ let r=await at();assert.equal(r.status,503);assert.deepEqual(await r.json(),{ok:false,health:'not_configured'});
+ env.DISCORD_IDENTITY={verify:async(...args)=>{assert.equal(args.length,0);calls++;return {...bot,extra:'DO-NOT-RETURN',token:'fixture-only'}}};
+ for(const [cookie,status] of [[a,403],[b,403],[c,403],[null,401]])assert.equal((await at(cookie)).status,status);
+ for(const origin of ['https://else.test','https://pidailey.github.io',''])assert.equal((await at(ownerCookie,request,{origin})).status,403);
+ assert.equal((await call(route,'GET',undefined,ownerCookie,{origin:base})).status,405);
+ for(const body of [null,{}, {confirmed:false},{confirmed:true,token:'fixture-only'}])assert.equal((await at(ownerCookie,body)).status,400);
+ assert.equal((await at(ownerCookie,request,{'content-type':'text/plain'})).status,400);
+ assert.equal((await call(route+'?other=x','POST',request,ownerCookie)).status,400);
+ assert.equal(calls,0);assert(!raw.prepare("SELECT 1 FROM workspace WHERE id='discord_identity_cooldown'").get());
+ const quotaTime=new Date().toISOString();
+ raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('cloudflare_stats',?,?)").run(JSON.stringify({checkedAt:quotaTime,window:{todayUTC:quotaTime.slice(0,10)},workers:{today:{requests:95000}},limits:{requestsDaily:100000}}),quotaTime);
+ r=await at();assert.equal(r.status,503);assert.deepEqual(await r.json(),{ok:false,health:'deferred_quota'});assert.equal(calls,0);assert(!raw.prepare("SELECT 1 FROM workspace WHERE id='discord_identity_cooldown'").get());
+ raw.prepare("DELETE FROM workspace WHERE id='cloudflare_stats'").run();
+
+ await ok();assert.equal(calls,1);
+ r=await at();assert.equal(r.status,429);assert.equal(r.headers.get('retry-after'),'60');assert.deepEqual(await r.json(),{ok:false,health:'cooldown'});assert.equal(calls,1);
+ const stored=raw.prepare("SELECT payload,updated FROM workspace WHERE id='discord_identity_cooldown'").get();assert.equal(stored.payload,'{}');assert(Number.isFinite(Date.parse(stored.updated)));
+ clearCooldown();const parallel=await Promise.all([at(),at()]);assert.deepEqual(parallel.map(x=>x.status).sort(),[200,429]);assert.equal(calls,2);
+ for(const health of ['not_configured','authorization_failed','rate_limited','invalid_identity_response','unavailable']){
+  clearCooldown();env.DISCORD_IDENTITY.verify=async()=>({ok:false,health,error:'fixture-only'});
+  r=await at();assert.equal(r.status,['not_configured','unavailable'].includes(health)?503:200);assert.deepEqual(await r.json(),{ok:false,health})
+ }
+ clearCooldown();env.DISCORD_IDENTITY.verify=async()=>{throw Error('fixture-only')};r=await at();assert.equal(r.status,503);assert.deepEqual(await r.json(),{ok:false,health:'unavailable'});
+ clearCooldown();env.DISCORD_IDENTITY.verify=async()=>({...bot,bot:false,username:'<not-a-bot>'});r=await at();assert.equal(r.status,503);assert.deepEqual(await r.json(),{ok:false,health:'unavailable'});
+ // Revocation before atomic claim prevents any network call.
+ clearCooldown();let invoked=0;env.DISCORD_IDENTITY.verify=async()=>{invoked++;return bot};
+ beforeRun=async sql=>{if(sql.includes('discord_identity_cooldown')){beforeRun=null;raw.prepare('DELETE FROM owner_sessions WHERE id=?').run(ownerId)}};
+ assert.equal((await at()).status,401);assert.equal(invoked,0);assert(!raw.prepare("SELECT 1 FROM workspace WHERE id='discord_identity_cooldown'").get());
+ raw.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').run(ownerId,epoch()+86400);
+ // Revocation during RPC prevents release of even the sanitized identity.
+ env.DISCORD_IDENTITY.verify=async()=>{invoked++;raw.prepare('DELETE FROM owner_sessions WHERE id=?').run(ownerId);return bot};
+ assert.equal((await at()).status,401);assert.equal(invoked,1);
+ raw.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').run(ownerId,epoch()+86400);
+ clearCooldown();delete env.DISCORD_IDENTITY;
+ console.log('PASS: Discord verification actual owner only, exact origin/body and single rolling durable cooldown, no raw data, failure and revocation race');
+}
 const roles='/api/monitor-permissions',lifecycle=path;
 const list=async (p,who=ownerCookie)=>{const r=await call(p,'GET',undefined,who);assert.equal(r.status,200);return r.json()};
 const change=async (p,mode,who=a,revision=null)=>call(roles,'POST',{profile:p.id,mode,revision:revision??(await list(roles,ownerCookie)).permissions.find(x=>x.profile===p.id).revision,confirmed:true},who);

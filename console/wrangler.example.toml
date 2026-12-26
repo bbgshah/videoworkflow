@@ -19,3 +19,11 @@ migrations_dir = "migrations"
 [triggers]
 crons = ["*/2 * * * *"]
 # VAPID_PRIVATE_JWK is a Worker secret. Do not commit an access key.
+
+# Optional private Discord identity-only service, deployed independently.
+# Enable only after verifying disabled public/preview routes, privacy policy,
+# and the actual owner's new bot token stored as a Secret on discord-identity.
+# [[services]]
+# binding = "DISCORD_IDENTITY"
+# service = "discord-identity"
+# entrypoint = "DiscordIdentity"

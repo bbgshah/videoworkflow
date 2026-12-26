@@ -226,6 +226,21 @@ statsContext.accessMode='owner';statsContext.data=null;console.log('PASS: Drive 
  assert.equal(snapshot.composioAccountIdentities[0].email,email); // never mutate input fixtures
 }
 console.log('PASS: identity redaction preserves numerical metrics through pending/error/offline/hidden rechecks, ignores late reads, and restores only fresh Full/owner results.');
+{
+ let visible=true,calls=0,paint='',finish;
+ const c=vm.createContext({accessMode:'owner',data:{access:'owner'},appOpen:true,tab:'api',canPoll:()=>visible,NATIVE_POLL_MS:60000,INFRA_POLL_MS:300000,esc:x=>String(x).replaceAll('<','&lt;'),fmt:x=>x,card:(name,body)=>'<h2>'+name+'</h2>'+body,stat:(v,t)=>String(v)+' '+t,pill:(x,t)=>t,toast(){},window:{studioFetch:async(url,opts)=>{calls++;assert.equal(url,'/api/discord/verify');assert.equal(opts.method,'POST');assert.equal(opts.body,'{"confirmed":true}');assert.equal(opts.cache,'no-store');return {ok:true,json:async()=>({ok:true,bot:true,id:'123456789012345678',username:'<synthetic_bot>'})}}}});
+ vm.runInContext(statsCode,c);c.render=()=>{paint=vm.runInContext('apiMonitor()',c)};c.render();
+ assert(paint.includes('Verify Discord bot'));assert.equal(calls,0);
+ for(const role of ['full','read_only','none']){
+  c.accessMode='drive';c.data={access:'drive',monitorAccess:role};c.render();assert(!paint.includes('Verify Discord bot'));await vm.runInContext('verifyDiscordBot()',c)
+ }
+ assert.equal(calls,0);c.accessMode='owner';await vm.runInContext('verifyDiscordBot()',c);assert(paint.includes('&lt;synthetic_bot>'));assert.equal(calls,1);
+ visible=false;vm.runInContext('pauseInfraIdentity()',c);assert(!paint.includes('synthetic_bot'));assert(!paint.includes('123456789012345678'));visible=true;
+ c.window.studioFetch=()=>new Promise(r=>finish=r);const pending=vm.runInContext('verifyDiscordBot()',c);assert(finish);visible=false;vm.runInContext('pauseInfraIdentity()',c);finish({ok:true,json:async()=>({ok:true,bot:true,id:'123456789012345678',username:'late_bot'})});await pending;assert(!paint.includes('late_bot'));
+ visible=true;c.window.studioFetch=async()=>({ok:false,json:async()=>({ok:false,health:'cooldown'})});await vm.runInContext('verifyDiscordBot()',c);assert(paint.includes('Wait at least one minute'));
+ console.log('PASS: Discord Verify control actual owner only, no automatic request, safe result and late/private redaction.')
+}
+
 
 
 
@@ -672,7 +687,7 @@ const menuHarness=(width)=>{
  const groups=[buttons.slice(0,8),buttons.slice(8,11),buttons.slice(11)].map(arr=>({hidden:false,querySelectorAll:()=>arr}));
  const element=k=>els[k]??=({dataset:{menuOpen:'false'},attrs:{},hidden:false,textContent:'',innerHTML:'',classList:{toggle(){}},setAttribute(name,val){this.attrs[name]=val},focus(){focused=k},addEventListener(n,fn){actions[k+':'+n]=fn},insertAdjacentHTML(position,content){this.innerHTML+=content},contains(x){return buttons.includes(x)||x===els['#section-menu']},querySelector(sel){return sel.includes('aria-current')?buttons.find(x=>x.attrs['aria-current']==='page'&&!x.hidden):buttons.find(x=>!x.hidden)}});
  const doc={activeElement:null,querySelectorAll(sel){if(sel==='.nav-group')return groups;if(sel==='[data-tab]')return buttons;return []},addEventListener(n,fn){listeners[n]=fn}};
- const stub=()=>'',ctx=vm.createContext({window:{matchMedia:q=>({matches:width<=860}),innerWidth:width},document:doc,$:element,appOpen:true,studioLocked:false,tab:'api',accessMode:'owner',data:{workspace:{runs:[]},profiles:[],access:'owner'},profile:'fixture',STUDIO_NAMES:{agents:'Agent control center',review:'Video review'},esc:String,fmt:String,monitorAccess(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},monitorNativeAccess(){return ctx.accessMode==='owner'||ctx.data?.monitorAccess==='full'},technicalRead(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},current:stub,live:stub,handoffs:stub,assignments:stub,recovery:stub,qa:stub,analytics:stub,cloudflare:stub,apiMonitor:stub,users:stub,agents:stub,review:stub,securityControls:()=>'<p>owner-security-fixture</p>',checkpointControls:()=>'<p>owner-checkpoint-fixture</p>',nativeStatusCard:stub,refreshInfra(){},refreshMonitorPermissions(){},relevantOwnerMaintenance(){},requestAnimationFrame(){},drawGraph(){}});
+ const stub=()=>'',ctx=vm.createContext({window:{matchMedia:q=>({matches:width<=860}),innerWidth:width},document:doc,$:element,appOpen:true,studioLocked:false,tab:'api',accessMode:'owner',data:{workspace:{runs:[]},profiles:[],access:'owner'},profile:'fixture',STUDIO_NAMES:{agents:'Agent control center',review:'Video review'},esc:String,fmt:String,monitorAccess(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},monitorNativeAccess(){return ctx.accessMode==='owner'||ctx.data?.monitorAccess==='full'},technicalRead(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},current:stub,live:stub,handoffs:stub,assignments:stub,recovery:stub,qa:stub,analytics:stub,cloudflare:stub,apiMonitor:stub,users:stub,agents:stub,review:stub,securityControls:()=>'<p>owner-security-fixture</p>',checkpointControls:()=>'<p>owner-checkpoint-fixture</p>',nativeStatusCard:stub,clearDiscordIdentity(){},refreshInfra(){},refreshMonitorPermissions(){},relevantOwnerMaintenance(){},requestAnimationFrame(){},drawGraph(){}});
  // No review video exists in this fixture.
  ctx.$=k=>k==='#reviewPlayer'?null:element(k);vm.runInContext(navRoleCode,ctx);vm.runInContext(menuListenerCode,ctx);
  return {ctx,buttons,groups,els,element,actions,listeners,focus:()=>focused}

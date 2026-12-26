@@ -749,6 +749,33 @@ async function technicalKeyRoute(req,env,path,actor,canonical){
  return r
 }
 
+// The Discord credential remains exclusively in the private named Worker.
+// A single exact owner-confirmed attempt consumes a durable rolling cooldown;
+// only its timestamp is retained. Never cache an identity or provider response.
+async function discordIdentityApi(req,env,ownerId){
+ if(new URL(req.url).origin!==CONSOLE_BROWSER_ORIGIN||!sameOrigin(req))return denied(403);
+ if(req.method!=='POST')return denied(405);
+ if(new URL(req.url).search||req.headers.get('content-type')?.split(';')[0].trim()!=='application/json'||Number(req.headers.get('content-length')||0)>64)return denied(400);
+ const raw=await req.text();if(raw.length>64)return denied(400);let body;
+ try{body=JSON.parse(raw)}catch{return denied(400)}
+ if(!body||Object.keys(body).length!==1||body.confirmed!==true)return denied(400);
+ if(!env.DISCORD_IDENTITY||typeof env.DISCORD_IDENTITY.verify!=='function')return json({ok:false,health:'not_configured'},503);
+ if(['near_limit','exhausted'].includes((await quotaStatus(env.DB)).status))return json({ok:false,health:'deferred_quota'},503);
+ const t=Date.now(),stamp=new Date(t).toISOString(),cutoff=new Date(t-60000).toISOString();
+ const claim=await env.DB.prepare("INSERT INTO workspace(id,payload,updated) SELECT 'discord_identity_cooldown','{}',? WHERE EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?) ON CONFLICT(id) DO UPDATE SET updated=excluded.updated WHERE julianday(workspace.updated)<=julianday(?)").bind(stamp,ownerId,Math.floor(t/1000),cutoff).run();
+ if(!claim?.meta?.changes){
+  if(!await env.DB.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(ownerId,now()).first())return denied();
+  return json({ok:false,health:'cooldown'},429,{'retry-after':'60'});
+ }
+ // Read-only RPC, no user-supplied arguments, no retry. Exact caller is
+ // revalidated after the network wait before any identity leaves the server.
+ let result;try{result=await env.DISCORD_IDENTITY.verify()}catch{}
+ if(!await env.DB.prepare('SELECT id FROM owner_sessions WHERE id=? AND expires>?').bind(ownerId,now()).first())return denied();
+ if(result?.ok===true&&result.health==='verified'&&result.bot===true&&typeof result.id==='string'&&/^[1-9]\d{16,19}$/.test(result.id)&&BigInt(result.id)<=18446744073709551615n&&typeof result.username==='string'&&result.username.length>=1&&result.username.length<=32&&result.username.trim()===result.username&&!/[\p{Cc}\p{Cf}]/u.test(result.username))
+  return json({ok:true,health:'verified',bot:true,id:result.id,username:result.username});
+ const health=result?.ok===false&&['not_configured','authorization_failed','rate_limited','invalid_identity_response','unavailable'].includes(result.health)?result.health:'unavailable';
+ return json({ok:false,health},health==='not_configured'||health==='unavailable'?503:200);
+}
 const ownerReliabilityRoute=path=>['/api/reliability','/api/reliability/checkpoint','/api/reliability/retry','/api/security/revoke','/api/security/rotate-owner'].includes(path);
 async function activeDashboard(req,response){
  if(new URL(req.url).pathname!=='/api/dashboard'||req.method!=='GET'||!response.ok)return response;
@@ -850,6 +877,7 @@ export default {
     return denied();
    }
    const ownerActor={scope:'owner',id};
+   if(path==='/api/discord/verify')return discordIdentityApi(req,env,id);
    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,ownerActor);
    if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
