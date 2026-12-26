@@ -1,0 +1,16 @@
+import assert from 'node:assert/strict';
+import proxy from './_worker.js';
+const host='https://console.subhajits.pages.dev';let count=0;
+const env={CONSOLE:{async fetch(req){count++;assert.equal(new URL(req.url).origin,host);assert.equal(req.headers.get('authorization'),null);return new Response('ok',{headers:{'Set-Cookie':'__Host-pidailey_key=synthetic; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Strict','Access-Control-Allow-Origin':'*'}})}}};
+const get=(p,opts={})=>proxy.fetch(new Request(host+p,opts),env);
+assert.equal((await proxy.fetch(new Request('https://subhajits.pages.dev/'),env)).status,404);
+for(const p of ['/hooks/github','/api/sync','/api/roster','/api/service/status','/mcp','/auth/setup','/api/unknown'])assert.equal((await get(p)).status,404);
+assert.equal((await get('/auth/unlock',{method:'POST',headers:{origin:'https://bbgshah.github.io'}})).status,403);
+assert.equal((await get('/auth/unlock',{method:'POST'})).status,403);
+assert.equal((await get('/api/dashboard',{headers:{origin:'https://example.org'}})).status,403);
+assert.equal(count,0);
+const res=await get('/',{headers:{authorization:'Bearer synthetic'}});
+assert.equal(res.status,200);assert.match(res.headers.get('set-cookie'),/SameSite=Lax/);assert.equal(res.headers.get('access-control-allow-origin'),null);
+assert.equal((await get('/auth/unlock',{method:'POST',headers:{origin:host}})).status,200);
+assert.equal(count,2);
+console.log('PASS alias boundary and cookies');

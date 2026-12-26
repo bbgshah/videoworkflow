@@ -8,6 +8,7 @@ these from a deployment environment.
 
 ## Task-local starting points
 Use the current Git blob hashes and open only the files for the requested change.
+- Cloudflare Pages alias: [pages-alias/README.md](pages-alias/README.md) and its local boundary test.
 - Sign-in, Drive key picker, session or API access: `worker/index.js`, `scripts/test-access.mjs` and `scripts/test-ui.mjs`; `scripts/build-pages.mjs` for the static lock page.
 - Authenticated Console views: `worker/studio.js` and the relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`. For Modules navigation or external launch, also inspect `scripts/build-pages.mjs` and the launch section in [sync/access docs](../docs/console-sync.md). The owner explicitly chose the direct public birthday link without a lock-first action after accepting the shared-origin Pages storage risk. Preserve the fixed link, no opener/referrer or credential parameters; do not claim browser-origin isolation. See the linked docs.
 - Account provisioning or rotation: `scripts/drive_onboarding.py` or `scripts/drive_rotation.py`, matching Python tests, and [sync/access docs](../docs/console-sync.md). The canonical managed filename is `auth.subhajitkey`; .txt remains rejected.
