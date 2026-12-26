@@ -242,10 +242,10 @@ gateElements.email.value='Fake@Example.Test';await vm.runInContext('driveStage(c
 assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);
 assert.deepEqual(gateRequests,[['/auth/drive-challenge',{email:'fake@example.test'}]]);
 const file=(name,body,size=body.length)=>({name,size,text:async()=>body});
-for(const bad of [file('key.subhajitkey','wrong'),file('key.txt','!'.repeat(43)),file('key.pdf',rawFixture),file('key.txt',rawFixture,513)]){
+for(const bad of [file('key.subhajitkey','wrong'),file('key.subhajitkey','!'.repeat(43)),file('key.pdf',rawFixture),file('key.subhajitkey',rawFixture,513),file('key.txt',rawFixture)]){
  gateElements['drive-file'].files=[bad];await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'');
 }
-for(const name of ['key.subhajitkey','key.txt']){
+for(const name of ['key.subhajitkey','key (1).subhajitkey']){
  gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';
  await vm.runInContext('driveStage(call)',gateContext);
  assert.equal(gateElements['drive-file'].value,'');
@@ -254,6 +254,6 @@ for(const name of ['key.subhajitkey','key.txt']){
 assert(!JSON.stringify(gateRequests).includes(rawFixture));
 assert.equal(derivations.length,2);
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,false);assert.equal(gateContext.input.required,true);assert.equal(gateElements['drive-file'].hidden,true);
-assert(html.includes('id="drive-file" type="file" accept=".subhajitkey,.txt'));
+assert(html.includes('id="drive-file" type="file" accept=".subhajitkey"'));
 assert(keyCode.includes('readDriveKey(file)'));
-console.log('PASS: Drive file upload, compatible legacy file, invalid-file rejection, no raw key transmission, clear selection, owner password unchanged.');
+console.log('PASS: Drive file upload, reject legacy file, invalid-file rejection, no raw key transmission, clear selection, owner password unchanged.');

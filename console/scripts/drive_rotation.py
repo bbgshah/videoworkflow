@@ -1,5 +1,5 @@
 """Composio workbench executor for exact owner-confirmed Drive key rotation jobs.
-Raw replacement keys exist only in memory until written to the owner's key.subhajitkey (or legacy key.txt).
+Raw replacement keys exist only in memory until written to the owner's key.subhajitkey.
 Run alongside normal onboarding, using freshly verified private active roster.
 """
 import base64
@@ -48,9 +48,7 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
         return m
     def unique(profile,parent,name,id):
         _require(re.fullmatch(r"[A-Za-z0-9_-]+",parent),"invalid folder id")
-        names=("key.txt","key.subhajitkey") if name in ("key.txt","key.subhajitkey") else (name,)
-        clause="("+" or ".join(f"name = '{n}'" for n in names)+")"
-        r=invoke("GOOGLEDRIVE_FIND_FILE",{"q":f"trashed = false and {clause} and '{parent}' in parents",
+        r=invoke("GOOGLEDRIVE_FIND_FILE",{"q":f"trashed = false and name = '{name}' and '{parent}' in parents",
             "fields":"nextPageToken,incompleteSearch,files(id)","pageSize":100,"corpora":"user"},profile)
         _require(not r.get("nextPageToken") and not r.get("incompleteSearch") and [x.get("id") for x in r.get("files",[])]==[id],"managed folder/key is not unique")
     _require(isinstance(roster,list) and all(isinstance(x,dict) and isinstance(x.get("id"),str) for x in roster),"invalid roster")
@@ -68,8 +66,7 @@ def rotate_pending(roster,invoke,cf_account,account_id,database_id):
             fid,kid=j["folder_id"],j["key_file_id"]
             root=invoke("GOOGLEDRIVE_GET_FILE_METADATA",{"fileId":"root","fields":"id"},profile)["id"]
             unique(profile,root,"subhajit-workflow",fid);private(profile,email,fid,"subhajit-workflow","application/vnd.google-apps.folder",root)
-            key_name=invoke("GOOGLEDRIVE_GET_FILE_METADATA",{"fileId":kid,"fields":"id,name"},profile).get("name")
-            _require(key_name in ("key.subhajitkey","key.txt"),"unrecognized key filename")
+            key_name="key.subhajitkey"
             unique(profile,fid,key_name,kid);m=private(profile,email,kid,key_name,"text/plain",fid)
             current=m.get("md5Checksum")
             _require(isinstance(current,str) and re.fullmatch(r"[0-9a-f]{32}",current),"file integrity metadata absent")
