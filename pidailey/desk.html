@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pidailey · Review desk</title>
+<style>
+:root{color-scheme:dark;--bg:#111614;--panel:#1b231f;--edge:#34423b;--ink:#f2f6ef;--muted:#a2b6aa;--lime:#c5f58c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{margin:auto;width:min(1120px,92vw);padding:36px 0}header,nav,.row{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+header{justify-content:space-between}b{font-size:18px;letter-spacing:-.5px}b:before{content:'▶';color:var(--lime);margin-right:9px}
+nav{margin:32px 0;border-bottom:1px solid var(--edge);padding-bottom:14px}button,input,textarea,select{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--edge);padding:9px 13px;border-radius:9px;max-width:100%}
+button{cursor:pointer}button:hover,button[aria-pressed=true],.accent{background:var(--lime);color:#122011}
+small,p,th{color:var(--muted)}h1{font-size:clamp(28px,5vw,46px);letter-spacing:-1.5px;margin:0;line-height:1.25}h2{font-size:18px;margin-top:26px}
+section{padding:2px}article,.box{padding:19px;background:var(--panel);border:1px solid var(--edge);border-radius:14px;min-width:0;overflow-wrap:anywhere}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr));gap:12px;margin:18px 0}
+strong{color:var(--lime);font-size:28px;display:block}progress{accent-color:var(--lime);width:100%;height:10px}
+.scroll{overflow:auto}table{width:100%;border-collapse:collapse;white-space:nowrap}td,th{padding:10px;text-align:left;border-bottom:1px solid var(--edge);font-size:14px}th{text-transform:uppercase;letter-spacing:.08em;font-size:11px}
+textarea{width:100%;min-height:110px}pre{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--lime)}
+#error{color:#ffaf95}article[draggable]{cursor:grab}article.over{border:1px dashed var(--lime)}.change{border-left:3px solid var(--lime)}
+label{display:grid;gap:6px;color:var(--muted)}.diff{white-space:pre-wrap;margin:8px 0}#lines article{margin-bottom:12px}
+</style></head><body><main>
+<header><b>Pidailey / Review desk</b><div class="row"><small id="account">Private workspace</small><button id="refresh">Refresh</button></div></header>
+<nav id="tabs"></nav><p id="error" role="alert"></p>
+<section id="Timeline"><h1>Production timeline</h1><div id="summary"></div><div id="lane"></div></section>
+<section id="Evidence" hidden><h1>Evidence changes</h1><p>Latest two saved reviews per gate for the selected run. Refresh the review before approving.</p><div id="diffs"></div></section>
+<section id="Usage" hidden><h1>Production costs</h1><p>Measured tokens and estimates are separate. Time is in seconds. Quality is the mean of reported ratings.</p><div id="usage"></div></section>
+<section id="Workflow" hidden><h1>Workflow editor</h1><p>Drag a prerequisite onto a step, or use the selectors. Export a validated draft for owner review. Activation is separate.</p>
+<div class="row"><select aria-label="Prerequisite" id="from"></select> → <select aria-label="Dependent step" id="to"></select><button id="add">Add link</button><button id="reset">Reset</button><button id="export" class="accent">Validate and export</button></div><pre id="valid"></pre><div id="graph" class="grid"></div></section>
+<section id="Script" hidden><h1>Script review</h1><p>Paste one line per beat. Comments and revisions stay private.</p><textarea id="source" aria-label="Script" placeholder="Paste your script here"></textarea><div class="row"><button id="load">Compare lines</button><button id="save" class="accent">Save review</button><small id="saved"></small></div><div id="lines"></div></section>
+<section id="Learning" hidden><h1>Channel learning</h1><h2>Hypotheses</h2><div id="hypotheses"></div><h2>Experiments</h2><div id="experiments"></div><h2>Reviews due</h2><div id="due"></div><h2>Creative decisions</h2><div id="choices"></div><h2>Style library</h2><div class="grid" id="styles"></div></section>
+</main><script nonce="__NONCE__">
+const $=id=>document.getElementById(id)
+function element(tag,text,cls){const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n}
+const sections=[...document.querySelectorAll('section')]
+for(const panel of sections){
+ const button=element('button',panel.id)
+ button.onclick=()=>{for(const p of sections)p.hidden=p!==panel;for(const b of $('tabs').children)b.setAttribute('aria-pressed',String(b===button))}
+ $('tabs').append(button)
+}
+$('tabs').firstChild.click()
+function table(id,rows){
+ const box=$(id);box.replaceChildren();box.className='scroll'
+ if(!rows.length)return box.append(element('p','No records yet.'))
+ const cols=[...new Set(rows.flatMap(r=>Object.keys(r)))]
+ const t=element('table'),head=t.createTHead().insertRow()
+ cols.forEach(c=>head.append(element('th',c.replaceAll('_',' '))))
+ const body=t.createTBody()
+ for(const row of rows){const tr=body.insertRow()
+ for(const col of cols){let v=row[col];tr.insertCell().textContent=Array.isArray(v)?v.join(' · '):v??'—'}}
+ box.append(t)
+}
+async function api(route,body){
+ const res=await fetch(route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{cache:'no-store'})
+ const result=await res.json();if(!res.ok)throw Error(result.error||'Request failed');return result
+}
+let original,graph,drag,run,busy=false
+function add(a,b){if(a!==b&&!graph[b].includes(a)){graph[b].push(a);draw()}}
+function draw(){
+ $('valid').textContent='';$('graph').replaceChildren()
+ for(const [id,deps] of Object.entries(graph)){
+ const card=element('article');card.draggable=true;card.append(element('b',id))
+ card.ondragstart=()=>drag=id;card.ondragover=e=>{e.preventDefault();card.classList.add('over')}
+ card.ondragleave=()=>card.classList.remove('over');card.ondrop=e=>{e.preventDefault();card.classList.remove('over');if(graph[drag])add(drag,id)}
+ for(const d of deps){const row=element('div',d,'row');if(!original[id].includes(d)){const rm=element('button','Remove');rm.onclick=()=>{graph[id]=deps.filter(v=>v!==d);draw()};row.append(rm)}card.append(row)}
+ $('graph').append(card)
+ }
+}
+$('add').onclick=()=>add($('from').value,$('to').value)
+$('reset').onclick=()=>{graph=structuredClone(original);draw()}
+$('export').onclick=async()=>{
+ const draft={type:'pidailey-studio-draft',version:1,drafts:{blueprint:structuredClone(graph)}}
+ try{const result=await api('validate',draft);$('valid').textContent=JSON.stringify(result,null,2)
+ const a=element('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(draft,null,2)],{type:'application/json'}));a.download='blueprint.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
+ }catch(e){$('valid').textContent=e.message}
+}
+let beats=[]
+$('load').onclick=()=>{
+ $('lines').replaceChildren();$('saved').textContent=''
+ beats=$('source').value.split('\n').filter(Boolean).map((line,i)=>{
+ const card=element('article'),edit=element('textarea'),note=element('input')
+ const r={line:i+1,before:line,after:line,comment:''};edit.value=line;edit.setAttribute('aria-label','Revision '+(i+1));note.placeholder='Review comment';note.setAttribute('aria-label','Comment '+(i+1))
+ edit.oninput=()=>{r.after=edit.value;card.classList.toggle('change',r.after!==line);$('saved').textContent=''}
+ note.oninput=()=>{r.comment=note.value;$('saved').textContent=''}
+ card.append(element('small','Original · '+(i+1)),element('div',line,'diff'),edit,note);$('lines').append(card);return r})
+}
+$('save').onclick=async()=>{if(!beats.length)return;try{await api('note',{run,beats});$('saved').textContent='Saved privately'}catch(e){$('saved').textContent=e.message}}
+async function refresh(){
+ if(busy)return;busy=true
+ try{
+ const d=await api('data');$('error').textContent='';$('account').textContent=d.channel+' · Private'
+ const s=$('summary');s.replaceChildren();$('lane').replaceChildren()
+ if(d.live){
+ const v=d.live;run=v.run
+ const grid=element('div',null,'grid');for(const [label,value] of [['Completed or skipped',v.completed+' / '+v.steps.length],['Ready to start',v.ready.length],['Revision',v.revision]]){
+ const card=element('article',label);card.append(element('strong',value));grid.append(card)}
+ const progress=element('progress');progress.max=v.steps.length;progress.value=v.completed
+ s.append(element('p',v.run+' · '+new Date(v.checked).toLocaleTimeString()+' · '+v.head.slice(0,8)),grid,progress)
+ table('lane',v.steps.map(({step,agent,state,seconds,blockers})=>({step,agent,state,seconds,blockers})))
+ }else{s.append(element('p','Start the desk with a run to track its live steps. You can still review usage, scripts and workflows.'))}
+ $('diffs').replaceChildren()
+ for(const [gate,review] of Object.entries(d.comparisons)){
+ const box=element('article');box.append(element('b',gate+' · '+review.before+' → '+review.after))
+ for(const [file,change] of Object.entries(review.changes))box.append(element('h2',file),element('pre',change.diff))
+ $('diffs').append(box)
+ }
+ if(!$('diffs').children.length)$('diffs').append(element('p','No paired reviews yet.'))
+ table('usage',d.stats);table('hypotheses',d.hypotheses);table('experiments',d.experiments);table('due',d.due);table('choices',d.decisions)
+ $('styles').replaceChildren(...d.styles.map(style=>{const c=element('article');c.append(element('b',style.name),element('pre',JSON.stringify(style.controls,null,2)));return c}))
+ if(!original){original=d.graph;for(const id of Object.keys(original))for(const input of ['from','to'])$(input).add(new Option(id,id));$('reset').click()}
+ }catch(e){$('summary').replaceChildren();$('lane').replaceChildren();$('error').textContent=e.message}
+ finally{busy=false}
+}
+$('refresh').onclick=refresh;refresh();setInterval(()=>{if(!document.hidden&&!$('Timeline').hidden)refresh()},60000)
+</script></body></html>

@@ -6,9 +6,9 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 
 ## Every time
 1. For a fresh install start with [README.md](../README.md#fresh-install). Follow [AGENTS.md](../AGENTS.md). Read the common instructions here and only your current format and step, including inherited defaults.
-2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
-3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
-4. Use `python3 scripts/workflow.py context --run <run> --step <step>`. Plan fetches with `--files-only`, then get the packet without that flag. Add `--known-policy SHA` only for the full blob SHA of AGENTS.md already in context. See [step packets](../docs/mcp.md#step-packets).
+2. For standalone video analysis use [Reference studies](../AGENTS.md#reference-studies) through verification on main. Report the IDs and commit. For installation alone use the installation reply.
+3. Follow [Production runs](../AGENTS.md#production-runs) for fresh state, owner overrides, claims, evidence and gates. A recorded cover supersedes these defaults.
+4. Use the [live runner](../docs/production-tools.md#live-work) with a configured transport. Otherwise use [step packets](../docs/mcp.md#step-packets) and the same mandatory fresh reads.
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
 6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
 7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.

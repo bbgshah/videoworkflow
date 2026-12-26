@@ -138,6 +138,8 @@ Load only the material called for by the assigned step.
 
 ## Studio toolkit and console
 
+[Production tools](docs/production-tools.md) · [Live runner](pidailey/live.py) · [Private review desk](pidailey/desk.html) · [Integration tests](tests/test_pidailey.py)
+
 The [local Studio toolkit](docs/studio-tools.md) covers templates, idea and packaging scoring, calendar, asset metadata, script comparison, storyboard, measured render QA, review player, genuine retention feedback, provider/cost planning, render queue and private publication drafts. Owner-only planning panels in the [console source](console/README.md) save scoped proposals with explicit confirmation; the [blueprint validator](docs/release-41.md) verifies dependency proposals without changing state. Inspect stalled claims with `workflow.py inspect --run <run>`; recover or restore a validated checkpoint only with explicit owner authority and the latest revision.
 
 ## Companion app

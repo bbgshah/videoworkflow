@@ -6,6 +6,8 @@
 
 ## Step packets
 
+The [live runner](production-tools.md#live-work) automates packet assembly when configured. It supports Composio batch reads. Continue using the SHA-checked connector procedure below for Composio writes.
+
 1. In a clean sandbox for one snapshot, start with `workflow.json`, `scripts/workflow.py` and the fresh run state. Keep repository paths. Pin reads to one commit and reuse identical blobs. Use the connector to sync files into the sandbox without echoing raw JSON, base64, script bodies or revision logs into chat.
 2. Run `python3 scripts/workflow.py context --run R --step S --files-only`. This JSON plan resolves formats and assignments from state. It does not authorize work or check readiness.
 3. Fetch the listed files at that snapshot. Read your policy and card, then use the packet for role text and report inputs. Keep full reports on disk. The packet includes full inputs where required and handoffs elsewhere, falling back to the report if needed. Open only the relevant skill sections. Include the optional lessons file when present.
