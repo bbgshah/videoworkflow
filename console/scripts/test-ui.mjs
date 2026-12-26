@@ -138,7 +138,7 @@ assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is 
 assert(vm.runInContext('reliability()',dctx).includes('Verified Composio connections'));
 assert(vm.runInContext('reliability()',dctx).includes('No verified connector metadata yet'));
 assert(vm.runInContext('reliability()',dctx).includes('Email delivery journal not yet verified'));
-vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:2,cancelled:0},acceptedByKind:{welcome:2},unresolved:{pending:0,sending:0,uncertain:1}}}',dctx);
+vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:2,cancelled:0},acceptedByKind:{welcome:2,drive_login:1},unresolved:{pending:0,sending:0,uncertain:1}}}',dctx);
 const emailView=vm.runInContext('reliability()',dctx);
 assert(emailView.includes('Project email delivery'));assert(emailView.includes('Acceptance is not a delivery/read receipt'));
 assert(emailView.includes('never automatically resent'));
@@ -234,7 +234,7 @@ const blank=()=>({hidden:false,required:false,value:'',files:[],attributes:{},se
 const gateElements=Object.fromEntries(['email','drive-mode','drive-file','drive-picker','drive-file-name'].map(id=>[id,blank()]));
 const rawFixture='x'.repeat(43),proofFixture='p'.repeat(43);
 let gateRequests=[],derivations=[];
-const gateContext=vm.createContext({document:{getElementById:id=>gateElements[id]},input:blank(),go:blank(),msg:blank(),derive:async(raw,salt)=>{derivations.push([raw,salt]);return proofFixture}});
+const gateContext=vm.createContext({crypto,document:{getElementById:id=>gateElements[id]},input:blank(),go:blank(),msg:blank(),derive:async(raw,salt)=>{derivations.push([raw,salt]);return proofFixture}});
 vm.runInContext(driveUi,gateContext);
 gateContext.call=async(path,body)=>{gateRequests.push([path,JSON.parse(JSON.stringify(body))]);return {ok:true,json:async()=>path.endsWith('challenge')?{salt:'fixture-salt'}:{token:'t'.repeat(43)}}};
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,true);assert.equal(gateElements['drive-file'].hidden,true);
@@ -249,7 +249,8 @@ for(const name of ['key.subhajitkey','key (1).subhajitkey']){
  gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,name);assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'false');
  await vm.runInContext('driveStage(call)',gateContext);
  assert.equal(gateElements['drive-file'].value,'');
- assert.deepEqual(gateRequests.at(-1),['/auth/drive-unlock',{email:'fake@example.test',proof:proofFixture}]);
+ assert.deepEqual(gateRequests.at(-1),['/auth/drive-unlock',{email:'fake@example.test',proof:proofFixture,attemptId:gateRequests[1][1].attemptId}]);
+ assert.match(gateRequests[1][1].attemptId,/^[a-f0-9]{32}$/);
 }
 assert(!JSON.stringify(gateRequests).includes(rawFixture));
 assert.equal(derivations.length,2);
@@ -385,10 +386,12 @@ for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCo
  await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert(el.message.textContent.includes('rename it in Files to key.subhajitkey'));assert.equal(el['drive-file-name'].textContent,'Choose private key file');assert.equal(el.go.disabled,false);
  await lock.choose('key.subhajitkey.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'key.subhajitkey.txt');await lock.fire('gate','submit');assert.equal(lock.requests.length,1);
  await lock.choose('key (2).subhajitkey',rawFixture);assert.equal(el['drive-file-name'].textContent,'key (2).subhajitkey');assert.equal(el['drive-file'].attributes['aria-invalid'],'false');await lock.fire('gate','submit');
- assert.equal(lock.requests.length,2);assert.equal(lock.requests[1][0],'/auth/drive-unlock');assert.equal(lock.requests[1][1].email,'synthetic@example.test');assert(/^[A-Za-z0-9_-]{43}$/.test(lock.requests[1][1].proof));assert.notEqual(lock.requests[1][1].proof,rawFixture);assert(!JSON.stringify(lock.requests).includes(rawFixture));assert.equal(el['drive-file'].files.length,0);
+ assert.equal(lock.requests.length,2);assert.equal(lock.requests[1][0],'/auth/drive-unlock');assert.equal(lock.requests[1][1].email,'synthetic@example.test');assert(/^[A-Za-z0-9_-]{43}$/.test(lock.requests[1][1].proof));assert.notEqual(lock.requests[1][1].proof,rawFixture);assert.match(lock.requests[1][1].attemptId,/^[a-f0-9]{32}$/);assert(!JSON.stringify(lock.requests).includes(rawFixture));assert.equal(el['drive-file'].files.length,0);
  if(pages){assert(lock.shown());assert.equal(lock.local.getItem(STORAGE),'k'.repeat(43))}else assert.deepEqual(lock.navigations,['/']);
  // Separate owner path retains the password UI and only sends the old proof route.
  const owner=renderedLock(markup,script,pages);owner.elements.key.value='synthetic-owner-passphrase';await owner.fire('gate','submit');
  assert.equal(owner.elements['drive-picker'].hidden,true);assert.deepEqual(owner.requests.map(x=>x[0]),['/auth/challenge','/auth/unlock']);assert(!JSON.stringify(owner.requests).includes('synthetic-owner-passphrase'));
 }
 console.log('PASS: actual hosted and generated lock entrypoints, custom white key picker, actual file name, Check Auth, strict .txt rejection, synthetic WebCrypto proof, owner auth unchanged.');
+
+assert(app.includes('Login security'));

@@ -29,6 +29,16 @@ class MailTests(unittest.TestCase):
         with self.assertRaises(ValueError):render("key_replaced","bad\n@example.test",{},"event-123456")
         with self.assertRaises(ValueError):render("run_update","owner@example.test",{"run":"../run","topic":"Original","stage":"Art","status":"Ready"},"event-123456")
         with self.assertRaises(ValueError):render("owner_review","owner@example.test",{"run":"run-test","topic":"Original","stage":"Art","status":"Ready"},"event-123456")
+    def test_boxed_console_login_and_plain_equivalent(self):
+        m=render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09Z"},"pm-123456789012345678901234")
+        self.assertIn("Successful Drive authentication",m["html"])
+        self.assertIn("Subhajit’s Console",m["html"])
+        self.assertIn("26 December 2026, 10:43:09 UTC",m["html"])
+        self.assertIn("26 December 2026, 10:43:09 UTC",m["plain"])
+        self.assertIn("<table",m["html"]);self.assertIn("If you did not sign in",m["plain"])
+        self.assertNotIn("key.subhajitkey",m["html"])
+        with self.assertRaises(ValueError):render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09","token":"secret"},"event-123456")
+        with self.assertRaises(ValueError):render("drive_login","owner@example.test",{"authenticated_at":"2026-12-26T10:43:09"},"event-123456")
     def test_digest_measurement_inputs(self):
         m=render("digest","owner@example.test",{"active":0,"ready":0,"blocked":0,"checked_at":"2026-01-01T00:00:00Z"},"event-123456")
         self.assertIn("Active runs",m["html"])

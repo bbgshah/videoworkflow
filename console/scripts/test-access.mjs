@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{processInbox} from '../worker/index.js';
-const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
-let readBarrier=null;
+const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql','0010_project_mail.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
+let readBarrier=null,failMailInsert=false;
 function pauseAfter(match){
  let signal,release;const reached=new Promise(r=>signal=r),resume=new Promise(r=>release=r);
  readBarrier={match,signal,resume};return {reached,release};
 }
-const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>{const result=p.get(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return result},all:async()=>{const results=p.all(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return {results}},run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
+const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>{const result=p.get(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return result},all:async()=>{const results=p.all(...a);if(readBarrier?.match(sql)){const gate=readBarrier;readBarrier=null;gate.signal();await gate.resume}return {results}},run:async()=>{if(failMailInsert&&sql.includes("INSERT OR IGNORE INTO project_mail_events"))throw Error("synthetic journal failure");return {meta:p.run(...a)}}});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{const r=[];for(const i of items)r.push(await i.run());raw.exec('COMMIT');return r}catch(e){raw.exec('ROLLBACK');throw e}}};
 const env={DB}, base='https://pidailey.test';
 const salt='synthetic-test-salt',proof=Buffer.alloc(32,7).toString('base64url'),invite=Buffer.alloc(32,8).toString('base64url');
 const hash=async s=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))).toString('hex');
@@ -191,13 +191,14 @@ console.log('PASS: Drive dashboard revalidates exact active session and key gene
 await applyRoster(DB,{roster:[roster[0],{id:profileB,email:otherEmail,label:'Other'}],drives:[{...roster[0],files:[{name:'own inventory restored in fixture'}]}]});
 raw.exec('DELETE FROM auth_rate');
 const issuanceRace=pauseAfter(sql=>sql.includes('SELECT k.profile,k.email,k.verifier,k.created')&&sql.includes('WHERE k.email=?'));
+const mailBeforeRace=raw.prepare("SELECT COUNT(*) n FROM project_mail_events WHERE kind='drive_login'").get().n;
 const pendingDrive=call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof});
 await issuanceRace.reached;
 const rotatedDriveProof=Buffer.alloc(32,15).toString('base64url');
 raw.prepare('UPDATE drive_access_keys SET verifier=?,created=? WHERE profile=?').run(await hash(rotatedDriveProof),'fixture-new-generation',profileA);
 raw.prepare('DELETE FROM drive_access_sessions WHERE profile=?').run(profileA);
 issuanceRace.release();
-const deniedDrive=await pendingDrive;assert.equal(deniedDrive.status,401);assert.equal(deniedDrive.headers.get('set-cookie'),null);
+const deniedDrive=await pendingDrive;assert.equal(deniedDrive.status,401);assert.equal(deniedDrive.headers.get('set-cookie'),null);assert.equal(raw.prepare("SELECT COUNT(*) n FROM project_mail_events WHERE kind='drive_login'").get().n,mailBeforeRace);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions WHERE profile=?').get(profileA).n,0);
 const newDrive=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof});assert.equal(newDrive.status,200);
 const newCookie=newDrive.headers.get('set-cookie').split(';')[0];
@@ -237,3 +238,36 @@ assert.equal(raw.prepare('SELECT active FROM drive_profiles WHERE id=?').get(pro
 assert.deepEqual(JSON.parse(raw.prepare('SELECT payload FROM drive_profiles WHERE id=?').get(profileA).payload).files,[]);
 assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_keys WHERE profile=?').get(profileA).n,1);
 console.log('PASS: stale authoritative roster pauses Drive access without deleting identity; fresh roster resumes and disconnect revokes immediately.');
+
+
+// A successful explicit Drive-key unlock atomically queues a private notice.
+// A restored session, owner key, failed proof or failed issuance never does.
+await applyRoster(DB,{roster:[roster[0],{id:profileB,email:otherEmail,label:'Other'}],drives:[]});
+raw.exec('DELETE FROM auth_rate');
+const mailCount=()=>raw.prepare("SELECT COUNT(*) n FROM project_mail_events WHERE kind='drive_login'").get().n;
+const initialMail=mailCount(),attemptId='a'.repeat(32);
+assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:driveProof,attemptId},originHead)).status,401);
+assert.equal(mailCount(),initialMail);
+const previousSessions=raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions').get().n;
+failMailInsert=true;
+assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof,attemptId},originHead)).status,503);
+failMailInsert=false;
+assert.equal(mailCount(),initialMail);
+assert.equal(raw.prepare('SELECT COUNT(*) n FROM drive_access_sessions').get().n,previousSessions);
+const notified=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof,attemptId},originHead);
+assert.equal(notified.status,200);const noticeToken=(await notified.json()).token,noticeHeaders={...originHead,authorization:'Bearer '+noticeToken};
+assert.equal(mailCount(),initialMail+1);
+const noticeEvent=raw.prepare("SELECT * FROM project_mail_events WHERE kind='drive_login' ORDER BY created DESC LIMIT 1").get();
+assert.equal(noticeEvent.profile,profileA);assert.equal(noticeEvent.recipient,driveEmail);assert.equal(noticeEvent.status,'pending');assert.equal(noticeEvent.template_version,1);
+assert.match(noticeEvent.event_key,/^pm-[a-f0-9]{24}$/);assert.equal(noticeEvent.message_id,null);
+for(const secret of [noticeToken,rotatedDriveProof,attemptId,await hash('drive:pages:'+noticeToken)])assert(!JSON.stringify(noticeEvent).includes(secret));
+assert.equal((await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof,attemptId},originHead)).status,200);
+assert.equal(mailCount(),initialMail+1);
+assert.equal((await call('/auth/remember','POST',undefined,noticeHeaders)).status,200);
+assert.equal((await call('/api/dashboard','GET',undefined,noticeHeaders)).status,200);
+assert.equal((await call('/auth/unlock','POST',{proof:newProof},originHead)).status,200);
+assert.equal(mailCount(),initialMail+1);
+raw.exec('DELETE FROM auth_rate');
+const newNotice=await call('/auth/drive-unlock','POST',{email:driveEmail,proof:rotatedDriveProof,attemptId:'b'.repeat(32)});assert.equal(newNotice.status,200);
+assert.equal(mailCount(),initialMail+2);
+console.log('PASS: successful Drive session and durable notice atomic; retry deduped; no owner, failure, restore or refresh notice; no credentials retained.');

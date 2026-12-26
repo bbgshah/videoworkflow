@@ -56,14 +56,15 @@ def plan_updates(events,runs,stages,approved_at):
         except (KeyError,ValueError,TypeError):continue
     # Newest actionable owner-review/blocked notices before milestones.
     return sorted(planned,key=lambda e:(e["context"]["status"]=="Completed",-(stamp(e["when"]).timestamp())))
-def scheduled_notifications(*,roster,sender_email,sender_account,approved_at,owner_approved,invoke,cf_account,account_id,database_id):
+def scheduled_notifications(*,roster,sender_email,sender_account,approved_at,owner_approved,invoke,cf_account,account_id,database_id,
+                            login_owner_approved=False,login_approved_at=None,login_sender_email=None):
     """Call only from the verified owner-authorized scheduled notification job."""
     if owner_approved is not True or stamp(approved_at) is None:return []
     def db(q,p=()):
         d=invoke("CLOUDFLARE_EXECUTE_D1_QUERY",{"account_id":account_id,"database_id":database_id,"sql":q,"params":[str(v) for v in p]},cf_account)
         if not d.get("success") or len(d.get("result",[]))!=1 or not d["result"][0].get("success"):raise RuntimeError("notification database read failed")
         return d["result"][0].get("results",[])
-    if not isinstance(roster,list):return []
+    if not isinstance(roster,list) or not all(isinstance(x,dict) for x in roster):return []
     active=[x for x in roster if x.get("active") is True and x.get("private") is True]
     active_ids={x["id"] for x in active}
     if len(active_ids)!=len(active):return []
@@ -91,6 +92,25 @@ def scheduled_notifications(*,roster,sender_email,sender_account,approved_at,own
           sender_email=sender_email,sender_account=sender_account,owner_approved=True,allowed_kinds={"welcome","key_replaced","run_update","owner_review"},
           invoke=invoke,cf_account=cf_account,account_id=account_id,database_id=database_id)
         return {"kind":kind,"profile":target["id"],**result}
+    # Login notices have their own authorization, independently of welcome
+    # and production-event approval. Never backfill pre-approval events.
+    login_start=stamp(login_approved_at)
+    try:login_enabled=login_owner_approved is True and login_start is not None and exact_email(login_sender_email)==exact_email(sender_email)
+    except ValueError:login_enabled=False
+    if login_enabled:
+        now=dt.datetime.now(dt.timezone.utc)
+        login_start=max(login_start,now-dt.timedelta(hours=48))
+        # Only definitive age/approval cancellation; an interrupted send is
+        # never cancelled or retried automatically, and a temporarily absent
+        # account cannot cause destructive journal changes. Bound each sweep.
+        db("UPDATE project_mail_events SET status='cancelled',updated=? WHERE status='pending' AND event_key IN (SELECT event_key FROM project_mail_events WHERE kind='drive_login' AND status='pending' AND julianday(created)<julianday(?) ORDER BY created LIMIT 500)",(now.isoformat(),login_start.isoformat()))
+        for target in safe_targets[:20]:
+            rows=db("SELECT event_key,profile,recipient,created FROM project_mail_events WHERE kind='drive_login' AND status='pending' AND profile=? AND recipient=? AND julianday(created)>=julianday(?) AND julianday(created)<=julianday(?) ORDER BY created DESC,event_key LIMIT 3",(target["id"],target["email"].lower(),login_start.isoformat(),now.isoformat()))
+            for event in rows:
+                result=send_verified_event(kind="drive_login",event_id=event["event_key"],profile=target["id"],context={"authenticated_at":event["created"]},roster=roster,
+                  sender_email=sender_email,sender_account=sender_account,owner_approved=True,allowed_kinds={"drive_login"},login_owner_approved=True,
+                  login_approved_at=login_approved_at,login_sender_email=login_sender_email,invoke=invoke,cf_account=cf_account,account_id=account_id,database_id=database_id)
+                out.append({"kind":"drive_login","profile":target["id"],**result})
     # Owners already welcomed before a reconnect do not get another welcome.
     # Security notifications have priority; avoid burst of stale production mail.
     for target in safe_targets[:20]:

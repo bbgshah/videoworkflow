@@ -6,11 +6,12 @@ message IDs, and provider credentials belong only in the private coordinator
 and D1; never commit those values to this repository.
 
 `console/scripts/project_mail.py` renders static branded HTML with the public
-Pidailey logo, mobile-safe tables, inline styling, yellow action button and
+Pidailey logo (Console icon for sign-in security), mobile-safe boxed tables, inline styling, yellow action button and
 text equivalent. It does not send. Use only the matching verified recipient
 and whitelisted event fields. The template supports:
 - access onboarding (an exact recipient's verified Drive workspace/key setup);
 - verified replacement of that profile's private access key;
+- successful explicit Drive-key sign-in (verified account, UTC sign-in time, authentication status, and security guidance);
 - significant production stage milestones and currently blocked steps;
 - current owner-review pending notices (informational for read-only profiles);
 - a digest template, which stays disabled unless the owner expressly authorizes it.
@@ -27,6 +28,18 @@ previous welcomes including reconnects, and caps production attempts to
 three per recipient each sync. Stale, deleted, superseded or reset run events
 are not mailed. Approval notices do not grant any agent or recipient
 authority to approve or publish. No actual user run is created by email.
+
+The `drive_login` event uses the existing journal and a separate explicit
+owner authorization timestamp and exact authorized sender. The guarded
+Drive session transaction enqueues it only after verified session issuance;
+a current-client retry of the same attempt is deduplicated. No owner-key,
+failed sign-in, automatic session restore, refresh or unrelated event is
+mailed. The coordinator requires the fresh active private account and exact
+matching registered recipient. It attempts at most three pending login
+notices per recipient per ordinary half-hour sync, cancels only pending
+preauthorization or over-48-hour login events in a bounded sweep, and never
+automatically resends uncertain or interrupted sends. This is scheduled
+notification delivery, not a real-time guarantee.
 
 `project_mail_delivery.py` checks the exact sender profile, recipient,
 owner-authorized event kind and D1 delivery journal before calling

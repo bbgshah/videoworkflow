@@ -12,7 +12,7 @@ from urllib.parse import urlparse
 STUDIO="https://bbgshah.github.io/"
 LOGO="https://bbgshah.github.io/logo.png"
 VERSION=1
-KINDS={"welcome","key_replaced","run_update","owner_review","digest"}
+KINDS={"welcome","key_replaced","run_update","owner_review","digest","drive_login"}
 
 def escape(value):
     return html.escape(str(value),quote=True)
@@ -35,21 +35,25 @@ def rows(items):
 def paragraph(text):
     return f'<p style="margin:0 0 14px;color:#333943;font-size:15px;line-height:1.65">{escape(text)}</p>'
 
-def layout(category,title,intro,details,closing,reference):
+def layout(category,title,intro,details,closing,reference,*,console=False):
     # A concise responsive, table-based HTML email. Logo is the public brand
     # file; no tracking pixel, scripts, forms, embedded credentials or private URLs.
+    brand="Subhajit’s Console" if console else "Pidailey Studio"
+    logo="https://bbgshah.github.io/icon.png" if console else LOGO
+    footer="Account-specific security notification" if console else "Account-specific project notification"
+    safety="Subhajit’s Console" if console else "Pidailey"
     return f'''<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta charset="utf-8"><title>{escape(title)}</title></head>
 <body style="margin:0;padding:0;background:#f1f3f5;color:#161616;font-family:Arial,Helvetica,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f3f5;padding:24px 12px"><tr><td align="center">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:580px;background:#ffffff;border:1px solid #e2e5e8;border-radius:16px;overflow:hidden">
-<tr><td style="background:#161616;padding:24px 28px;color:#fff"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="{LOGO}" alt="" width="28" height="31" style="display:block;border:0"></td><td style="font-size:20px;font-weight:bold;letter-spacing:-.4px">Pidailey Studio<span style="color:#ffdf42"> •</span></td></tr></table></td></tr>
+<tr><td style="background:#161616;padding:24px 28px;color:#fff"><table role="presentation" cellpadding="0" cellspacing="0"><tr><td style="padding-right:12px"><img src="{logo}" alt="" width="28" height="31" style="display:block;border:0"></td><td style="font-size:20px;font-weight:bold;letter-spacing:-.4px">{escape(brand)}<span style="color:#ffdf42"> •</span></td></tr></table></td></tr>
 <tr><td style="height:4px;background:#ffdf42;font-size:0;line-height:0">&nbsp;</td></tr>
 <tr><td style="padding:28px 28px 12px"><div style="font-size:12px;color:#545d66;text-transform:uppercase;letter-spacing:1.2px;font-weight:bold;margin:0 0 10px">{escape(category)}</div><h1 style="margin:0 0 16px;font-size:26px;line-height:1.25;color:#161616">{escape(title)}</h1>{paragraph(intro)}
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8f9fa;border:1px solid #e8ebee;border-radius:8px;margin:18px 0 20px">{rows(details)}</table>
 {paragraph(closing)}
-<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td bgcolor="#ffdf42" style="border-radius:9px"><a href="{STUDIO}" style="display:inline-block;padding:14px 22px;font-size:14px;font-weight:bold;color:#161616;text-decoration:none">Open Pidailey Studio &nbsp;&#8594;</a></td></tr></table>
-<p style="margin:16px 0 0;color:#58616d;font-size:12px;line-height:1.6">For security, Pidailey will never ask you to reply with your access key or password.</p></td></tr>
-<tr><td style="border-top:1px solid #e8ebee;padding:18px 28px;color:#66707a;font-size:12px;line-height:1.6">Pidailey Studio &middot; Account-specific project notification<br>Reference: {escape(reference)}</td></tr>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:22px 0"><tr><td bgcolor="#ffdf42" style="border-radius:9px"><a href="{STUDIO}" style="display:inline-block;padding:14px 22px;font-size:14px;font-weight:bold;color:#161616;text-decoration:none">Open {escape(brand)} &nbsp;&#8594;</a></td></tr></table>
+<p style="margin:16px 0 0;color:#58616d;font-size:12px;line-height:1.6">For security, {escape(safety)} will never ask you to reply with your access key or password.</p></td></tr>
+<tr><td style="border-top:1px solid #e8ebee;padding:18px 28px;color:#66707a;font-size:12px;line-height:1.6">{escape(brand)} &middot; {escape(footer)}<br>Reference: {escape(reference)}</td></tr>
 </table></td></tr></table></body></html>'''
 
 def render(kind,recipient,context,reference):
@@ -64,6 +68,19 @@ def render(kind,recipient,context,reference):
         intro="Your Google Drive account has been connected to Pidailey Studio. Its private workflow folder and individual access key are ready."
         details=[("Connected account",address),("Workspace","subhajit-workflow"),("Private access file","key.subhajitkey")]
         closing="Download your private key file from your Google Drive, select Authenticate with Drive, enter your email, and choose the file. Never share it."
+    elif kind=="drive_login":
+        if set(context)!={"authenticated_at"}:raise ValueError("unexpected sign-in context")
+        at=short(context["authenticated_at"],40)
+        try:
+            when=dt.datetime.fromisoformat(at.replace("Z","+00:00"))
+            if when.tzinfo is None:raise ValueError
+        except ValueError:raise ValueError("sign-in timestamp requires timezone") from None
+        when=when.astimezone(dt.timezone.utc).strftime("%d %B %Y, %H:%M:%S UTC")
+        subject="Subhajit’s Console | Successful Drive sign-in"
+        category,title="Account security","Successful Drive authentication"
+        intro="A Google Drive key sign-in to Subhajit’s Console was successful."
+        details=[("Google Drive account",address),("Sign-in time",when),("Status","Authenticated")]
+        closing="If this was you, no action is required. If you did not sign in, contact the console owner to review or replace your private access key. Do not share your key or reply with your password."
     elif kind=="key_replaced":
         if context:raise ValueError("unexpected key replacement context")
         subject="Pidailey Studio | Access key replaced"
@@ -98,8 +115,8 @@ def render(kind,recipient,context,reference):
         intro="Here is the latest verified shared workflow overview."
         details=[("Active runs",counts[0]),("Ready stages",counts[1]),("Blocked stages",counts[2]),("Checked at",checked)]
         closing="Open Studio for the current workflow. This overview contains no private files, credentials or other accounts' data."
-    body=layout(category,title,intro,details,closing,reference)
-    plain="\n".join([title,intro,*[f"{k}: {v}" for k,v in details],closing,STUDIO,"Pidailey Studio will never ask for your key or password.",f"Reference: {reference}"])
+    body=layout(category,title,intro,details,closing,reference,console=(kind=="drive_login"))
+    plain="\n".join([title,intro,*[f"{k}: {v}" for k,v in details],closing,STUDIO,("Subhajit’s Console" if kind=="drive_login" else "Pidailey Studio")+" will never ask for your key or password.",f"Reference: {reference}"])
     return {"subject":subject,"html":body,"plain":plain,"recipient":address,"templateVersion":VERSION}
 
 def provider_args(kind,recipient,context,reference,verified_sender):

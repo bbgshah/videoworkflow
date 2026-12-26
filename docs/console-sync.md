@@ -62,3 +62,34 @@ new connection), with no provider-data calls or automatic connection setup.
 For owner-authorized branded account and important production email notices,
 see [Email notifications](email-notifications.md). Email complements existing
 push/owner-chat notifications; it does not permit approval or publishing.
+
+
+### Successful Drive sign-in security notices
+
+After an explicit, successful **Check Auth** sign-in using a currently
+registered private Drive account, the cloud backend records one minimal
+pending security notice in the existing private email journal in the same
+transaction as session issuance. A retried network request carrying the
+same current-client authentication attempt reference does not generate a
+duplicate notice. Owner-key sign-in, rejected or stale authentication,
+remembered-session restoration, page refresh and normal app use do not
+create notices. The reference is independent of the session credential.
+There is no new public notification endpoint or credential grant.
+
+The existing private scheduled coordinator checks separately authorized
+login notices within the ordinary half-hour reconciliation cadence after a
+fresh authoritative private-connection roster and the exact active
+registered recipient have been verified. It verifies the approved Gmail
+mailbox identity again, uses the boxed mobile-safe Subhajit’s Console
+security template with the account email, UTC sign-in time, status and
+public console link, and sends to that recipient alone. The template also
+has a plain-text equivalent; the existing Gmail action uses HTML mode, not
+a second plain-text email. Delivery is periodic, not an immediate guarantee.
+At most three pending login notices per recipient per sync are attempted;
+pre-authorization and over-48-hour pending login notices are cancelled on a
+bounded age sweep. Ambiguous or interrupted delivery is never automatically
+resent. Accepted means Gmail accepted the message, not that it was read or
+even delivered. The owner-only Reliability card shows aggregate **Login
+security** counts only, without recipient or session data. No actual key,
+proof, session token, IP address, private file, other account or analytics
+is included in the notice or its private journal.
