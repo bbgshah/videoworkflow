@@ -14,6 +14,7 @@ import {projectProviderObservations,PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATI
 import {readDriveStorageObservation} from './drive-storage-observations.js';
 import {registrationView,registerCommand} from './discord-command-registration.js';
 import {discordPrivacy} from './discord-privacy.js';
+import {aiGatewayApi} from './ai-gateway.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
@@ -957,6 +958,7 @@ export default {
      const ok=await recoverOwnerKey(env.DB,authorization,await smallBody(req,512));return ok?json({ok:true,message:'Master key replaced; previous master sessions revoked.'}):denied(409);
     }
     if(canonical&&canViewTechnical(actor)){
+     if(path==='/api/ai-gateway')return aiGatewayApi(req,env.DB,scoped,write?await smallBody(req,512):undefined);
      if(path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,scoped);
      if(path==='/api/drive-key/lifecycle'||driveKeyRoute(path))return technicalKeyRoute(req,env,path,scoped,true);
      if(ownerReliabilityRoute(path))return reliabilityApi(req,env,path,ctx,scoped);
@@ -983,6 +985,7 @@ export default {
     return denied();
    }
    const ownerActor={scope:'owner',id,role:'full',profile:null};
+   if(path==='/api/ai-gateway')return aiGatewayApi(req,env.DB,ownerActor,req.method==='POST'&&url.origin===CONSOLE_BROWSER_ORIGIN&&sameOrigin(req)?await smallBody(req,512):undefined);
    if(path==='/api/discord/verify')return discordIdentityApi(req,env,ownerActor);
    if(discordNotificationRoutes.has(path))return discordNotificationApi(req,env,path,ownerActor);
    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,ownerActor);

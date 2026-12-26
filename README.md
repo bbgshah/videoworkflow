@@ -99,7 +99,7 @@ Use **Video review → Style library** in the owner console or **Styles** in the
 | Rendering | [Colab guide](docs/colab.md) · [Notebook](notebooks/colab_render.ipynb) · [Launcher](scripts/colab.sh) · [Clip setup](skills/clip/scripts/run.sh) · [Clip editor](skills/clip/scripts/clip.py) |
 | Animation tools | [Node dependencies](skills/short/package.json) · [Lockfile](skills/short/package-lock.json) · [Alignment](skills/short/scripts/align_words.py) · [Cues](skills/short/scripts/b-word-cues.mjs) · [Motion kit](skills/short/scripts/b-code-motion-kit.mjs) · [Mixer](skills/short/scripts/b-audio-mixer.mjs) |
 | Studio | [Toolkit](docs/studio-tools.md) · [Commands](scripts/studio_tools.py) · [Studio presets](templates/studio-presets.json) · [Blueprint guide](docs/release-41.md) · [Validator](scripts/blueprint.py) |
-| Console | [Console setup](console/README.md) · [Synchronization](docs/console-sync.md) · [Exact snapshots](docs/immutable-snapshot.md) · [Notifications](docs/email-notifications.md) |
+| Console | [Console setup](console/README.md) · [Synchronization](docs/console-sync.md) · [Exact snapshots](docs/immutable-snapshot.md) · [Notifications](docs/email-notifications.md) · [AI Gateway](docs/ai-gateway.md) |
 | Dependencies | [Versions](VERSIONS.md) · [Licenses](LICENSES.md) · [Open Sans](https://deb.debian.org/debian/pool/main/f/fonts-open-sans/) |
 
 <details>
