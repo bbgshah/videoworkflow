@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import vm from 'node:vm';
 const app=readFileSync(new URL('../pages/app.js',import.meta.url),'utf8'), html=readFileSync(new URL('../pages/index.html',import.meta.url),'utf8'), css=readFileSync(new URL('../pages/studio.css',import.meta.url),'utf8');
 assert(html.includes('Ask Subhajit for an Encryption Key.'));
@@ -314,6 +315,26 @@ const crossTab=restoreHarness([()=>new Promise(r=>resolveSuccess=r)]);await wait
 crossTab.local.setItem(STORAGE,newToken);crossTab.events.storage({key:STORAGE,newValue:newToken});resolveSuccess({ok:true,status:200});await wait();assert(!crossTab.shown());assert.equal(crossTab.local.getItem(STORAGE),newToken);assert.equal(crossTab.reloads.length,1);
 const driveChoice=restoreHarness([503,200]);await wait();driveChoice.fire('drive-mode','click');await driveChoice.advance(240000);assert.equal(driveChoice.requests.length,1);assert.equal(driveChoice.elements.email.hidden,false);
 console.log('PASS: no hidden/offline reads, bounded retry, permanent revoke, manual entry cancellation, cross-tab stale completion rejection, no anonymous probes.');
+// Before deferred key.js runs, Pages must not flash the actual unlock form.
+assert(html.includes('id="gate" hidden'));assert(html.includes('id="lock-title" hidden'));assert(html.includes('id="drive-mode" hidden'));assert(html.includes('id="restore-panel"'));assert(html.includes('id="restore-retry" type="button" hidden'));
+let releaseQuiet;
+const quiet=restoreHarness([()=>new Promise(r=>releaseQuiet=r)]);await wait();
+assert.equal(quiet.elements['restore-panel'].hidden,false);assert.equal(quiet.elements.gate.hidden,true);assert.equal(quiet.elements['lock-title'].hidden,true);assert.equal(quiet.elements['restore-heading'].textContent,'Opening Console…');assert.equal(quiet.elements['restore-manual'].hidden,false);assert.equal(quiet.elements['restore-retry'].hidden,true);
+releaseQuiet({ok:true,status:200});await wait();assert(quiet.shown());
+const offlineUI=restoreHarness([200],{online:false});await wait();assert.equal(offlineUI.requests.length,0);assert.equal(offlineUI.elements.gate.hidden,true);assert.equal(offlineUI.elements['restore-heading'].textContent,'Saved sign-in retained');assert.equal(offlineUI.elements['restore-manual'].hidden,false);
+offlineUI.fire('restore-manual','click');assert.equal(offlineUI.elements.gate.hidden,false);assert.equal(offlineUI.elements['restore-panel'].hidden,true);assert.equal(offlineUI.local.getItem(STORAGE),token);
+offlineUI.nav.onLine=true;offlineUI.events.online();await wait();assert.equal(offlineUI.requests.length,0);
+const freshUI=restoreHarness([],{remembered:null});await wait();assert.equal(freshUI.elements.gate.hidden,false);assert.equal(freshUI.elements['restore-panel'].hidden,true);assert.equal(freshUI.requests.length,0);
+const capped=restoreHarness([503,503,503,200]);await wait();await capped.advance(120000);await capped.advance(120000);await capped.advance(240000);assert.equal(capped.requests.length,3);assert(!capped.shown());assert.equal(capped.elements['restore-retry'].hidden,false);assert(capped.elements['restore-message'].textContent.includes('Automatic attempts paused'));
+capped.fire('restore-retry','click');await wait();assert(capped.shown());assert.equal(capped.requests.length,4);
+let lateTimeout;
+const timed=restoreHarness([()=>new Promise(r=>lateTimeout=r),200]);await wait();await timed.advance(15000);assert.equal(timed.requests.length,1);assert.equal(timed.elements['restore-heading'].textContent,'Saved sign-in retained');assert.equal(timed.elements['restore-retry'].hidden,false);
+lateTimeout({ok:false,status:401});await wait();assert.equal(timed.reloads.length,0);assert.equal(timed.local.getItem(STORAGE),token);
+timed.fire('restore-retry','click');await wait();assert(timed.shown());assert.equal(timed.requests.length,2);
+let manualLate;
+const manualUI=restoreHarness([()=>new Promise(r=>manualLate=r)]);await wait();manualUI.fire('restore-manual','click');assert.equal(manualUI.elements.gate.hidden,false);manualLate({ok:true,status:200});await wait();assert(!manualUI.shown());assert.equal(manualUI.local.getItem(STORAGE),token);
+console.log('PASS: static first paint shows discreet loading, offline/stale retains credential, 3 automatic attempts and 15-second deadline, explicit retry/sign-in, late timeout and cancellation ignored; no anonymous probes.');
+
 
 // The Users view requests the coordinator, not a native read that cannot
 // verify the authoritative For You roster. Drive users can only read snapshots.
@@ -358,6 +379,7 @@ for(const markup of [staticModuleTemplate,hostedModules]){
  }else{
   assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://bbgshah.github.io/?module=gng-house"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
  }
+ const bow=launcher.match(/class="gng-bow" src="data:image\/png;base64,([A-Za-z0-9+/=]+)"/)?.[1];assert(bow);assert.equal(createHash('sha256').update(Buffer.from(bow,'base64')).digest('hex'),'7ddef0ebcaa4cc37fae83bdbfee087d29d5c0ecbf3c71cc0c9b8ae5b6df43733');
  assert(!launcher.includes('https://bbgshah.github.io/birthday/'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));
  assert(markup.includes('aria-label="Back to Console modules"'));
 }
@@ -378,7 +400,7 @@ vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEl
 routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);assert.equal(focusedRoute,'#open-pidailey');
 routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
-console.log('PASS: hosted and generated Modules launcher, private native button and public no-referrer bridge / sign-out button, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
+console.log('PASS: hosted and generated Modules launcher, private native button and public no-referrer bridge / sign-out button with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
 // Closing the application must stop even an already-started dashboard response
 // from restoring private data or causing a second background fetch.
 let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;
@@ -398,7 +420,7 @@ const gateOrigin='https://studio.example.invalid';
 const servedGate=await gateWorker.fetch(new Request(gateOrigin+'/'),{});
 const servedScript=await gateWorker.fetch(new Request(gateOrigin+'/key.js'),{});
 assert.equal(servedGate.status,200);assert.equal(servedScript.status,200);
-const workerLock=await servedGate.text(),workerKeyCode=await servedScript.text();
+const workerLock=await servedGate.text(),workerKeyCode=await servedScript.text();assert(workerLock.includes('id="gate"'));assert(!workerLock.includes('id="gate" hidden'));assert(!workerLock.includes('id="restore-panel"'));
 function renderedLock(markup,script,pages,{lostUnlock=false,eligibility=[]}={}){
  const elements={},requests=[],navigations=[],local=memory(),tabStorage=memory();let shown=false,focused=null,lost=lostUnlock;
  for(const match of markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)){
