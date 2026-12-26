@@ -1,7 +1,6 @@
 // Routes are reached only after index.js has authenticated a technical actor,
 // including origin/CSRF checks for writes. Never expose key verifiers or files.
-import {technicalGuard,technicalBindings,technicalAllowed} from './monitor.js';
-const bounds=()=>[new Date(Date.now()-70*60000).toISOString(),new Date(Date.now()+5000).toISOString()];
+import {driveRosterBounds as bounds,technicalGuard,technicalBindings,technicalAllowed} from './monitor.js';
 const safe='id,profile,status,created,updated,result';
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{
  'content-type':'application/json;charset=utf-8','cache-control':'private, no-store',

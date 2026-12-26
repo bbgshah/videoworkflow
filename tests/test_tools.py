@@ -54,6 +54,28 @@ class Repo(unittest.TestCase):
         self.assertEqual(setup.version("ffmpeg version 6.1.1"), (6, 1))
         self.assertTrue(setup.pin("rea-video"))
         self.assertEqual(cli("scripts/setup.py", "--profile", "writing").returncode, 0)
+    def test_legacy_recipe_is_scoped(self):
+        entry = (ROOT / "skills/short/SKILL.md").read_text(encoding="utf-8")
+        legacy = (ROOT / "skills/short/references/b2-colorful-handdrawn.md").read_text(encoding="utf-8")
+        self.assertIn("both preset IDs", entry)
+        self.assertIn("learned in 05 before 01", entry)
+        self.assertIn("Earlier runs keep their recorded graph and pins", entry)
+        for key in ("presets", "captionPreset", "palette", "character", "environment"):
+            self.assertIn(f"`{key}`", entry)
+        for fmt in ("short", "video"):
+            template = (ROOT / f"templates/{fmt}/README.md").read_text(encoding="utf-8")
+            for key in ("captionPreset", "palette", "character", "environment"):
+                self.assertIn(f"`{key}`", template)
+            self.assertIn("skipped 05 keeps the pinned selection", template)
+        self.assertIn("previously approved B2 storyboard", entry)
+        self.assertNotIn("## B2 watercolor recipe", entry)
+        self.assertIn("## B2 watercolor recipe", legacy)
+        self.assertIn("Transitions: ~0.9 s crossfade-zoom morphs", legacy)
+        self.assertIn("Never publish, post, schedule, upload", entry)
+        self.assertLess(len(entry), 6000)
+        clip = (ROOT / "templates/clip/README.md").read_text(encoding="utf-8")
+        self.assertIn("no hooks, critic, reference study, art, motion or voiceover steps", clip)
+        self.assertNotIn("Claude's motion step", clip)
     def test_no_broken_references(self):
         files = [ROOT / "README.md", ROOT / "AGENTS.md", *ROOT.glob("docs/*.md"), *ROOT.glob("roles/*.md")]
         for f in files:

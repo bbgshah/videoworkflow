@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs';
 import worker,{processInbox,githubSnapshot} from '../worker/index.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus} from '../worker/native-sync.js';
 import {ingest} from '../worker/studio.js';
+import {projectRunCreative} from '../worker/creative-projection.js';
 const raw=new DatabaseSync(':memory:');
 for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
@@ -28,6 +29,34 @@ const gh=async url=>{
 };
 const snap=await githubReconcile(DB,githubSnapshot,gh);assert.equal(snap.runs[0].revision,2);assert.equal(snap.runs[0].minutes,8);assert.equal(githubCalls,6);
 assert.equal(snap.nativeEvidence.schema,1);assert.equal(snap.nativeEvidence.runsTree,runsTree);assert.match(snap.nativeEvidence.projectionSha256,/^[a-f0-9]{64}$/);
+assert.equal(snap.nativeEvidence.creativeProjection,1);
+assert(!Object.hasOwn(snap.runs[0],'creative'));
+const creative={mode:'saved',presets:{motion:'motion-0708975ed38fb9b0',style:'style-8eac53b09642abad'},captionPreset:'brand',palette:['#101010','#F0F0F0'],caption:null,beatSeconds:1.967,zoom:.0655,pan:[-.0361,-.0297],transitions:{jump:4,cut:20},composition:{edgeY:.5,edgeX:.4,edgeDensity:.03,saturation:.2,contrast:.4,luma:.5}};
+const creativeState={...data,version:4,revision:2,creative,steps:{'05-reference':{state:'skipped'},'01-research':{state:'done',creative:{Gap:'Synthetic gap',Audience:'Synthetic audience'}}}};
+const projected=projectRunCreative(creativeState);
+assert.deepEqual(projected.creative.presets,{style:creative.presets.style,motion:creative.presets.motion});
+assert.deepEqual(Object.keys(projected.creative.transitions),['cut','jump']);
+assert.deepEqual(Object.keys(projected.steps['01-research'].creative),['Audience','Gap']);
+assert.deepEqual(projectRunCreative(projected),projected);
+assert.deepEqual(projectRunCreative({...data,version:4,creative:{mode:'reference'},steps:{'05-reference':{state:'pending'}}}).creative,{mode:'reference'});
+const withState=state=>async(url,opts)=>url.endsWith('/state.json')?fake(state):gh(url,opts);
+const authoritative=await githubReconcile(DB,githubSnapshot,withState(creativeState));
+assert.deepEqual(authoritative.runs[0].creative,projected.creative);
+const reordered={...creativeState,creative:Object.fromEntries(Object.entries(creative).reverse())};
+const same=await githubReconcile(DB,githubSnapshot,withState(reordered));
+assert.equal(same.nativeEvidence.projectionSha256,authoritative.nativeEvidence.projectionSha256);
+for(const invalid of [
+ {...creativeState,creative:{...creative,privateReference:'https://example.test/private'}},
+ {...creativeState,creative:{...creative,presets:{...creative.presets,ownerKey:'fake'}}},
+ {...creativeState,creative:{...creative,composition:{...creative.composition,secret:1}}},
+ {...creativeState,creative:{...creative,caption:{baseline:.7,letterHeight:.03}}},
+ {...creativeState,creative:{...creative,transitions:{cut:true}}},
+ {...creativeState,creative:{mode:'reference'}},
+ {...creativeState,format:'clip'},
+ {...creativeState,steps:{'01-research':{state:'done',creative:{Private:'synthetic'}}}},
+ {...creativeState,steps:{'01-research':{state:'done',creative:{Voice:'Wrong owner'}}}}
+])await assert.rejects(githubReconcile(DB,githubSnapshot,withState(invalid)),/Invalid creative run projection/);
+
 for(const malformed of [
  {sha:runsTree,truncated:true,tree:[]},{sha:'f'.repeat(40),truncated:false,tree:[]},
  {sha:runsTree,truncated:false,tree:[{type:'blob',mode:'120000',path:'link',sha:runTree}]},
@@ -112,7 +141,11 @@ assert.deepEqual(obs().nativeEvidence,snap.nativeEvidence);
 let calls=githubCalls;const cached=await githubReconcile(DB,githubSnapshot,gh);
 assert.equal(githubCalls-calls,1);assert.equal(cached.runs[0].minutes,8);assert.deepEqual(cached.nativeEvidence,snap.nativeEvidence);
 // A mismatched saved run revision cannot reuse the proof.
-const oldObservation=obs(),mismatch={...oldObservation,runs:[{run:'example',revision:1}]};
+const oldObservation=obs(),oldMarker={...oldObservation,nativeEvidence:{...oldObservation.nativeEvidence}};
+delete oldMarker.nativeEvidence.creativeProjection;
+raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(oldMarker));
+calls=githubCalls;const revalidated=await githubReconcile(DB,githubSnapshot,gh);assert.equal(githubCalls-calls,6);assert.equal(revalidated.nativeEvidence.creativeProjection,1);
+const mismatch={...oldObservation,runs:[{run:'example',revision:1}]};
 raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(mismatch));
 calls=githubCalls;await githubReconcile(DB,githubSnapshot,gh);assert.equal(githubCalls-calls,6);
 raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(oldObservation));
@@ -122,6 +155,31 @@ const changed=JSON.parse(oldWorkflow);changed.runs[0].topic='changed cache';
 raw.prepare("UPDATE workspace SET payload=? WHERE id='workflow'").run(JSON.stringify(changed));
 calls=githubCalls;const reread=await githubReconcile(DB,githubSnapshot,gh);assert.equal(githubCalls-calls,6);assert.equal(reread.runs[0].topic,data.topic);
 raw.prepare("UPDATE workspace SET payload=? WHERE id='workflow'").run(oldWorkflow);
+
+// A previous release's same-HEAD snapshot may omit the newly supported field.
+// A freshly stamped complete coordinator projection upgrades once, then the
+// existing same-HEAD immutability guard rejects replacement-by-different-data.
+const preservedObs=obs(),preservedWorkflow=raw.prepare("SELECT payload,updated FROM workspace WHERE id='workflow'").get();
+const legacyObs={...preservedObs,nativeEvidence:{...preservedObs.nativeEvidence}};
+delete legacyObs.creativeProjection;delete legacyObs.nativeEvidence.creativeProjection;
+raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(legacyObs));
+const ingestCreative=async(id,runs)=>{
+ const at=new Date().toISOString();
+ raw.prepare("INSERT INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").run(id,JSON.stringify({githubHead:sha,observedAt:at,runs,qa:{},syncNote:'synthetic creative projection'}),at,at);
+ await processInbox(env);
+ return raw.prepare('SELECT status FROM sync_inbox WHERE id=?').get(id).status;
+};
+assert.equal(await ingestCreative('coord-creative-upgrade',[authoritative.runs[0]]),'done');
+const upgrade=JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload);
+assert.deepEqual(upgrade.runs[0].creative,projected.creative);
+assert.equal(obs().creativeProjection,1);assert(!obs().nativeEvidence);
+assert.equal(await ingestCreative('coord-creative-change',[{...authoritative.runs[0],creative:{...projected.creative,palette:['#111111','#EEEEEE']}}]),'done');
+assert.deepEqual(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload).runs[0].creative,projected.creative);
+assert.equal(await ingestCreative('coord-creative-private',[{...authoritative.runs[0],creative:{...projected.creative,privateReference:'synthetic'}}]),'failed');
+assert.deepEqual(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload).runs[0].creative,projected.creative);
+raw.prepare("UPDATE workspace SET payload=?,updated=? WHERE id='workflow'").run(preservedWorkflow.payload,preservedWorkflow.updated);
+raw.prepare("UPDATE workspace SET payload=? WHERE id='github_observation'").run(JSON.stringify(preservedObs));
+
 
 // Owner-scoped credentials are needed, no secret can be set through the UI.
 const privateEnv={DB,COMPOSIO_API_KEY:'test-credential-not-a-real-secret',COMPOSIO_USER_ID:'verified-owner',CLOUDFLARE_ACCOUNT_ID:'1'.repeat(32),CLOUDFLARE_CONNECTION_ID:'cloudflare_test'};

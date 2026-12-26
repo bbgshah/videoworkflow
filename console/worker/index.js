@@ -6,6 +6,7 @@ import {driveLifecycleApi} from './drive-lifecycle.js';
 import {recordSessionInfo,listSessionInfo,pruneSessionInfo} from './session-info.js';
 import {MONITOR_MODES,monitorSession,monitorSnapshotRows,projectCloudflare,projectMonitorStatus,technicalGuard,technicalBindings,technicalAllowed,technicalLabel} from './monitor.js';
 import {plannerDraftApi} from './planner-drafts.js';
+import {projectRunCreative} from './creative-projection.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
@@ -266,7 +267,7 @@ async function githubSnapshot(db,event,fetcher=fetch){
   if(state.run!==run||!Number.isSafeInteger(state.revision)||state.revision<1||!state.steps||typeof state.steps!=='object'||Array.isArray(state.steps)||Object.keys(state.steps).length>12||!Array.isArray(art.artifacts)||art.artifacts.length>250)throw Error('Invalid GitHub run state');
   const previous=map.get(run);if(previous&&state.revision<previous.revision)throw Error('GitHub revision regressed');
   const {topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,creative}=state;const artifacts=art.artifacts.map(({type,file,location,verified,duration})=>({type,file,location,verified,duration}));
-  const next={run,topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,creative,artifacts};
+  const next=projectRunCreative({run,topic,format,version,minutes,revision,steps,approvals,render_backend,agent_overrides,reference,reference_url,creative,artifacts});
   if(previous&&JSON.stringify(previous)===JSON.stringify(next))continue;
   if(steps['09-render-qa']?.state!=='done'||previous?.steps?.['09-render-qa']?.state!=='done'||JSON.stringify(previous?.artifacts?.filter(a=>a.type==='final_video'))!==JSON.stringify(artifacts.filter(a=>a.type==='final_video')))delete qa[run];
   map.set(run,next);changed=true;
@@ -300,7 +301,7 @@ function qaFor(data,canonical){
 }
 async function saveObservation(db,data,source){
  if(!data.githubHead||!isTime(data.observedAt))return;
- const t=iso(),payload={sha:data.githubHead,observedAt:data.observedAt,source,runs:data.runs.map(r=>({run:r.run,revision:r.revision}))};
+ const t=iso(),payload={sha:data.githubHead,observedAt:data.observedAt,source,creativeProjection:1,runs:data.runs.map(r=>({run:r.run,revision:r.revision}))};
  const prev=await githubObservation(db);
  if(prev&&Date.parse(prev.observedAt)>Date.parse(payload.observedAt))return;
  // Only the trusted native/webhook tree reader can create this marker.
@@ -308,7 +309,7 @@ async function saveObservation(db,data,source){
  // but cannot inject a new marker or carry it across a changed run/revision.
  const evidence=(source==='native'||source==='webhook')?data.nativeEvidence:
   prev?.sha===payload.sha&&Array.isArray(prev.runs)&&sameIDs(prev.runs,payload.runs)&&payload.runs.every(r=>prev.runs.some(p=>p.run===r.run&&p.revision===r.revision))?prev.nativeEvidence:null;
- if(evidence?.schema===1&&typeof evidence.runsTree==='string'&&evidence.runsTree.length===40&&/^[a-f0-9]{40}$/.test(evidence.runsTree)&&typeof evidence.projectionSha256==='string'&&evidence.projectionSha256.length===64&&/^[a-f0-9]{64}$/.test(evidence.projectionSha256))payload.nativeEvidence={schema:1,runsTree:evidence.runsTree,projectionSha256:evidence.projectionSha256};
+ if(evidence?.schema===1&&evidence.creativeProjection===1&&typeof evidence.runsTree==='string'&&evidence.runsTree.length===40&&/^[a-f0-9]{40}$/.test(evidence.runsTree)&&typeof evidence.projectionSha256==='string'&&evidence.projectionSha256.length===64&&/^[a-f0-9]{64}$/.test(evidence.projectionSha256))payload.nativeEvidence={schema:1,creativeProjection:1,runsTree:evidence.runsTree,projectionSha256:evidence.projectionSha256};
  await db.prepare("INSERT INTO workspace(id,payload,updated) VALUES('github_observation',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").bind(JSON.stringify(payload),t).run();
 }
 async function saveCheckpoint(db){
@@ -353,7 +354,7 @@ async function persistGenerations(db,changes){
  await db.batch(changes.map(x=>db.prepare('INSERT INTO run_lifecycle(run,generation,active,updated) VALUES(?,?,?,?) ON CONFLICT(run) DO UPDATE SET generation=excluded.generation,active=excluded.active,updated=excluded.updated').bind(x.run,x.generation,x.active,t)));
 }
 async function workflowIngest(db,data,env,source){
- validateSnapshot(data);
+ validateSnapshot(data);data={...data,runs:data.runs.map(projectRunCreative)};
  if(new Set(data.runs.map(r=>r.run)).size!==data.runs.length)throw Error('Duplicate runs');
  const old=await currentWorkflow(db);
  if(data.runs.some(r=>(old?.runs||[]).some(o=>o.run===r.run&&o.revision>r.revision)))throw Error('Stale revision');
@@ -371,7 +372,7 @@ async function workflowIngest(db,data,env,source){
 }
 async function mergeCoordinator(env,queued,job,fetcher){
  const db=env.DB;
- validateSnapshot(queued);
+ validateSnapshot(queued);queued={...queued,runs:queued.runs.map(projectRunCreative)};
  if(new Set(queued.runs.map(r=>r.run)).size!==queued.runs.length)throw Error('Duplicate runs');
  const old=await currentWorkflow(db),verified=await githubObservation(db),stamp=observation(queued,job);
  if((queued.githubHead!==undefined||queued.observedAt!==undefined)&&!stamp)throw Error('Invalid coordinator GitHub observation');
@@ -383,7 +384,7 @@ async function mergeCoordinator(env,queued,job,fetcher){
  if(stamp){
   // Same immutable HEAD/revision cannot describe different workflow data.
   // Coordinator may supply independently verified QA, roster and analytics.
-  if(verified?.sha===stamp.sha&&old)return {...queued,runs:old.runs,qa:{...(old.qa||{}),...qaFor(queued,old.runs)},githubHead:stamp.sha,observedAt:stamp.observedAt};
+  if(verified?.sha===stamp.sha&&old&&verified.creativeProjection===1)return {...queued,runs:old.runs.map(projectRunCreative),qa:{...(old.qa||{}),...qaFor(queued,old.runs)},githubHead:stamp.sha,observedAt:stamp.observedAt};
   return {...queued,githubHead:stamp.sha,observedAt:stamp.observedAt};
  }
  // Migration compatibility: a first coordinator snapshot is permitted.

@@ -14,18 +14,20 @@ function validate(v,depth=0){
  if(Array.isArray(v))return v.length<=250&&v.every(x=>validate(x,depth+1));
  return plain(v)&&Object.keys(v).length<=250&&Object.entries(v).every(([k,x])=>k.length<=160&&!['__proto__','constructor','prototype'].includes(k)&&validate(x,depth+1));
 }
+const exactKeys=(v,names)=>plain(v)&&Object.keys(v).length===names.length&&names.every(k=>Object.hasOwn(v,k));
 function validDrafts(v){
  if(!plain(v)||!Object.keys(v).every(k=>keys.has(k))||!validate(v))return false;
  for(const key of ['fields','reviewFields'])if(v[key]!==undefined&&(!plain(v[key])||Object.keys(v[key]).length))return false;
  if(v.library!==undefined){
    const lib=v.library;
-   if(!plain(lib)||typeof lib.favorite!=='string'||!Array.isArray(lib.versions)||lib.versions.length>60)return false;
+   if(!exactKeys(lib,['favorite','versions'])||typeof lib.favorite!=='string'||!Array.isArray(lib.versions)||lib.versions.length>60)return false;
    const ids=new Set();
    for(const item of lib.versions){
      const c=item?.controls;
-     if(!plain(item)||typeof item.name!=='string'||!item.name.trim()||item.name.length>70||
-        typeof item.id!=='string'||!item.id||ids.has(item.id)||typeof item.family!=='string'||typeof item.archived!=='boolean'||
-        !Number.isSafeInteger(item.version)||item.version<1||!plain(c)||!plain(c.presets)||
+     if(!exactKeys(item,['id','family','name','version','controls','archived'])||typeof item.name!=='string'||!item.name.trim()||item.name.length>70||
+        typeof item.id!=='string'||!item.id||ids.has(item.id)||typeof item.family!=='string'||!item.family||typeof item.archived!=='boolean'||
+        !Number.isSafeInteger(item.version)||item.version<1||!exactKeys(c,['presets','captionPreset','palette'])||!exactKeys(c.presets,['style','motion'])||
+        typeof c.presets.style!=='string'||typeof c.presets.motion!=='string'||typeof c.captionPreset!=='string'||
         !/^style-[a-f0-9]{16}$/.test(c.presets.style)||!/^motion-[a-f0-9]{16}$/.test(c.presets.motion)||
         !/^(brand|style-[a-f0-9]{16})$/.test(c.captionPreset)||!Array.isArray(c.palette)||c.palette.length<2||
         c.palette.length>6||!c.palette.every(x=>typeof x==='string'&&/^#[0-9A-F]{6}$/.test(x)))return false;

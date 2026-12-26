@@ -77,7 +77,6 @@ def dashboard(journal, session, name):
         comparisons=diffs,
         channel=journal.channel,
         live=view,
-        stats=journal.stats(),
         experiments=journal.experiments(),
         due=list(journal.due()),
         hypotheses=journal.rows("experiment"),

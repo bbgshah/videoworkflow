@@ -21,5 +21,5 @@ Use the packet for your role, inputs and relevant skill sections. Reuse only unc
 - [Claims, completion, upload reservation, approvals and resume](production-reference.md#live-work)
 - [Private setup, connectors and dispatch](production-reference.md#private-profiles-and-integration)
 - [Scripts, media, rendering and workflow editor](production-reference.md#editorial-and-production)
-- [Analytics and usage](production-reference.md#measurements)
+- [Analytics and learning](production-reference.md#measurements)
 - [Feature index](production-reference.md#implementation-index)

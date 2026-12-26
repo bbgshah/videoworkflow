@@ -113,6 +113,47 @@ class ExactSnapshotTests(unittest.TestCase):
         with self.assertRaises(SnapshotError):
             build(self.root, self.commit())
 
+    def test_creative_projection_and_legacy(self):
+        d = self.run_dir()
+        old = build(self.root, self.commit())[0]["snapshot"]["runs"][0]
+        self.assertNotIn("creative", old)
+        obj = json.loads((d/"state.json").read_text())
+        creative = {"mode": "saved", "presets": {"motion": "motion-0708975ed38fb9b0", "style": "style-8eac53b09642abad"},
+                    "captionPreset": "brand", "palette": ["#101010", "#F0F0F0"], "caption": None,
+                    "beatSeconds": 1.967, "zoom": .0655, "pan": [-.0361, -.0297],
+                    "transitions": {"jump": 4, "cut": 20}, "composition": {"edgeY": .5, "edgeX": .4, "edgeDensity": .03,
+                    "saturation": .2, "contrast": .4, "luma": .5}}
+        obj["creative"] = creative
+        obj["steps"]["01-research"] = {"state": "done", "creative": {"Gap": "Synthetic gap", "Audience": "Synthetic audience"}}
+        (d/"state.json").write_text(json.dumps(obj))
+        run = build(self.root, self.commit())[0]["snapshot"]["runs"][0]
+        self.assertEqual(run["creative"], creative)
+        self.assertEqual(list(run["creative"]["transitions"]), ["cut", "jump"])
+        self.assertEqual(list(run["steps"]["01-research"]["creative"]), ["Audience", "Gap"])
+        obj["creative"] = dict(reversed(list(creative.items())))
+        (d/"state.json").write_text(json.dumps(obj))
+        self.assertEqual(build(self.root, self.commit())[0]["snapshot"]["runs"][0], run)
+        for bad in (
+            {**creative, "privateReference": "https://example.test/private"},
+            {**creative, "presets": {**creative["presets"], "ownerKey": "fake"}},
+            {**creative, "composition": {**creative["composition"], "secret": 1}},
+            {**creative, "transitions": {"cut": True}},
+            {"mode": "reference"},
+        ):
+            obj["creative"] = bad
+            (d/"state.json").write_text(json.dumps(obj))
+            with self.assertRaisesRegex(SnapshotError, "Invalid creative"):
+                build(self.root, self.commit())
+        obj["creative"] = creative
+        obj["steps"]["01-research"]["creative"] = {"Private": "synthetic"}
+        (d/"state.json").write_text(json.dumps(obj))
+        with self.assertRaisesRegex(SnapshotError, "Invalid creative"):
+            build(self.root, self.commit())
+        obj["creative"] = {"mode": "reference"}
+        obj["steps"] = {"05-reference": {"state": "pending"}}
+        (d/"state.json").write_text(json.dumps(obj))
+        self.assertEqual(build(self.root, self.commit())[0]["snapshot"]["runs"][0]["creative"], {"mode": "reference"})
+
     def test_cli_metadata_only_and_private_output_never_overwritten(self):
         self.run_dir()
         commit = self.commit()

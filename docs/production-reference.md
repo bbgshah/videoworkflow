@@ -70,7 +70,7 @@ the hosted console. Keep private output, links, exports and analytics off GitHub
 ## Private profiles and integration
 
 Use `python3 -m pidailey --channel NAME COMMAND`. Private records default to
-`~/.pidailey/NAME/`. Each channel has its own profile, cache, usage, experiments,
+`~/.pidailey/NAME/`. Each channel has its own profile, cache, experiments,
 styles, checkpoint and review data. Use a separate trusted OS user for different
 owners. This is organizational separation within one account. Back up and
 purge the private directory according to your retention policy. A local review
@@ -168,7 +168,6 @@ Use `record --kind KIND --input FILE` for one private JSON object. Use
 
 | Kind | Fields |
 | --- | --- |
-| usage | run, video, step, agent, model, seconds, tokens, source (estimated or measured), retries, revisions, interventions and optional quality out of 100 |
 | style | name, rights (original or authorized), controls including animation, camera or palette settings |
 | decision | choice, reason and optional run |
 | publication | video, published (ISO time with timezone), topic, hook, script |

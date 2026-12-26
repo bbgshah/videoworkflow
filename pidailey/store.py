@@ -3,7 +3,6 @@
 from collections import defaultdict
 from datetime import datetime, timezone, timedelta
 import json
-import math
 from pathlib import Path
 import sqlite3
 from statistics import mean
@@ -64,18 +63,9 @@ class Journal:
             observed(data)
         if kind == "experiment" and not (data.get("experiment") and data.get("hypothesis")):
             raise ValueError("experiment id and hypothesis required")
-        if (
-            kind == "usage"
-            and "tokens" in data
-            and data.get("source") not in ("estimated", "measured")
-        ):
-            raise ValueError("identify tokens as estimated or measured")
+        # Retire agent usage tracking without deleting historical private rows.
         if kind == "usage":
-            for k in ("tokens", "seconds", "retries", "revisions", "interventions", "quality"):
-                if k in data and (not math.isfinite(data[k]) or data[k] < 0):
-                    raise ValueError("invalid usage")
-            if data.get("quality", 0) > 100:
-                raise ValueError("invalid quality")
+            raise ValueError("agent usage recording has been retired")
         if kind == "publication":
             if instant(data["published"]) > now():
                 raise ValueError("publication must have occurred")
@@ -171,10 +161,11 @@ class Journal:
             changes=changes(prior[-1]["files"] if prior else {}, files),
         )
 
+    def _metric_observations(self):
+        return self.rows("metric") + [r for job in self.rows("learning") for r in job["metrics"]]
+
     def metrics(self):
-        combined = self.rows("metric")
-        for report in self.rows("learning"):
-            combined.extend(report["metrics"])
+        combined = self._metric_observations()
         # Repeated observations of one upload are not independent examples.
         latest = {}
         for row in sorted(combined, key=lambda r: instant(r["at"])):
@@ -184,7 +175,7 @@ class Journal:
     def style_report(self):
         """One observation per upload, metric and window. No scores as outcomes."""
         pubs = {r["video"]: r["controls"] for r in self.rows("publication") if r.get("controls")}
-        rows = self.rows("metric") + [r for job in self.rows("learning") for r in job["metrics"]]
+        rows = self._metric_observations()
         groups = {}
         for video, controls in pubs.items():
             key = wf.digest(controls)
@@ -243,24 +234,6 @@ class Journal:
             self.add("learning", report, wf.digest(job))
             reports.append(report)
         return reports
-
-    def stats(self):
-        groups = defaultdict(list)
-        for row in self.rows("usage"):
-            for k in ("step", "agent", "model", "run", "video"):
-                if row.get(k):
-                    groups[k, row[k]].append(row)
-        stats = []
-        for (field, name), rows in groups.items():
-            summary = dict(group=field, name=name, records=len(rows))
-            for k in ("seconds", "retries", "revisions", "interventions", "quality"):
-                values = [r[k] for r in rows if k in r]
-                if values:
-                    summary[k] = round(mean(values) if k == "quality" else sum(values), 2)
-            for source in ("estimated", "measured"):
-                summary[source] = sum(r.get("tokens", 0) for r in rows if r.get("source") == source)
-            stats.append(summary)
-        return sorted(stats, key=lambda x: -x.get("seconds", 0))
 
     def experiments(self):
         groups = defaultdict(list)

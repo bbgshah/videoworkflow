@@ -113,6 +113,92 @@ def blob_json(repo, entry):
     return value
 
 
+# Mirror the live Worker creative-projection.js allowlist. Unknown private
+# metadata is never passed through a shared run snapshot.
+CREATIVE_FULL = ("mode", "presets", "captionPreset", "palette", "caption", "beatSeconds", "zoom", "pan", "transitions", "composition")
+CREATIVE_TRANSITIONS = ("cut", "jump", "flash", "fade", "dissolve", "wipe", "other")
+CREATIVE_COMPOSITION = ("luma", "contrast", "saturation", "edgeDensity", "edgeX", "edgeY")
+CREATIVE_HANDOFF = {"Audience": ("01", "02"), "Hook": ("02",), "Emotion": ("02",),
+                    "Voice": ("03", "07"), "Look": ("05",), "Character": ("06",),
+                    "Environment": ("06",), "Promise": ("10",), "Decision": None, "Gap": None}
+
+
+def creative_error():
+    raise SnapshotError("Invalid creative run projection")
+
+
+def exact_keys(value, keys):
+    return isinstance(value, dict) and set(value) == set(keys)
+
+
+def bounded(value, minimum, maximum):
+    return type(value) in (int, float) and minimum <= value <= maximum
+
+
+def matching(value, pattern):
+    return isinstance(value, str) and re.fullmatch(pattern, value) is not None
+
+
+def project_creative(value):
+    if not isinstance(value, dict) or value.get("mode") not in ("default", "saved", "original", "reference"):
+        creative_error()
+    if value["mode"] == "reference" and exact_keys(value, ("mode",)):
+        return {"mode": "reference"}
+    if not exact_keys(value, CREATIVE_FULL):
+        creative_error()
+    presets, name, palette, caption = (value[k] for k in ("presets", "captionPreset", "palette", "caption"))
+    if (not exact_keys(presets, ("style", "motion")) or not matching(presets["style"], r"style-[a-f0-9]{16}")
+            or not matching(presets["motion"], r"motion-[a-f0-9]{16}")
+            or not (name == "brand" or matching(name, r"style-[a-f0-9]{16}"))
+            or not isinstance(palette, list) or not 2 <= len(palette) <= 6
+            or not all(matching(x, r"#[0-9A-F]{6}") for x in palette)):
+        creative_error()
+    if caption is not None and (not exact_keys(caption, ("baseline", "letterHeight"))
+            or not bounded(caption["baseline"], 0, 1) or not bounded(caption["letterHeight"], 0, .11)):
+        creative_error()
+    if name == "brand" and caption is not None:
+        creative_error()
+    pan, transitions, composition = (value[k] for k in ("pan", "transitions", "composition"))
+    if (not bounded(value["beatSeconds"], .001, 7200) or not bounded(value["zoom"], -.12, .12)
+            or not isinstance(pan, list) or len(pan) != 2 or not all(bounded(x, -.07, .07) for x in pan)
+            or not isinstance(transitions, dict) or any(k not in CREATIVE_TRANSITIONS or type(n) is not int
+               or not 1 <= n <= 2**53-1 for k, n in transitions.items())
+            or not isinstance(composition, dict) or (composition and (not exact_keys(composition, CREATIVE_COMPOSITION)
+               or not all(bounded(composition[k], 0, 1) for k in CREATIVE_COMPOSITION)))):
+        creative_error()
+    return {"mode": value["mode"], "presets": {k: presets[k] for k in ("style", "motion")},
+            "captionPreset": name, "palette": list(palette),
+            "caption": None if caption is None else {k: caption[k] for k in ("baseline", "letterHeight")},
+            "beatSeconds": value["beatSeconds"], "zoom": value["zoom"], "pan": list(pan),
+            "transitions": {k: transitions[k] for k in CREATIVE_TRANSITIONS if k in transitions},
+            "composition": {k: composition[k] for k in CREATIVE_COMPOSITION if k in composition}}
+
+
+def project_creative_run(run):
+    has = "creative" in run
+    out = dict(run)
+    if has:
+        value = project_creative(run["creative"])
+        if run.get("version") != 4 or run.get("format") not in ("short", "video"):
+            creative_error()
+        if len(value) == 1 and run.get("steps", {}).get("05-reference", {}).get("state") in ("done", "skipped"):
+            creative_error()
+        out["creative"] = value
+    steps = run.get("steps", {})
+    result = dict(steps)
+    for sid, step in steps.items():
+        if "creative" not in step:
+            continue
+        value = step["creative"]
+        if not has or not isinstance(value, dict) or any(k not in CREATIVE_HANDOFF
+                or (CREATIVE_HANDOFF[k] is not None and sid[:2] not in CREATIVE_HANDOFF[k])
+                or not isinstance(v, str) or not v.strip() or len(v) > 150 for k, v in value.items()):
+            creative_error()
+        result[sid] = {**step, "creative": {k: value[k] for k in CREATIVE_HANDOFF if k in value}}
+    out["steps"] = result
+    return out
+
+
 def project_run(run, state, registry):
     revision = state.get("revision")
     steps = state.get("steps")
@@ -148,7 +234,7 @@ def project_run(run, state, registry):
     # candidate, not a live coordinator observation. No approval inference.
     out = {k: state[k] for k in STATE_FIELDS if k in state}
     out["artifacts"] = [{k: a[k] for k in ARTIFACT_FIELDS if k in a} for a in artifacts]
-    return out
+    return project_creative_run(out)
 
 
 def build(repo, commit):

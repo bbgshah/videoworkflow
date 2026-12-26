@@ -216,7 +216,7 @@ export function mountStyles(root, catalog, model, options = {}) {
     button('Clear default',()=>{model.favorite='';list(versions.value);status.textContent='Save privately to keep this change.'}),
     button('Archive / restore',()=>change('archive')),button('Remove archived',()=>change('delete')),
     button('Export selection',()=>download(active(),'selection.json')),
-    button('Save privately',async()=>{await options.save(model);status.textContent='Saved privately.'}))
+    button('Save privately',async()=>{const saved=await options.save(model);status.textContent=saved===true?'Saved privately.':'Not saved. Local draft retained.'}))
   if (options.reload) actions.append(button('Load private draft',options.reload))
   if (options.prior?.length) {
     const prior=select()

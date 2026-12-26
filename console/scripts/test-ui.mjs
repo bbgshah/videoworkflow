@@ -319,14 +319,41 @@ console.log('PASS: Users/Recovery-only saved maintenance polling, no provider-he
 // Explicit owner-only persistence: no autosave, safe revision compare, local changes retained.
 const writes=[],notices=[];Object.assign(dctx,{tab:'planner',TextEncoder,confirm:()=>true,toast:x=>notices.push(x)});
 dctx.window.studioFetch=async(url,options)=>{writes.push([url,options?.method||'GET',options?.body?JSON.parse(options.body):null]);if(url.includes('?profile='))return {ok:true,json:async()=>({profile:dctx.profile,revision:0,drafts:null})};return {ok:true,json:async()=>({profile:dctx.profile,revision:1})}};
-await vm.runInContext('savedDesk("save")',dctx);
+dctx.confirm=()=>false;assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert.equal(writes.length,0);dctx.confirm=()=>true;
+assert.equal(await vm.runInContext('savedDesk("save")',dctx),true);
 assert.equal(writes.length,2);assert(writes[0][0].endsWith('profile=profile-a'));assert.equal(writes[1][2].expectedRevision,0);assert.equal(writes[1][2].profile,'profile-a');assert.equal(writes[1][2].confirmed,true);
 assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),1);assert(writes[1][2].drafts.fields&&Object.keys(writes[1][2].drafts.fields).length===0);assert.equal(writes[1][2].drafts.ideas.length,1);
 dctx.window.studioFetch=async(url,options)=>({ok:false,status:409});
-await vm.runInContext('savedDesk("save")',dctx);assert(notices.at(-1).includes('local draft is unchanged'));assert.equal(vm.runInContext('desk().ideas.length',dctx),1);
-dctx.accessMode='drive';let denied=0;dctx.window.studioFetch=async()=>{denied++};await vm.runInContext('savedDesk("save")',dctx);assert.equal(denied,0);
+assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert(notices.at(-1).includes('local draft is unchanged'));assert.equal(vm.runInContext('desk().ideas.length',dctx),1);
+dctx.window.studioFetch=async()=>({ok:true,json:async()=>({profile:'profile-b',revision:2})});
+assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert(notices.at(-1).includes('profile mismatch'));assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),1);
+dctx.window.studioFetch=async()=>({ok:true,json:async()=>({profile:'profile-a',revision:9})});
+assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert(notices.at(-1).includes('revision not verified'));
+dctx.window.studioFetch=async()=>({ok:false,status:503});assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert(notices.at(-1).includes('Local drafts kept'));
+let finishDraft;dctx.window.studioFetch=()=>new Promise(r=>finishDraft=r);const pendingDraft=vm.runInContext('savedDesk("save")',dctx);dctx.profile='profile-b';finishDraft({ok:true,json:async()=>({profile:'profile-a',revision:2})});assert.equal(await pendingDraft,false);dctx.profile='profile-a';assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),1);
+dctx.accessMode='drive';let denied=0;dctx.window.studioFetch=async()=>{denied++};assert.equal(await vm.runInContext('savedDesk("save")',dctx),false);assert.equal(denied,0);
 dctx.accessMode='owner';dctx.window.studioFetch=async()=>({ok:true,json:async()=>({profile:'profile-a',revision:2,drafts:{ideas:[{title:'Restored',why:'Evidence',hook:2,fit:3,confidence:4}]}})});
-await vm.runInContext('savedDesk("load")',dctx);assert.equal(vm.runInContext('desk().ideas[0].title',dctx),'Restored');assert.equal(vm.runInContext('desk().ideas[0].score',dctx),9);assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),2);
+assert.equal(await vm.runInContext('savedDesk("load")',dctx),true);assert.equal(vm.runInContext('desk().ideas[0].title',dctx),'Restored');assert.equal(vm.runInContext('desk().ideas[0].score',dctx),9);assert.equal(vm.runInContext('draftRevisions.get(profile)',dctx),2);
+const {mountStyles}=await import('../worker/style-library.js');
+async function styleSaveFixture(result){
+ const all=[],noOp=()=>{},draw=new Proxy({createLinearGradient:()=>({addColorStop:noOp})},{get:(target,k)=>target[k]||noOp});
+ class Element{
+  constructor(tag){this.tag=tag;this.textContent='';this.children=[];this.style={};this.value='';all.push(this)}
+  setAttribute(){} append(...children){this.children.push(...children)} replaceChildren(...children){this.children=children}
+  getContext(){return draw}
+ }
+ const root=new Element('root'),style='style-1234567812345678',motion='motion-1234567812345678',catalog={defaults:{style,motion},entries:{[style]:{palette:['#112233','#FFFFFF']},[motion]:{}}},model={versions:[],favorite:''};
+ const ctx=vm.createContext({root,catalog,model,document:{createElement:tag=>new Element(tag)},Option:function(label,value){this.label=label;this.value=value},matchMedia:()=>({matches:true}),requestAnimationFrame:noOp,save:async()=>{if(result instanceof Error)throw result;return result}});
+ vm.runInContext('('+mountStyles.toString()+')(root,catalog,model,{save})',ctx);
+ const saveButton=all.find(x=>x.tag==='button'&&x.textContent==='Save privately');assert(saveButton);await saveButton.onclick();
+ return root.children.at(-1).textContent;
+}
+assert.equal(await styleSaveFixture(true),'Saved privately.');
+assert.equal(await styleSaveFixture(false),'Not saved. Local draft retained.');
+assert.equal(await styleSaveFixture(undefined),'Not saved. Local draft retained.');
+assert.equal(await styleSaveFixture(Error('Revision conflict')),'Revision conflict');
+assert(app.includes("if(accessMode==='owner'&&tab==='review'&&$('#styleLibrary'))mountStyles"));
+console.log('PASS: shared style Save privately reports success only on verified true; cancel, conflict, wrong profile/revision, transport failure, or stale actor cannot claim success.');
 assert(keyCode.includes('planner-drafts'));assert(!html.includes('data-tab="planner"'));
 console.log('PASS: owner-only explicit profile-isolated save/load, verified CAS revision, unvalidated fields excluded, stale save conflict preserves local work and invalid access performs no write.');
 
@@ -479,6 +506,53 @@ const fixtureOrigin='https://studio.example.invalid';
 const hostedModulesResponse=await studioModuleWorker.fetch(new Request(fixtureOrigin+'/',{headers:{'oai-authenticated-user-id':'synthetic-owner'}}),{});
 assert.equal(hostedModulesResponse.status,200);
 const hostedModules=await hostedModulesResponse.text();
+// Server-only modules compose the exact existing HTTP resources. The browser
+// receives the same bundled script/inline style and no additional source URL.
+const {page,manifest:moduleManifest,sw:moduleSW}=await import('../worker/studio-page.js');
+const {css:moduleCSS}=await import('../worker/studio-style.js');
+const {client:moduleClient,lockClient:moduleLock}=await import('../worker/studio-client.js');
+const {assetBytes,icon,iconPng,icon512,logoPng}=await import('../worker/studio-assets.js');
+assert.equal(hostedModules,page);assert.equal(moduleCSS,css);
+for(const [path,value] of [['/app.js',moduleClient+moduleLock],['/manifest.webmanifest',JSON.stringify(moduleManifest)],['/sw.js',moduleSW],['/icon.svg',icon]]){
+ assert.equal(await(await studioModuleWorker.fetch(new Request(fixtureOrigin+path),{})).text(),value,path);
+}
+for(const [path,value] of [['/icon.png',iconPng],['/icon-512.png',icon512],['/logo.png',logoPng]]){
+ assert.deepEqual(new Uint8Array(await(await studioModuleWorker.fetch(new Request(fixtureOrigin+path),{})).arrayBuffer()),assetBytes(value),path);
+}
+for(const path of ['/studio-client.js','/studio-assets.js','/studio-page.js','/studio-style.js'])assert.equal((await studioModuleWorker.fetch(new Request(fixtureOrigin+path),{})).status,401);
+console.log('PASS: source modules retain existing route output and add no browser source endpoints.');
+// Direct upload consumes the exact repository JSON without relying on raw
+// JSON module MIME/import-attribute support in the provider. Generated module
+// exists only in a disposable package, with no source or credential writes.
+const {writeWorkerPackage,workerModules}=await import('./package-worker.mjs');
+const {mkdtempSync,writeFileSync:writeFixture,rmSync}=await import('node:fs');
+const {tmpdir}=await import('node:os');const {join}=await import('node:path');const {pathToFileURL}=await import('node:url');
+const moduleMap=workerModules();
+assert(moduleMap.has('style-library.js')&&moduleMap.has('style-catalog.js'));
+assert(moduleMap.get('studio-client.js').includes("import styleCatalog from './style-catalog.js';"));
+assert(!moduleMap.get('studio-client.js').includes('../../codevideo/presets/index.json'));
+const packageTemp=mkdtempSync(join(tmpdir(),'console-package-fixture-')),upload=join(packageTemp,'modules');
+try{
+ assert.deepEqual(writeWorkerPackage(upload),[...moduleMap.keys()]);
+ assert.throws(()=>writeWorkerPackage(upload));
+ writeFixture(join(packageTemp,'package.json'),'{"type":"module"}');
+ const {default:packaged}=await import(pathToFileURL(join(upload,'studio.js')).href);
+ const {default:packagedGate}=await import(pathToFileURL(join(upload,'index.js')).href);
+ const {default:canonicalGate}=await import('../worker/index.js');
+ for(const path of ['/','/stats','/app.js','/manifest.webmanifest','/sw.js','/icon.svg','/icon.png','/icon-512.png','/logo.png']){
+  const request=()=>new Request(fixtureOrigin+path,{headers:{'oai-authenticated-user-id':'synthetic-owner'}});
+  const a=await studioModuleWorker.fetch(request(),{}),b=await packaged.fetch(request(),{});
+  assert.equal(a.status,b.status,path);assert.deepEqual([...a.headers],[...b.headers],path);assert.deepEqual(new Uint8Array(await a.arrayBuffer()),new Uint8Array(await b.arrayBuffer()),path);
+ }
+ for(const path of ['/','/key.js','/api/dashboard']){
+  const request=()=>new Request(fixtureOrigin+path);
+  const a=await canonicalGate.fetch(request(),{}),b=await packagedGate.fetch(request(),{});
+  assert.equal(a.status,b.status,path);assert.deepEqual([...a.headers],[...b.headers],path);assert.deepEqual(new Uint8Array(await a.arrayBuffer()),new Uint8Array(await b.arrayBuffer()),path);
+ }
+}finally{rmSync(packageTemp,{recursive:true,force:true})}
+console.log('PASS: packaged ESM catalog and full existing route responses match source exactly.');
+
+
 const anonymousModules=await studioModuleWorker.fetch(new Request(fixtureOrigin+'/'),{});
 assert.equal(anonymousModules.status,302);assert(!(await anonymousModules.text()).includes('the gng house'));
 const staticModuleTemplate=html.match(/<template id="studio-template">([\s\S]*?)<\/template>/)?.[1];
@@ -613,8 +687,7 @@ assert.deepEqual((await cookieResumeFixture({search:'?app=pidailey&view=api'})).
 for(const opts of [{status:401},{status:503},{timeout:true},{networkError:true}]){const f=await cookieResumeFixture(opts);assert.equal(f.requests.length,1);assert.equal(f.navigations.length,0);assert.equal(f.busy,false);}
 for(const opts of [{online:false},{invite:'synthetic-invite'},{origin:'https://evil.test'}]){const f=await cookieResumeFixture(opts);assert.equal(f.requests.length,0);assert.equal(f.navigations.length,0);}
 const guarded=await cookieResumeFixture({search:'?app=pidailey&view=api&_resume=1'});assert.equal(guarded.requests.length,0);assert.deepEqual(guarded.historyWrites,['/?app=pidailey&view=api']);
-const studioSource=readFileSync(new URL('../worker/studio.js',import.meta.url),'utf8');
-const lockSource=JSON.parse(studioSource.match(/const lockClient=("(?:[^"\\]|\\.)*");/)[1]);
+const lockSource=moduleLock;
 for(const lockResult of ['success','error','offline']){
  const hooks={},elements=Object.fromEntries(['body','profiles','runSelect','lock-studio','lock-mobile'].map(id=>[id,{textContent:'',addEventListener(n,fn){hooks[id]=fn}}])),navigations=[];
  const ctx=vm.createContext({document:{getElementById:id=>elements[id]},location:{replace:x=>navigations.push(x)},studioLocked:false,accessMode:'owner',data:{private:true},clearPrivateDesk(){},fetch:async()=>{if(lockResult==='offline')throw TypeError('offline');return {ok:lockResult==='success'}}});

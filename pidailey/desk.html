@@ -21,7 +21,6 @@ label{display:grid;gap:6px;color:var(--muted)}.diff{white-space:pre-wrap;margin:
 <nav id="tabs"></nav><p id="error" role="alert"></p>
 <section id="Timeline"><h1>Production timeline</h1><div id="summary"></div><div id="lane"></div></section>
 <section id="Evidence" hidden><h1>Evidence changes</h1><p>Latest two saved reviews per gate for the selected run. Refresh the review before approving.</p><div id="diffs"></div></section>
-<section id="Usage" hidden><h1>Production costs</h1><p>Measured tokens and estimates are separate. Time is in seconds. Quality is the mean of reported ratings.</p><div id="usage"></div></section>
 <section id="Workflow" hidden><h1>Workflow editor</h1><p>Drag a prerequisite onto a step, or use the selectors. Export a validated draft for owner review. Activation is separate.</p>
 <div class="row"><select aria-label="Prerequisite" id="from"></select> → <select aria-label="Dependent step" id="to"></select><button id="add">Add link</button><button id="reset">Reset</button><button id="export" class="accent">Validate and export</button></div><pre id="valid"></pre><div id="graph" class="grid"></div></section>
 <section id="Script" hidden><h1>Script review</h1><p>Paste one line per beat. Comments and revisions stay private.</p><textarea id="source" aria-label="Script" placeholder="Paste your script here"></textarea><div class="row"><button id="load">Compare lines</button><button id="save" class="accent">Save review</button><small id="saved"></small></div><div id="lines"></div></section>
@@ -96,7 +95,7 @@ async function refresh(){
  const progress=element('progress');progress.max=v.steps.length;progress.value=v.completed
  s.append(element('p',v.run+' · '+new Date(v.checked).toLocaleTimeString()+' · '+v.head.slice(0,8)),grid,progress)
  table('lane',v.steps.map(({step,agent,state,seconds,blockers})=>({step,agent,state,seconds,blockers})))
- }else{s.append(element('p','Start the desk with a run to track its live steps. You can still review usage, scripts and workflows.'))}
+ }else{s.append(element('p','Start the desk with a run to track its live steps. You can still review scripts, workflows and learning.'))}
  $('diffs').replaceChildren()
  for(const [gate,review] of Object.entries(d.comparisons)){
  const box=element('article');box.append(element('b',gate+' · '+review.before+' → '+review.after))
@@ -104,12 +103,14 @@ async function refresh(){
  $('diffs').append(box)
  }
  if(!$('diffs').children.length)$('diffs').append(element('p','No paired reviews yet.'))
- table('usage',d.stats);table('hypotheses',d.hypotheses);table('experiments',d.experiments);table('due',d.due);table('choices',d.decisions)
+ table('hypotheses',d.hypotheses);table('experiments',d.experiments);table('due',d.due);table('choices',d.decisions)
  let revision=d.library.revision
  mountStyles($('styleLibrary'),d.catalog,d.library.library,{
    performance:d.performance, prior:d.styles, save:async library=>{
-     const record=await api('library',{library,revision})
+     const previous=revision,record=await api('library',{library,revision:previous})
+     if(record?.revision!==previous+1)throw Error('Style save revision not confirmed')
      revision=record.revision
+     return true
    }
  })
  $('styles').replaceChildren(...d.styles.map(style=>{const c=element('article');c.append(element('b',style.name),element('pre',JSON.stringify(style.controls,null,2)));return c}))

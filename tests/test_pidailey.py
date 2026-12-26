@@ -99,6 +99,48 @@ class LiveTests(Sandbox):
         self.assertIn("Findings", p["packet"])
         self.assertEqual(self.run_state().state["revision"], 1)  # local checkout untouched
 
+    def test_context_budget_without_agent_usage_logging(self):
+        # Prior private records remain intact, but neither preparing nor
+        # reporting creates or aggregates agent usage measurements.
+        import json
+        legacy = {"tokens": 12, "source": "estimated"}
+        with self.j.db:
+            self.j.db.execute(
+                "INSERT INTO events(kind,id,at,body) VALUES(?,?,?,?)",
+                ("usage", "legacy", now().isoformat(), json.dumps(legacy)),
+            )
+        wf.jdump(self.j.dir / "profile.json", dict(repo=str(self.root), channel="default"))
+        args = ["--home", str(self.j.dir.parent)]
+        prepared = execute(parser().parse_args(args + [
+            "prepare", "--run", "demo", "--step", "01", "--agent", "Gemini", "--budget", "1",
+        ]))
+        self.assertGreater(prepared["budget"]["estimated_tokens"], 0)
+        self.assertGreater(prepared["budget"]["over_by"], 0)
+        self.assertEqual(self.j.rows("usage"), [legacy])
+        summary = execute(parser().parse_args(args + ["report"]))
+        self.assertNotIn("usage", summary)
+        self.assertIn("styles", summary)
+        self.assertIn("experiments", summary)
+        self.assertIn("due", summary)
+        with self.assertRaisesRegex(ValueError, "retired"):
+            self.j.add("usage", legacy)
+        for command in (["record", "--kind", "usage", "--input", "unused.json"],
+                        ["report", "--entries", "usage"]):
+            with contextlib.redirect_stderr(io.StringIO()), self.assertRaises(SystemExit):
+                parser().parse_args(args + command)
+        self.assertEqual(self.j.rows("usage"), [legacy])
+
+    def test_run_publication_requires_completed_approved_upload(self):
+        wf.jdump(self.j.dir / "profile.json", dict(repo=str(self.root), channel="default"))
+        record = self.home / "publication.json"
+        wf.jdump(record, dict(video="fixture", published=now().isoformat()))
+        with self.assertRaisesRegex(ValueError, "completed upload with current final approval"):
+            execute(parser().parse_args([
+                "--home", str(self.j.dir.parent), "record", "--run", "demo",
+                "--kind", "publication", "--input", str(record),
+            ]))
+        self.assertEqual(self.j.rows("publication"), [])
+
     def test_remote_outage_and_assignment(self):
         with self.assertRaises(wf.Err):
             self.session.prepare("demo", "01", "Claude")
@@ -262,6 +304,25 @@ class LiveTests(Sandbox):
                 self.commit()
             self.assertEqual(len(calls), 1)
 
+    def test_provider_execution_units_fail_closed(self):
+        candidate = dict(
+            connected=True, authorized=True, steps=["01-research"], tools=[],
+            cost_usd=0, agent="Gemini", level="reasoning", model="M", at=now().isoformat(),
+        )
+        invalid = [None, True, False, "1", 0, -1, float("inf"), float("nan")]
+        rows = [candidate] + [dict(candidate, remaining=v) for v in invalid]
+        rows += [dict(candidate, remaining=2, cost_usd=1),
+                 dict(candidate, remaining=2, authorized=False),
+                 dict(candidate, remaining=2, at=(now() - timedelta(minutes=6)).isoformat())]
+        good = dict(candidate, remaining=1.5)
+        with patch.object(operations, "adapter", return_value=rows + [good]):
+            self.assertEqual(operations.discover({}), [good])
+        run = self.run_state()
+        fail = operations.preflight(run, "01", {}, [dict(candidate, remaining=True)], [], self.home)
+        self.assertIn("no authorized available zero-cost route", fail["errors"])
+        ok = operations.preflight(run, "01", {}, [good], [], self.home)
+        self.assertEqual(ok["model"], "M")
+
     def test_review_and_impact(self):
         run = self.run_state()
         self.assertTrue(self.j.review(run, "topic")["first"])
@@ -371,16 +432,37 @@ print(json.dumps(dict(result=result,channel=data["channel"])))""")
         snapshot = desk.dashboard(self.j, self.session, "demo")
         self.assertEqual(snapshot["live"]["ready"], ["01-research"])
         self.assertIn("12-upload", snapshot["graph"])
+        self.assertNotIn("stats", snapshot)
+        self.assertIn("performance", snapshot)
+        self.assertIn("library", snapshot)
+        html = (ROOT / "pidailey/desk.html").read_text()
+        self.assertNotIn('id="Usage"', html)
+        self.assertIn('id="Styles"', html)
 
 
 class Learning(Sandbox):
+    @unittest.skipUnless(shutil.which("node"), "Node required for local desk callback test")
+    def test_local_library_save_confirms_revision(self):
+        # Exercise the actual inline callback with a synthetic API, including
+        # malformed success responses. No network/server data is used.
+        html = (ROOT / "pidailey/desk.html").read_text()
+        body = html.split("save:async library=>{", 1)[1].split("\n   }", 1)[0]
+        script = """import assert from 'node:assert/strict';
+let revision=4, reply={revision:5}, sent=[];
+const api=async (route,body)=>{sent.push([route,body]);return reply};
+const save=async library=>{""" + body + """};
+assert.equal(await save({versions:[]}),true);
+assert.equal(revision,5);assert.equal(sent[0][1].revision,4);
+reply={revision:7};await assert.rejects(save({versions:[]}),/not confirmed/);
+assert.equal(revision,5);assert.equal(sent[1][1].revision,5);
+reply={revision:6};assert.equal(await save({versions:[]}),true);
+assert.equal(revision,6);assert.equal(sent[2][1].revision,5);
+"""
+        subprocess.run(["node", "--input-type=module", "-e", script], check=True)
+
     def test_channel_and_metrics(self):
-        self.j.add(
-            "usage", dict(seconds=4, tokens=12, source="estimated", step="02", agent="ChatGPT")
-        )
-        self.assertEqual(self.j.stats()[0]["estimated"], 12)
         other = Journal(self.home / "data", "other")
-        self.assertEqual(other.stats(), [])
+        self.assertEqual(other.metrics(), [])
         other.db.close()
         self.j.add(
             "publication", dict(video="v", published=(now() - timedelta(days=29)).isoformat())
@@ -686,6 +768,18 @@ class CreativeFlow(Sandbox):
         self.assertEqual(group["uploads"], 1)
         self.assertEqual(group["metrics"]["retention · 24h"], dict(meanPct=62, videos=1))
         self.assertEqual(group["metrics"]["retention · 168h"]["meanPct"], 67)
+        # Both reports share the exact observation retrieval but retain their
+        # distinct window semantics, even when data arrives via learning.
+        self.assertEqual(self.j.metrics()[0]["outcome"], 67)
+        row = dict(video="v", kind="retention", hours=24, score=99,
+                   observed=True, at=now().isoformat(), sample=10,
+                   outcome=64, source="fixture-learning")
+        self.j.add("learning", dict(video="v", hours=24, metrics=[row]))
+        self.assertEqual(self.j.metrics()[0]["outcome"], 64)
+        group, = self.j.style_report()
+        self.assertEqual(group["metrics"]["retention · 24h"]["meanPct"], 64)
+        self.assertEqual(group["metrics"]["retention · 168h"]["meanPct"], 67)
+
 
     def test_handoff_ownership(self):
         with self.assertRaisesRegex(wf.Err, "Hook"):

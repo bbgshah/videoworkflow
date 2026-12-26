@@ -5,25 +5,18 @@
 Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 
 ## Every time
-1. For a fresh install start with [README.md](../README.md#fresh-install). Follow [AGENTS.md](../AGENTS.md). Read the common instructions here and only your current format and step, including inherited defaults.
-2. For standalone video analysis use [Reference studies](../AGENTS.md#reference-studies) through verification on main. Report the IDs and commit. For installation alone use the installation reply.
-3. Follow [Production runs](../AGENTS.md#production-runs) for fresh state, owner overrides, claims, evidence and gates. A recorded cover supersedes these defaults.
-4. Use the [live runner](../docs/production-tools.md#live-work) with a configured transport. Otherwise use [step packets](../docs/mcp.md#step-packets) and the same mandatory fresh reads.
-5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Gemini`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
-6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
-7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
-**"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
+1. Follow [AGENTS.md](../AGENTS.md); read only the common/current format and step (inherited Short defaults). Fresh install: [README.md](../README.md#fresh-install); standalone study: [Reference studies](../AGENTS.md#reference-studies).
+2. [Production rules](../AGENTS.md#production-runs): fresh state, assignment/cover, approvals, evidence and gates. Use the [live runner](../docs/production-tools.md#live-work) or [step packets](../docs/mcp.md#step-packets). Never work another agent's step.
+3. After gates, claim: `workflow.py claim --run <run> --step <step> --agent Gemini`. Verify SHA-checked state writes; complete with the same flags and `--report <file>`; verify, hand off and stop.
+4. Only assigned outputs and packet-required files/skills. Use the pinned creative brief and role handoff; older runs follow live gates. [How to talk](../AGENTS.md#how-to-talk): approvals, blockers, check/continue, handoffs.
 
 ## Your setup (only yours)
 - GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.
 - 01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps).
 
 New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini <direction flags below>`.
-For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
-Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
-Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
-For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
+For 01–04 follow [analytics feedback](../AGENTS.md#format-and-quality); no invented numbers or raw private data in Git.
 
 Before new Shorts or Videos ask once, “Do you have a reference video? Choose a YouTube link, a saved style, an original look, or Pidailey defaults.” Wait unless already specified. At init pass --reference URL, --direction saved --selection FILE, --direction original or --direction default respectively. For a link hand off to Muse for 05 before research. Never ask again on resume.
 

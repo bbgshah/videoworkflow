@@ -1,6 +1,9 @@
 // Monitor-specific authorization: use the exact registered key generation,
 // active same identity and fresh authoritative roster, never client identity.
 export const MONITOR_MODES=new Set(['full','read_only','none']);
+// One freshness policy; each authorization check still computes fresh bounds.
+const DRIVE_ROSTER_MAX_AGE=70*60000;
+export function driveRosterBounds(time=Date.now()){return [new Date(time-DRIVE_ROSTER_MAX_AGE).toISOString(),new Date(time+5000).toISOString()]}
 export const MONITOR_SESSION_FROM="FROM drive_access_sessions s JOIN drive_access_keys k ON k.profile=s.profile AND k.email=s.email AND k.created=s.key_created JOIN drive_profiles p ON p.id=s.profile AND lower(p.email)=s.email AND p.active=1 JOIN workspace roster ON roster.id='drive_roster' AND julianday(roster.updated) BETWEEN julianday(?) AND julianday(?) LEFT JOIN monitor_permissions m ON m.profile=s.profile AND m.email=s.email";
 export const MONITOR_SESSION_WHERE="WHERE s.id=? AND s.expires>? AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=s.email)=1";
 export function monitorSessionBindings(id,bounds){return [...bounds,id,Math.floor(Date.now()/1000)]}

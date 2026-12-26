@@ -1,7 +1,6 @@
 // Canonical technical role endpoint. No raw key, verifier or file ID in output.
-import {technicalGuard,technicalBindings,technicalAllowed,technicalLabel} from "./monitor.js";
+import {driveRosterBounds as bounds,technicalGuard,technicalBindings,technicalAllowed,technicalLabel} from "./monitor.js";
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{'content-type':'application/json;charset=utf-8','cache-control':'private, no-store','x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
-const bounds=()=>[new Date(Date.now()-70*60000).toISOString(),new Date(Date.now()+5000).toISOString()];
 const fresh="EXISTS(SELECT 1 FROM workspace WHERE id='drive_roster' AND julianday(updated) BETWEEN julianday(?) AND julianday(?))";
 
 const active="p.active=1 AND (SELECT COUNT(*) FROM drive_profiles q WHERE q.active=1 AND lower(q.email)=lower(p.email))=1";

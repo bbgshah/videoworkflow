@@ -1,6 +1,7 @@
 """Local provider adapters are explicitly configured by the operator, never by reports."""
 
 import json
+import math
 from pathlib import Path
 import shutil
 import subprocess
@@ -82,6 +83,13 @@ def check_health(run, probe, *, kinds=None):
     return rows
 
 
+def available_units(value):
+    """Require real finite positive provider execution units, not token estimates."""
+    return type(value) in (int, float) and value > 0 and (
+        type(value) is int or math.isfinite(value)
+    )
+
+
 def discover(profile):
     rows = adapter(profile, "capabilities", {"action": "probe"})
     return [
@@ -90,7 +98,7 @@ def discover(profile):
         if r.get("connected") is True
         and r.get("authorized") is True
         and 0 <= (now() - instant(r["at"])).total_seconds() <= 300
-        and r.get("remaining", 0) > 0
+        and available_units(r.get("remaining"))
         and type(r.get("cost_usd")) in (int, float)
         and r["cost_usd"] == 0
     ]
@@ -121,6 +129,7 @@ def preflight(run, sid, profile, providers, health, directory):
         for p in providers
         if s["id"] in p["steps"]
         and set(cfg.get("tools", [])) <= set(p["tools"])
+        and available_units(p.get("remaining"))
         and p["remaining"] >= cfg.get("units", 1)
     ]
     matching = [

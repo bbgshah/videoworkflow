@@ -5,14 +5,10 @@
 Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-quality-check. Nothing else is yours.
 
 ## Every time
-1. For a fresh install start with [README.md](../README.md#fresh-install). Follow [AGENTS.md](../AGENTS.md). Read the common instructions here and only your current format and step, including inherited defaults.
-2. For standalone video analysis use [Reference studies](../AGENTS.md#reference-studies) through verification on main. Report the IDs and commit. For installation alone use the installation reply.
-3. Follow [Production runs](../AGENTS.md#production-runs) for fresh state, owner overrides, claims, evidence and gates. A recorded cover supersedes these defaults.
-4. Use the [live runner](../docs/production-tools.md#live-work) with a configured transport. Otherwise use [step packets](../docs/mcp.md#step-packets) and the same mandatory fresh reads.
-5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Muse`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
-6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
-7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
-**"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
+1. Follow [AGENTS.md](../AGENTS.md); read only the common/current format and step (inherited Short defaults). Fresh install: [README.md](../README.md#fresh-install); standalone study: [Reference studies](../AGENTS.md#reference-studies).
+2. [Production rules](../AGENTS.md#production-runs): fresh state, assignment/cover, approvals, evidence and gates. Use the [live runner](../docs/production-tools.md#live-work) or [step packets](../docs/mcp.md#step-packets). Never work another agent's step.
+3. After gates, claim: `workflow.py claim --run <run> --step <step> --agent Muse`. Verify SHA-checked state writes; complete with the same flags and `--report <file>`; verify, hand off and stop.
+4. Only assigned outputs and packet-required files/skills. Use the pinned creative brief and role handoff; older runs follow live gates. [How to talk](../AGENTS.md#how-to-talk): approvals, blockers, check/continue, handoffs.
 
 ## Your setup (only yours)
 - Share production output files through Google Drive: upload with the Composio Drive connector and share as "Anyone with the link: Viewer".
@@ -23,9 +19,6 @@ Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-qu
 - Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`.
 
 New run: only you start clip runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Muse`.
-For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
-Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
-Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
 In 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write. For v4 include --expect-revision with the exact owner-reviewed revision. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.
 

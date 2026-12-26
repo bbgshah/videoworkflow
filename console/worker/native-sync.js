@@ -1,4 +1,5 @@
 import {MONITOR_QUEUE_GUARD,monitorSessionBindings} from './monitor.js';
+import {projectRunCreative} from './creative-projection.js';
 // Independent, read-only source reconciliation. No arbitrary tool execution or browser credentials.
 // Only explicit owner-scoped Composio credentials stored as Worker secrets enable these sources.
 const accountID=env=>typeof env.CLOUDFLARE_ACCOUNT_ID==='string'&&/^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID)?env.CLOUDFLARE_ACCOUNT_ID:null;
@@ -50,8 +51,9 @@ function checkedTree(value,sha){
  return value.tree;
 }
 async function matchesNativeEvidence(source,old,sha){
- if(source?.sha!==sha||source.nativeEvidence?.schema!==1||!gitSHA(source.nativeEvidence.runsTree)||typeof source.nativeEvidence.projectionSha256!=='string'||!/^[a-f0-9]{64}$/.test(source.nativeEvidence.projectionSha256)||!Array.isArray(source.runs)||!Array.isArray(old?.runs)||old.runs.length!==source.runs.length||source.runs.length>15)return false;
+ if(source?.sha!==sha||source.nativeEvidence?.schema!==1||source.nativeEvidence.creativeProjection!==1||!gitSHA(source.nativeEvidence.runsTree)||typeof source.nativeEvidence.projectionSha256!=='string'||!/^[a-f0-9]{64}$/.test(source.nativeEvidence.projectionSha256)||!Array.isArray(source.runs)||!Array.isArray(old?.runs)||old.runs.length!==source.runs.length||source.runs.length>15)return false;
  if(new Set(source.runs.map(x=>x?.run)).size!==source.runs.length||new Set(old.runs.map(x=>x?.run)).size!==old.runs.length)return false;
+ try{if(JSON.stringify(old.runs.map(projectRunCreative))!==JSON.stringify(old.runs))return false}catch{return false}
  return old.runs.every(r=>r&&validRunID(r.run)&&Number.isSafeInteger(r.revision)&&r.revision>0&&source.runs.some(x=>x?.run===r.run&&x.revision===r.revision))&&await projectionDigest(old.runs)===source.nativeEvidence.projectionSha256;
 }
 export async function githubReconcile(db,snapshot,fetcher=fetch){
@@ -92,8 +94,9 @@ export async function githubReconcile(db,snapshot,fetcher=fetch){
    if(data.runs.length!==runs.length||new Set(data.runs.map(x=>x.run)).size!==runs.length)throw Error('Incomplete immutable GitHub state');
   }
  }
+ data.runs=data.runs.map(projectRunCreative);
  data.githubHead=sha;data.observedAt=observedAt;
- data.nativeEvidence={schema:1,runsTree,projectionSha256:cached?oldSource.nativeEvidence.projectionSha256:await projectionDigest(data.runs)};
+ data.nativeEvidence={schema:1,creativeProjection:1,runsTree,projectionSha256:cached?oldSource.nativeEvidence.projectionSha256:await projectionDigest(data.runs)};
  data.syncNote='Cloudflare native GitHub reconciliation · '+sha.slice(0,8)+(data.runs.length?'':' · no active runs')+(cached?' · immutable cache reused':'');
  return data;
 }

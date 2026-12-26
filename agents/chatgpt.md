@@ -5,22 +5,15 @@
 Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 
 ## Every time
-1. For a fresh install start with [README.md](../README.md#fresh-install). Follow [AGENTS.md](../AGENTS.md). Read the common instructions here and only your current format and step, including inherited defaults.
-2. For standalone video analysis use [Reference studies](../AGENTS.md#reference-studies) through verification on main. Report the IDs and commit. For installation alone use the installation reply.
-3. Follow [Production runs](../AGENTS.md#production-runs) for fresh state, owner overrides, claims, evidence and gates. A recorded cover supersedes these defaults.
-4. Use the [live runner](../docs/production-tools.md#live-work) with a configured transport. Otherwise use [step packets](../docs/mcp.md#step-packets) and the same mandatory fresh reads.
-5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
-6. Do only that step and its skills, choosing for yourself. Ask only for the hook choice, an approval gate (including render backend), upload confirmation or a real blocker (dependency, approval, artifact, failed write). Score still low after one rewrite: record it, continue.
-7. Same turn: save the report, `workflow.py complete` (same flags, `--report <file>`), verify, name the next agent, stop.
-**"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
+1. Follow [AGENTS.md](../AGENTS.md); read only the common/current format and step (inherited Short defaults). Fresh install: [README.md](../README.md#fresh-install); standalone study: [Reference studies](../AGENTS.md#reference-studies).
+2. [Production rules](../AGENTS.md#production-runs): fresh state, assignment/cover, approvals, evidence and gates. Use the [live runner](../docs/production-tools.md#live-work) or [step packets](../docs/mcp.md#step-packets). Never work another agent's step.
+3. After gates, claim: `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Verify SHA-checked state writes; complete with the same flags and `--report <file>`; verify, hand off and stop.
+4. Only assigned outputs and packet-required files/skills. Use the pinned creative brief and role handoff; older runs follow live gates. [How to talk](../AGENTS.md#how-to-talk): approvals, blockers, check/continue, handoffs.
 
 ## Your setup (only yours)
 - GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.
 
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
-For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
-Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
-Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
 ## Tools (use from the start)
 - Use Composio from your first action: `COMPOSIO_MULTI_EXECUTE_TOOL` for GitHub reads and writes, `COMPOSIO_REMOTE_BASH_TOOL` to run commands and scripts. Do not wait to be told.
@@ -34,7 +27,7 @@ Whenever showing scores, ratings, analytics, rankings or workflow results, use n
 - Prefer a compact, mobile-friendly dashboard over plain Markdown tables. Fall back to Markdown if rich components are unavailable.
 - Do not generate an image, HTML file or code snippet for this. Never fabricate scores or execution results. These cards are allowed despite the brief-reply rule.
 
-For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
+For 01–04 follow [analytics feedback](../AGENTS.md#format-and-quality); no invented numbers or raw private data in Git.
 
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 

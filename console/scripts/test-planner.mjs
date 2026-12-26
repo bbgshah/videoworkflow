@@ -22,6 +22,18 @@ const look={id:'one',family:'one',name:'private',archived:false,version:1,contro
 const versioned={...body,profile:'workspace',drafts:{library:{versions:[look],favorite:'one'},fields:{},reviewFields:{}}};
 assert.equal((await call('POST',versioned)).status,200);
 assert.equal((await call('POST',versioned)).status,409);
+for(const [key,mutate] of [
+ ['library extra',d=>d.library.source='https://example.test/'],
+ ['version extra',d=>d.library.versions[0].media='https://example.test/video'],
+ ['controls extra',d=>d.library.versions[0].controls.reference='https://example.test/'],
+ ['preset extra',d=>d.library.versions[0].controls.presets.other='style-1234567812345678'],
+ ['coerced preset',d=>d.library.versions[0].controls.presets.style=['style-1234567812345678']],
+ ['coerced caption',d=>d.library.versions[0].controls.captionPreset=['brand']],
+ ['missing family',d=>delete d.library.versions[0].family],
+ ['missing favorite',d=>delete d.library.favorite],
+ ['review field data',d=>d.reviewFields.extra='private local field']
+]){const drafts=structuredClone(versioned.drafts);mutate(drafts);assert.equal((await call('POST',{...versioned,expectedRevision:1,drafts})).status,400,key);}
+const unchangedLibrary=await(await call('GET',undefined,'workspace')).json();assert.equal(unchangedLibrary.revision,1);assert.deepEqual(unchangedLibrary.drafts,versioned.drafts);
 look.archived=true;
 assert.equal((await call('POST',{...versioned,expectedRevision:1})).status,400);
 console.log('PASS: owner planner draft CAS, scope isolation, explicit consent, bounded inputs and stale write rejection.');
