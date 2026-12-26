@@ -148,6 +148,57 @@ class LiveTests(Sandbox):
             ["runs/demo/artifacts.json", "runs/demo/state.json"],
         )
 
+        calls.clear()
+        self.assertFalse(session.brief("demo")["readiness_checked"])
+        self.assertFalse(any(slug == "GITHUB_GET_A_TREE" for call in calls for slug, _ in call))
+        self.assertEqual([args["path"] for call in calls for _, args in call if "path" in args],
+                         ["runs/demo/state.json", "runs/demo/artifacts.json"])
+
+    def test_brief_status_live_and_no_reports(self):
+        with patch.object(self.session.source, "tree", side_effect=AssertionError("no listing")):
+            first = self.session.brief("demo")
+            self.run_cmd("claim", "--step", "01", "--agent", "Gemini")
+            self.commit()
+            second = self.session.brief("demo")
+        self.assertGreater(second["revision"], first["revision"])
+        self.assertEqual(second["steps"]["01-research"], "claimed")
+        self.assertNotIn("ready", second)
+        self.assertNotIn("approvals", second)
+
+    def test_preflight_reuses_one_snapshot_and_checks_freshness(self):
+        def moved(run, step):
+            (self.root / "note").write_text("parallel update")
+            self.commit()
+            return {}
+        with self.assertRaisesRegex(ValueError, "main changed"):
+            self.session.prepare("demo", "01", "Gemini", preflight=moved)
+        wf.jdump(self.j.dir / "profile.json", dict(channel="default", repo=str(self.root), workers=[]))
+        reads = []
+        raw = Git.read
+        def trace(git, head, paths):
+            reads.extend(paths)
+            return raw(git, head, paths)
+        with patch.object(Git, "read", trace):
+            result = execute(parser().parse_args([
+                "--home", str(self.j.dir.parent), "prepare", "--run", "demo", "--step", "01",
+                "--agent", "Gemini"]))
+        self.assertIn("preflight", result)
+        self.assertEqual(reads.count("runs/demo/state.json"), 1)
+        self.assertEqual(reads.count("runs/demo/artifacts.json"), 1)
+        self.assertNotIn("roles/10-package.md", reads)
+        self.assertNotIn("skills/clip/SKILL.md", reads)
+        self.assertNotIn("docs/production-reference.md", reads)
+
+    def test_preflight_probes_only_needed_artifacts(self):
+        run = self.run_state()
+        run.arts["artifacts"] = [dict(id=k,type=k) for k in ("thumbnail","narration")]
+        seen = []
+        def probe(a):
+            seen.append(a["id"])
+            return {}
+        operations.check_health(run, probe, kinds=["thumbnail"])
+        self.assertEqual(seen, ["thumbnail"])
+
     def test_checkpoint(self):
         wf.jdump(self.j.dir / "profile.json", dict(channel="default", repo=str(self.root)))
         self.run_cmd("claim", "--step", "01", "--agent", "Gemini")

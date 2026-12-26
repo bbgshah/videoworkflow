@@ -4,7 +4,7 @@
 
 Follow owner instructions, privacy and approval rules. Start with one task. Expand only for a direct dependency, missing evidence or a requested cross-project review.
 
-- **Production** — use the run rules below, your card and one live step. To locate work, check run names and candidate states only.
+- **Production** — use the run rules below, your card and one live step. To locate work, check run names and candidate states only. For progress alone use `status --brief` when configured. For readiness or action verify the live evidence.
 - **Skill changes** — start at `skills/<name>/SKILL.md`. Open only relevant code, references, callers and tests. Skip run data unless reproducing a specific issue.
 - **Code or docs** — start in the target area with local instructions and focused tests. For console work use `console/README.md`. For assignments or cards use `workflow.json` and `scripts/cards.py`, then regenerate and check cards. Maintenance never claims a step.
 - **Installation** — use [Fresh install](README.md#fresh-install), this policy and your own card. The [directory](README.md#resource-directory) is for lookup.

@@ -59,6 +59,8 @@ def parser():
             "checkpoint",
         ):
             c.add_argument("--input", required=True, type=Path)
+        if name == "status":
+            c.add_argument("--brief", action="store_true", help="recorded progress only, no readiness checks")
         if name == "prepare":
             c.add_argument("--known-policy")
             c.add_argument("--budget", type=int)
@@ -173,28 +175,26 @@ def execute(a):
         for name in [a.run] if a.run else cfg.get("runs", []):
             result[name] = operations.dispatch(session, j, cfg, name, execute=True)
         return result
+    if t == "status" and a.brief:
+        return session.brief(a.run)
     if t == "prepare":
+        def check_step(current, step):
+            def probe(item):
+                return operations.adapter(cfg, "artifact", {"run": a.run, "artifact": item})
+
+            health = operations.check_health(current, probe, kinds=step.get("needs", []))
+            return operations.preflight(current, a.step, cfg, operations.discover(cfg), health, j.dir)
+
+        connected = "workers" in cfg or "capabilities" in cfg.get("adapters", {})
         start = time.monotonic()
         run = session.prepare(
             a.run,
             a.step,
             a.agent,
             known=a.known_policy,
+            preflight=check_step if connected else None,
             budget=a.budget or cfg.get("budgets", {}).get(a.step, 6000),
         )
-        if "workers" in cfg or "capabilities" in cfg.get("adapters", {}):
-            with session.snapshot(a.run, a.step) as current:
-                if current.head != run["head"]:
-                    raise ValueError("refresh before preflight")
-                health = operations.check_health(
-                    current,
-                    lambda item: operations.adapter(
-                        cfg, "artifact", {"run": a.run, "artifact": item}
-                    ),
-                )
-                run["preflight"] = operations.preflight(
-                    current, a.step, cfg, operations.discover(cfg), health, j.dir
-                )
         j.add(
             "usage",
             dict(
@@ -246,7 +246,7 @@ def execute(a):
             data.get("output"),
             data.get("audio"),
         )
-    with session.snapshot(a.run) as run:
+    with session.snapshot(a.run, a.step if t == "preflight" else None) as run:
         if t == "reserve-upload":
             s = run.step("12")
             wf.check_agent(s, a.agent)
@@ -291,7 +291,8 @@ def execute(a):
                     return row
             raise ValueError("no intact checkpoint for current claim and revision")
         health = operations.check_health(
-            run, lambda item: operations.adapter(cfg, "artifact", {"run": a.run, "artifact": item})
+            run, lambda item: operations.adapter(cfg, "artifact", {"run": a.run, "artifact": item}),
+            kinds=None if t == "health" else run.step(a.step).get("needs", []),
         )
         if t == "health":
             return health

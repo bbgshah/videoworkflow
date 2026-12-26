@@ -19,7 +19,7 @@ Upload or Both: ask publish now, schedule (date, time, time zone) or private; an
 
 ## Upload
 - Use the exact video from the Google Drive link, the chosen title, description and thumbnail, plus the music credit.
-- With a configured [live runner](../docs/production-tools.md#live-work), reserve the verified upload once in the shared channel journal immediately before sending. Reconcile any existing reservation with the actual channel before proceeding.
+- With a configured [live runner](../docs/production-reference.md#live-work), reserve the verified upload once in the shared channel journal immediately before sending. Reconcile any existing reservation with the actual channel before proceeding.
 - Upload once. On error or an unclear result, check the channel before any retry.
 - If the connector is missing, the upload fails or the video is locked private, block the step, say why and give the video link for manual upload.
 - Never edit, delete or re-upload other videos.

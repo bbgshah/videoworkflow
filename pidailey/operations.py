@@ -58,9 +58,11 @@ def adapter(profile, name, request):
     return data["result"]
 
 
-def check_health(run, probe):
+def check_health(run, probe, *, kinds=None):
     rows = []
     for a in run.arts["artifacts"]:
+        if kinds is not None and a["type"] not in kinds:
+            continue
         obs = {}
         try:
             obs = probe(a)
@@ -184,11 +186,13 @@ def dispatch(session, journal, profile, name, execute=False):
     with session.snapshot(name) as run:
         if timeline(run)["changed"]:
             raise ValueError("modified evidence, review impact")
+        ready = run.available()
         health = check_health(
-            run, lambda a: adapter(profile, "artifact", {"run": name, "artifact": a})
+            run, lambda a: adapter(profile, "artifact", {"run": name, "artifact": a}),
+            kinds={kind for step in ready for kind in step.get("needs", [])},
         )
         results = []
-        for s in run.available():
+        for s in ready:
             sid = s["id"]
             check = preflight(run, sid, profile, providers, health, journal.dir)
             result = dict(step=sid, agent=s["agent"], **check)

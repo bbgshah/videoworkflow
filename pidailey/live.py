@@ -4,6 +4,7 @@ import base64
 import contextlib
 import hashlib
 import io
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -57,6 +58,20 @@ class Git:
         if head != self.git("rev-parse", "refs/pidailey/current").decode().strip():
             raise ValueError("main changed during operation, refresh")
         return head
+
+    def metadata(self, head, paths):
+        entries = self.git("ls-tree", "-z", head, "--", *paths)
+        blobs = {}
+        for item in entries.split(b"\0"):
+            if item:
+                meta, name = item.split(b"\t", 1)
+                mode, kind, sha = meta.split()
+                if mode != b"100644" or kind != b"blob":
+                    raise ValueError("invalid metadata file")
+                blobs[name.decode()] = sha.decode()
+        if set(blobs) != set(paths):
+            raise ValueError("missing live metadata")
+        return self.read(head, blobs)
 
     def tree(self, head, run):
         raw = self.git(
@@ -164,7 +179,13 @@ class Composio:
                 if item["path"] != name or item["encoding"] != "base64":
                     raise ValueError("unexpected response")
                 result[name] = base64.b64decode(item["content"])
+                if item.get("sha") and git_blob(result[name]) != item["sha"]:
+                    raise ValueError("metadata blob mismatch")
         return result
+
+
+    def metadata(self, head, paths):
+        return self.read(head, paths)
 
 
 class Session:
@@ -172,6 +193,19 @@ class Session:
         self.source = source
         self.cache = Path(cache)
         self.cache.mkdir(mode=0o700, parents=True, exist_ok=True)
+
+    def brief(self, name):
+        """Recorded progress only. No dependency or approval evaluation."""
+        prefix = "runs/" + safe(name) + "/"
+        head = self.source.refresh()
+        paths = [prefix + "state.json", prefix + "artifacts.json"]
+        data = self.source.metadata(head, paths)
+        state, registry = (json.loads(data[p]) for p in paths)
+        if state.get("run") != name or self.source.current() != head:
+            raise ValueError("live metadata changed or mismatched")
+        return dict(run=name, head=head, revision=state["revision"], readiness_checked=False,
+                    steps={k: v["state"] for k, v in state["steps"].items()},
+                    registered_artifacts=len(registry["artifacts"]))
 
     @contextlib.contextmanager
     def snapshot(self, name, step=None, *, all_reports=False):
@@ -248,7 +282,7 @@ class Session:
             run.tree = tree
             yield run
 
-    def prepare(self, name, step, agent, **kwargs):
+    def prepare(self, name, step, agent, *, preflight=None, **kwargs):
         with self.snapshot(name, step) as run:
             s = run.step(step)
             wf.check_agent(s, agent)
@@ -264,7 +298,12 @@ class Session:
                     )
                 ):
                     raise ValueError("changed input: " + key)
-            return dict(head=run.head, blockers=run.blockers(s), **packet(run, step, **kwargs))
+            result = dict(head=run.head, blockers=run.blockers(s), **packet(run, step, **kwargs))
+            if preflight is not None:
+                result["preflight"] = preflight(run, s)
+                if self.source.current() != run.head:
+                    raise ValueError("main changed during preflight, refresh")
+            return result
 
     def transact(self, name, step, agent, revision, expected_head, *, report=None, artifacts=()):
         """Claim or atomically complete a claimed step. Never manufacture approvals."""
