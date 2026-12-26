@@ -6,6 +6,7 @@ from secrets import token_urlsafe
 import json
 from scripts import workflow as wf, blueprint, cards
 from .operations import timeline
+from codevideo.library import listing
 from .store import now
 from .packets import changes
 
@@ -82,7 +83,10 @@ def dashboard(journal, session, name):
         hypotheses=journal.rows("experiment"),
         decisions=journal.rows("decision")[-20:],
         styles=journal.rows("style"),
-        graph={s["id"]: s["deps"] for s in wf.jload(ROOT / "workflow.json")["steps"]},
+        catalog=listing(ROOT),
+        library=journal.library(),
+        performance=journal.style_report(),
+        graph=blueprint.graph(wf.jload(ROOT / "workflow.json")),
     )
 
 
@@ -129,6 +133,8 @@ def server(journal, session, name, port=0):
                     )
             if self.path == "/" + key + "/":
                 page = Path(__file__).with_name("desk.html").read_text().replace("__NONCE__", key)
+                script = (ROOT / "console/worker/style-library.js").read_text()
+                page = page.replace("__LIBRARY__", script.replace("export function", "function"))
                 return self.reply(200, page, "text/html")
             self.reply(404, {})
 
@@ -147,10 +153,27 @@ def server(journal, session, name, port=0):
                 if self.path.endswith("/validate"):
                     result = proposal(data)
                     return self.reply(200, {k: result[k] for k in ("digest", "changes")})
+                if self.path.endswith("/library"):
+                    model = data["library"]
+                    versions = model["versions"]
+                    if not isinstance(versions, list) or len(versions) > 60:
+                        raise ValueError("Maximum 60 versions")
+                    ids = set()
+                    for item in versions:
+                        if not item["name"].strip() or len(item["name"]) > 70 or item["id"] in ids:
+                            raise ValueError("Invalid version")
+                        ids.add(item["id"])
+                        if not item.get("archived"):
+                            wf.direction(ROOT, "saved", item["controls"])
+                    if model.get("favorite") and not any(
+                        v["id"] == model["favorite"] and not v.get("archived") for v in versions
+                    ):
+                        raise ValueError("Default must be active")
+                    return self.reply(200, journal.save_library(model, data["revision"]))
                 if self.path.endswith("/note"):
                     journal.add("script_review", data)
                     return self.reply(200, {"saved": True})
-            except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            except (wf.Err, ValueError, TypeError, KeyError, AttributeError) as exc:
                 return self.reply(400, {"error": str(exc)})
             self.reply(404, {})
 

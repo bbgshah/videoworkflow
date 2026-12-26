@@ -57,7 +57,7 @@ class Sandbox(unittest.TestCase):
 class LiveTests(Sandbox):
     def setUp(self):
         super().setUp()
-        self.run_cmd("init", "--agent", "Gemini")
+        self.run_cmd("init", "--agent", "Gemini", "--direction", "default")
         self.remote = self.home / "main.git"
         self.git("init", "-b", "main")
         self.git("config", "user.email", "test@example.invalid")
@@ -515,7 +515,7 @@ class LaneSimulation(Sandbox):
 
     def simulate(self, fmt):
         clip = fmt == "clip"
-        self.run_cmd("init", "--format", fmt, "--agent", "Muse" if clip else "Gemini")
+        self.run_cmd("init", "--format", fmt, "--agent", "Muse" if clip else "Gemini", *([] if clip else ["--direction", "default"]))
         wav = self.home / "tone.wav"
         video = self.home / "synthetic.mp4"
         thumb = self.home / "thumb.svg"
@@ -578,6 +578,7 @@ class LaneSimulation(Sandbox):
             if sid == "06-art":
                 plan = wf.jload(ROOT / "codevideo/examples/plan.json")
                 plan["format"] = fmt
+                plan.update(wf.plan_controls(run.state["creative"]), character="Scout", environment="Harbor")
                 (run.dir / "art").mkdir()
                 wf.jdump(run.dir / "art/plan.json", plan)
             for kind in step.get("produces", []):
@@ -596,8 +597,124 @@ class LaneSimulation(Sandbox):
                 )
                 self.run_cmd("artifact", "verify", *args, "--path", str(f))
             (run.dir / step["report"]).write_text(
-                "Simulation only\nVerdict: PASS\n## Handoff\n- test"
+                "Simulation only\nVerdict: PASS\nStyle review: PASS\nStyle evidence: 0s simulated review\n## Handoff\n- Character: Scout\n- Environment: Harbor\n- Audience: Curious viewers\n- Hook: Why?\n- Emotion: Surprise\n- Voice: Measured\n- Promise: Journey"
             )
             self.run_cmd("complete", *flags)
         self.assertEqual(self.run_state().st("12-upload")["state"], "done")
         self.assertEqual(wf.validate(self.root), ([], []))
+class CreativeFlow(Sandbox):
+    def test_no_implicit_direction(self):
+        with contextlib.redirect_stderr(io.StringIO()) as err:
+            rc = wf.main(["--root", str(self.root), "init", "--run", "demo", "--agent", "Gemini"])
+        self.assertEqual(rc, 2)
+        self.assertIn("Do you have a reference video?", err.getvalue())
+        self.assertFalse((self.root / "runs/demo").exists())
+
+    def test_reference_first_and_shared_brief(self):
+        self.run_cmd("init", "--format", "video", "--agent", "Gemini",
+                     "--reference", "https://youtu.be/abcdefghijk?si=drop")
+        run = self.run_state()
+        self.assertEqual([s["id"] for s in run.available()], ["05-reference"])
+        self.assertIn("dependency 05-reference not done", run.blockers(run.step("01")))
+        self.assertFalse(run.step("05")["gate"])
+        self.assertNotIn("si=", run.state["reference"])
+        self.run_cmd("claim", "--agent", "Muse", "--step", "05")
+        ids = wf.jload(self.root / "codevideo/presets/index.json")["defaults"]
+        receipt = f"- Codevideo {'a'*40} {ids['motion']} {ids['style']}"
+        (run.dir / "05-reference.md").write_text(
+            "## Handoff\n- Look: Backlit harbor\n- Decision: Rim light | Reason: clarity\n" + receipt)
+        self.run_cmd("complete", "--agent", "Muse", "--step", "05")
+        run = self.run_state()
+        self.assertEqual([s["id"] for s in run.available()], ["01-research"])
+        self.assertEqual(run.state["creative"]["presets"], ids)
+        self.assertIn("Rim light", packets.packet(run, "01")["packet"])
+        self.assertIn("Backlit harbor", packets.packet(run, "03")["packet"])
+        self.assertIn("03-script", packets.impact(run, ["05"])["steps"])
+        self.run_cmd("recover", "--step", "05", "--owner-authorized", "--quote", "redo",
+                     "--reason", "incorrect analysis", "--expect-revision", str(run.state["revision"]))
+        self.assertNotIn("Backlit harbor", wf.creative_brief(self.run_state()))
+        self.assertEqual(self.run_state().state["creative"], {"mode": "reference"})
+
+    def test_original_and_waiver(self):
+        self.assertEqual(wf.direction(self.root, "original")["captionPreset"], "brand")
+        self.run_cmd("init", "--agent", "Gemini", "--reference", "https://youtu.be/abcdefghijk")
+        self.run_cmd("skip-reference", "--owner-authorized", "--quote", "skip",
+                     "--reason", "access", "--expect-revision", str(self.run_state().state["revision"]))
+        run = self.run_state()
+        self.assertEqual(run.state["creative"]["mode"], "default")
+        self.assertEqual(run.available()[0]["id"], "01-research")
+
+    def test_independent_caption_archive_and_retained_run(self):
+        from codevideo import library, learn
+        controls = dict(palette=["#112233", "#F0F0F0"],
+                        captionEstimate=dict(baseline=.79, letterHeight=.03))
+        ids, updates = learn.prepare(self.root, {"style": controls}, 12)
+        learn.install(self.root, updates)
+        donor = ids["style"]
+        selection = dict(presets=library.listing(self.root)["defaults"], captionPreset=donor,
+                         name="private name", palette=["#000000", "#FFFFFF"])
+        path = self.home / "pick.json"
+        wf.jdump(path, selection)
+        self.run_cmd("init", "--agent", "Gemini", "--direction", "saved", "--selection", str(path))
+        run = self.run_state()
+        self.assertNotIn("private name", wf.creative_brief(run))
+        self.assertEqual(run.state["creative"]["caption"]["baseline"], .79)
+        library.change(self.root, "archive", donor, donor)
+        self.assertNotIn(donor, library.listing(self.root)["entries"])
+        self.assertEqual(wf.codevideo_pair(run), selection["presets"])
+        with self.assertRaisesRegex(wf.Err, "archived"):
+            wf.direction(self.root, "saved", selection)
+        with self.assertRaisesRegex(ValueError, "Retained usage"):
+            library.change(self.root, "delete", donor, donor)
+        key = selection["presets"]["motion"]
+        with self.assertRaises(ValueError):
+            library.change(self.root, "archive", key, key)
+        library.change(self.root, "restore", donor, donor)
+        self.assertIn(donor, library.listing(self.root)["entries"])
+
+    def test_private_versions_and_measured_outcomes(self):
+        self.j.save_library({"favorite": "", "versions": []}, 0)
+        with self.assertRaises(ValueError):
+            self.j.save_library({}, 0)
+        c = wf.plan_controls(wf.direction(self.root, "default"))
+        self.j.add("publication", dict(published=now().isoformat(), video="v", controls=c))
+        for hours, value in ((24, 49), (24, 62), (168, 67)):
+            self.j.add("metric", dict(video="v", kind="retention", hours=hours, score=99,
+                                      observed=True, at=now().isoformat(), sample=10,
+                                      outcome=value, source="fixture"))
+        group, = self.j.style_report()
+        self.assertEqual(group["uploads"], 1)
+        self.assertEqual(group["metrics"]["retention · 24h"], dict(meanPct=62, videos=1))
+        self.assertEqual(group["metrics"]["retention · 168h"]["meanPct"], 67)
+
+    def test_handoff_ownership(self):
+        with self.assertRaisesRegex(wf.Err, "Hook"):
+            wf.decisions("02-hooks", "## Handoff\n- Audience: families\n")
+        fields = wf.decisions("10-package", "## Handoff\n- Hook: wrong\n- Promise: a reveal\n")
+        self.assertEqual(fields, {"Promise": "a reveal"})
+
+    def test_measured_style_from_decoded_frames(self):
+        import hashlib
+        from codevideo.analysis.extract import extract
+        try:
+            import cv2  # noqa: F401
+        except ImportError:
+            self.skipTest("Optional learning environment required")
+        video = self.home / "motion.mp4"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i",
+                        "testsrc2=size=320x180:duration=2:rate=12", "-c:v", "libx264",
+                        str(video)], check=True)
+        report = dict(schema="rea_video.breakdown.v1", source=dict(
+            width=320, height=180, fps=12, duration=2,
+            sha256_head=hashlib.sha256(video.read_bytes()).hexdigest()),
+            shots=[dict(start=0, end=1), dict(start=1, end=2)])
+        recipes, count = extract(video, report, "both")
+        self.assertEqual(count, 24)
+        metrics = recipes["style"]["composition"]
+        self.assertEqual(set(metrics), {"luma","contrast","saturation","edgeDensity","edgeX","edgeY"})
+        self.assertTrue(all(0 < v < 1 for v in metrics.values()))
+        check = wf.style_check(video, 2, dict(palette=recipes["style"]["palette"],
+                                             composition=metrics, beatSeconds=1))
+        self.assertEqual(check["samples"], 8)
+        self.assertAlmostEqual(check["luma"], metrics["luma"], delta=.1)
+        self.assertGreater(check["meanFrameChange"], 0)

@@ -59,6 +59,8 @@ def parser():
             "checkpoint",
         ):
             c.add_argument("--input", required=True, type=Path)
+        if name == "record":
+            c.add_argument("--run", help="Bind a publication to the verified upload's visual controls")
         if name == "status":
             c.add_argument("--brief", action="store_true", help="recorded progress only, no readiness checks")
         if name == "prepare":
@@ -102,7 +104,9 @@ def execute(a):
     if cfg.get("channel") != a.channel:
         raise ValueError("channel mismatch")
     t = a.task
-    if t == "record":
+    if t == "record" and a.run and a.kind != "publication":
+        raise ValueError("--run only applies to publication records")
+    if t == "record" and not a.run:
         if a.kind == "style" and (
             not data.get("name")
             or not data.get("controls")
@@ -116,6 +120,7 @@ def execute(a):
             return j.rows(a.entries)
         return dict(
             usage=j.stats(),
+            styles=j.style_report(),
             experiments=j.experiments(),
             due=list(j.due()),
             unresolved=[r[0] for r in j.db.execute("SELECT id FROM jobs WHERE status='started'")],
@@ -162,6 +167,15 @@ def execute(a):
             check_runs = {requested} if requested else set(cfg.get("runs", []))
             if check_runs.intersection(other_cfg.get("runs", [])):
                 raise ValueError("run belongs to another channel")
+    if t == "record":
+        with session.snapshot(a.run) as run:
+            if run.st("12-upload")["state"] != "done" or not run.gate_approved(run.step("12")):
+                raise ValueError("Require a completed upload with current final approval")
+            data["run"] = a.run
+            if run.state.get("creative"):
+                data["controls"] = wf.plan_controls(run.state["creative"])
+            j.add("publication", data)
+            return {"recorded": "publication"}
     if t == "desk":
         with desk.server(j, session, a.run, a.port) as http:
             print(http.url, flush=True)
@@ -234,6 +248,9 @@ def execute(a):
                     raise ValueError("requires a current, approved, claimed render")
                 if run.state.get("render_backend", "internal") != cfg.get("backend"):
                     raise ValueError("use the selected backend")
+                if run.state.get("creative"):
+                    cfg["creative"] = run.state["creative"]
+                    cfg["art_plan_digest"] = wf.file_sha256(run.dir / "art/plan.json")
                 return run.state["format"]
 
         fmt = check()

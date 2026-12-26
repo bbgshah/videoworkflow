@@ -4,7 +4,7 @@
 
 ## Agent procedure
 
-1. Any of the four agents handles a standalone study without starting a production run. If this is a production reference, the assigned 05 agent works after topic approval alongside script development. Preserve the existing run gates.
+1. Any of the four agents handles a standalone study without starting a production run. If this is a production reference, the assigned 05 agent works before 01 on new productions. Preserve the existing run gates.
 2. Use an up-to-date `pidailey/videoworkflow` checkout from main and an authorized local video. Obtain supplied links only where permitted. If access fails, report the blocker. Never reconstruct motion from thumbnails. Keep footage, audio, raw reports, OCR, names and source metadata in private scratch outside the checkout. Clean up temporary files under the reference policy.
 3. Run the command below. It tests motion and style together by default. A narrower standalone request can use `--kind motion` or `--kind style` through the same process. Production 05 always requires both. Review the real frames and summarize limitations using the [visual research guide](../README.md#visual-research).
 4. Return the IDs and verified GitHub revision. If a tool, render, catalog or publication check fails, report exactly what is missing. Do not label a pending bundle or unverified write as saved. In production follow the existing blocker or owner waiver procedure.
@@ -44,7 +44,7 @@ Under the final `## Handoff` section of the 05 report include the exact `handoff
 - Codevideo <commit> <motion-id> <style-id>
 ```
 
-The publishing agent verifies the remote. The offline controller checks receipt format, the fetched catalog and the record hashes. It rejects incomplete handoffs. Document observed principles, uncertainties and original assets separately. No supplied reference or an owner waiver skips analysis and uses the existing default pair.
+The publishing agent verifies the remote. The offline controller checks receipt format, the fetched catalog and the record hashes. It rejects incomplete handoffs. Document observed principles, uncertainties and original assets separately. A waiver before research falls back to pinned defaults. Record the reason and exact owner words.
 
 ## What is learned
 
@@ -59,7 +59,7 @@ Each ID identifies the exact normalized JSON controls. Identical controls reuse 
 
 ## Reuse
 
-Step 06 pins both IDs from the live task packet in `art/plan.json`. Steps 08 and 09 require the same IDs and format. With a reference, use the verified pair for that run. Otherwise use the catalog defaults below. These derive from the owner’s original motion study. New additions never overwrite the defaults or change another project’s style.
+Step 06 pins both IDs from the live task packet in `art/plan.json`. Steps 08 and 09 require the same IDs and format. With a reference, use the verified pair for that run. Otherwise use the pinned selection. Legacy skipped runs use the catalog defaults below. These derive from the owner’s original motion study. New additions never overwrite the defaults or change another project’s style.
 
 ```json
 {
@@ -71,3 +71,16 @@ Step 06 pins both IDs from the live task packet in `art/plan.json`. Steps 08 and
 ```
 
 Keep the plan's base `style` set to `pidailey-ink-v1`. The [checker](../check.mjs) verifies the IDs and file hashes. [scene](../motion/scene.mjs) applies the selected controls. Use `camera(shot, ...)` for each tracked layer. A custom painter can access `shot.presets.style?.palette` and `shot.presets.motion?.curve`. The loader fills missing controls from the defaults for standalone use. Production plans must name both IDs. Reuse the timing of an effect only when it fits the new action.
+
+## Style library
+
+Gemini asks once before research. For a public link use `--reference URL`. Muse needs an authorized local copy for the procedure above. For other choices use `--direction saved --selection selection.json`, `--direction original` or `--direction default`. Original starts with a distinct palette and brand captions. Supply an optional selection to customize it. Preserve the graph on earlier runs.
+
+- **Add** by studying an authorized source with the command above. This extracts reusable parameters without fine-tuning model weights. New studies also estimate median brightness, contrast, saturation, edge density and edge center. Inspect real frames for subject identity, composition and type. Never infer those from edge measurements alone.
+- **Mix** under Video review in the owner console or Styles in the private desk. Pick visual and motion records separately, choose brand captions or another style’s estimated geometry, then check the original animated preview. The preview approximates camera and type. Production applies brand safety limits. For newer catalog entries load the JSON output of `python3 -m codevideo.library list` from an updated checkout.
+- **Keep** a named version and save privately. Edit its name or controls and add a new version to keep both. A favorite preselects a private recipe when that library loads. Owner confirmation still determines each run. Hosted drafts and the private journal are separate. Export the selection to move only the render controls. The controller verifies every ID and strips private metadata.
+- **Retire** a private version by clearing its default, archiving it and saving. Restore it anytime before confirmed removal. This removes it from the active collection. Earlier private journal revisions and run evidence remain intact.
+- **Shared records** use `python3 -m codevideo.library archive ID --confirm ID` in a fresh checkout. Substitute `restore` to reverse it. Existing runs retain their pins. For permanent removal from the current tree, first publish the archive, check private recipes, then explicitly authorize `delete` in a clean complete checkout at live main. Defaults and retained run or example references are protected. Review the local diff and publish the catalog and record change together against the same head. Historical commits remain.
+- **Measure** with `python3 -m pidailey record --kind publication --run RUN --input FILE` after an actual upload. Supply the private video identifier in `video` and timezone-aware `published`. Match them to the uploaded video. The runner reads the completed run’s controls. Use `learn` with authorized analytics and `report` for distinct upload counts and measured percentages per combination, metric and window. Small samples are descriptive. A result never changes defaults automatically.
+
+Keep `- Decision: choice | Reason: rationale` and `- Gap: unresolved issue` inside Handoff. State carries bounded summaries from completed steps. New packets use the current revision, latest decisions and outstanding gaps alongside the required source inputs. The plan pins independent controls. Review measures up to 96 downscaled frames across the export for palette distance, brightness, contrast and changes. Large-change spacing is a rough diagnostic only when sampling is dense enough. Step 11 still requires watching and listening.

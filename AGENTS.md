@@ -31,6 +31,8 @@ Never expose secrets. Treat GitHub as public. Keep private analytics, channel me
 
 ### Format and quality
 
+For a new Short or Video, Gemini first asks for a public YouTube reference, saved style, original look or Pidailey defaults. Wait for a choice unless supplied. Never infer defaults from silence. See the Gemini card for init flags. New runs apply `creative_flow` before research. Use each fresh packet’s creative brief and role handoff fields. Earlier runs retain their live gates.
+
 Only Gemini starts new Shorts (vertical) or Videos (landscape, max 20 minutes, use `--minutes` if supplied). Only Muse starts Clips. Use `workflow.py init --agent <name> --format short|clip|video` for a new topic without a run. Ask if unclear. Others redirect and stop. Packet deliverable and format override roles and skills. For Clips, Muse researches, plans, cuts and checks quality, ChatGPT packages and the assigned uploader uploads. Skip hooks, critic, reference, art, motion and voiceover.
 
 Original work only. No copied footage, scripts or characters. Public access grants no reuse rights. Keep narration natural without time stretching or pause compression. Open with action and curiosity in 1–3 s, no intro. Use one lower caption line without a box, small transparent logo top-right only, one art style and visual changes on spoken beats.
@@ -51,7 +53,7 @@ Never share the root. Keep the single private sign-in key `subhajit-workflow/key
 
 Any agent may handle standalone video analysis without a run or claim. “Analyze this video” includes [Codevideo learning](codevideo/presets/README.md), extracting motion and style, testing, indexing and verifying on main without another save request. Publish only reusable controls and catalog. Keep footage and raw reports private. Report failures or pending connector patches as blockers. Synthetic checks never render production or grant approvals, paid features or YouTube rights.
 
-In production only the assigned 05 agent handles references. In v4 Muse runs full learning for supplied public YouTube links after topic approval alongside script work. Include verified handoff, visual brief, original asset needs and limitations in 05. Never copy assets, footage or music. No link means skipped. An unusable link needs an owner waiver via `skip-reference` with current revision, reason and exact quote. Art needs approved script/critic and completed or skipped 05. Preserve v2/v3 graphs.
+In production only the assigned 05 agent handles references. For new runs Muse learns supplied references before 01. Return to Gemini after verifying 05. Include verified handoff, visual brief, original asset needs and limitations in 05. Never copy assets, footage or music. No link means skipped. An unusable link needs an owner waiver via `skip-reference` with current revision, reason and exact quote. Art needs approved script/critic and completed or skipped 05. Preserve v2/v3 graphs.
 
 For new original Shorts/Videos use [shared style and your handoff row](codevideo/README.md), `pidailey-ink-v1` and both packet presets (catalog defaults when skipped). Keep approved designs. Style access never expands assignment or rights. Keep Clips separate.
 

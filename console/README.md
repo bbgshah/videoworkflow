@@ -37,6 +37,10 @@ is restricted to the legacy bearer lock request; the UI and APIs use the
 existing secure host-only cookie and same-origin requests. See the linked
 redirect README.
 
+## Owner style library
+
+Video review embeds the shared [style editor](worker/style-library.js). Private save and load use the current profile’s revision-checked planner draft, including review notes. The library is available even without a run. Save a version before changing tabs. The hosted preview catalog comes from the repository at build time. Load a [fresh catalog](../codevideo/presets/README.md#style-library) for new studies or a private report for measured comparisons. Exports carry only controls. The run controller validates them against live files. Preparing a reference request contacts no provider and starts no run.
+
 ## Deployment
 Copy `wrangler.example.toml` to an untracked local configuration. Configure
 the actual database, allowed origin and provider-account selectors privately;

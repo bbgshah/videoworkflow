@@ -26,5 +26,29 @@
       ]
     }
   },
+  "previews": {
+    "motion-0708975ed38fb9b0": {
+      "beatSeconds": 1.967,
+      "pan": [
+        -0.0361,
+        -0.0297
+      ],
+      "zoom": 0.0655
+    },
+    "style-8eac53b09642abad": {
+      "captionEstimate": {
+        "baseline": 0.766,
+        "letterHeight": 0.025
+      },
+      "palette": [
+        "#101010",
+        "#501030",
+        "#901030",
+        "#705050",
+        "#B09070",
+        "#F0F0F0"
+      ]
+    }
+  },
   "schema": "pidailey.catalog.v1"
 }

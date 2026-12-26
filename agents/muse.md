@@ -18,13 +18,14 @@ Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-qu
 - Share production output files through Google Drive: upload with the Composio Drive connector and share as "Anyone with the link: Viewer".
 - Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
 - `bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).
-- 05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Without a link use the default pair in 06.
+- 05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Use the packet’s pinned selection in 06.
 - Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.
 - Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`.
 
 New run: only you start clip runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Muse`.
 For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
 In 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write. For v4 include --expect-revision with the exact owner-reviewed revision. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.
 
@@ -37,11 +38,10 @@ Short: vertical 9:16. New original animations use pidailey-ink-v1 with the verif
 ### 05-reference: Reference learning
 - Read: `roles/05-reference.md`
 - Skills: none
-- Inputs: 01-research
-- Do and deliver: Given a supplied public reference, run Rea Video through python -m codevideo.learn on an authorized local video after topic approval alongside script development. Follow codevideo/presets/README.md. Test, publish and verify both presets on main. Include the Codevideo receipt under ## Handoff, plus a visual brief, observed limits and original asset requirements. Review real frames. Never copy footage, artwork, music or wording. Block on failure or use the owner waiver. Without a reference the controller skips extraction.
+- Inputs: the run topic and brief
+- Do and deliver: Given a supplied public reference, run Rea Video through python -m codevideo.learn on an authorized local video when live dependencies permit, before research on new runs. Follow codevideo/presets/README.md. Test, publish and verify both presets on main. Include the Codevideo receipt under ## Handoff, plus a visual brief, observed limits and original asset requirements. Review real frames. Never copy footage, artwork, music or wording. Block on failure or use the owner waiver. Without a reference the controller skips extraction.
 - Save as: `runs/<run>/05-reference.md`, ending with `## Handoff`
 - Optional branch: when a public reference is supplied; skipped state is authoritative and must not be claimed.
-- Needs owner approval first: Owner picks the topic
 
 ### 08-motion: Motion Designer
 - Read: `roles/08-motion.md`

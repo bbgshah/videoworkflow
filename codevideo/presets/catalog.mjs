@@ -17,6 +17,10 @@ export function validate(recipes) {
         !v.palette.every((c) => /^#[0-9A-F]{6}$/.test(c))
       )
         throw Error('Invalid palette')
+      if (v.composition !== undefined) {
+        for (const k of ['luma','contrast','saturation','edgeDensity','edgeX','edgeY'])
+          range(v.composition[k], 0, 1)
+      }
       if (v.captionEstimate !== null) {
         range(v.captionEstimate.baseline, 0, 1)
         range(v.captionEstimate.letterHeight, 0, 0.11)
@@ -44,7 +48,7 @@ export function validate(recipes) {
   return recipes
 }
 
-export function resolvePresets(ids = {}) {
+export function resolvePresets(ids = {}, plan = {}) {
   const recipes = {}
   if (!ids || Array.isArray(ids) || typeof ids !== 'object') throw Error('Expected preset IDs')
   if (catalog.schema !== 'pidailey.catalog.v1' || !catalog.defaults?.motion || !catalog.defaults?.style)
@@ -67,6 +71,14 @@ export function resolvePresets(ids = {}) {
       throw Error('Damaged preset: ' + id)
     recipes[kind] = record.controls
   }
+  validate(recipes)
+  if (plan.captionPreset !== undefined) {
+    const key = plan.captionPreset
+    recipes.style.captionEstimate = key === 'brand' ? null :
+      key === ids.style ? recipes.style.captionEstimate :
+      resolvePresets({ style: key }).style.captionEstimate
+  }
+  if (plan.palette !== undefined) recipes.style.palette = plan.palette
   return validate(recipes)
 }
 

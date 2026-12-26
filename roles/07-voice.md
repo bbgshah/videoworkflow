@@ -38,3 +38,5 @@ Delivery: do not push audio to GitHub. Upload it to Google Drive and register th
   report; do not retry in a loop.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
+
+**New Shorts and Videos with a creative brief.** Use the live brief’s emotion, environment, hook and script voice notes to direct Charon. Let the motion beat guide emphasis and pauses. Preserve the approved transcript and natural delivery. Include `- Voice: …` in the handoff with actual cadence, pauses and key word timings for Muse.

@@ -49,6 +49,8 @@ def render(scenes, folder, profile, fmt, check, output=None, audio=None):
                     fps,
                     count,
                     profile.get("renderer_version"),
+                    profile.get("creative"),
+                    profile.get("art_plan_digest"),
                     profile["channel"],
                     [wf.file_sha256(Path(p)) for p in inputs],
                 ]
@@ -66,6 +68,7 @@ def render(scenes, folder, profile, fmt, check, output=None, audio=None):
                         "scene",
                         dict(
                             scene=s,
+                            creative=profile.get("creative"),
                             frames=count,
                             width=width,
                             height=height,

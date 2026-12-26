@@ -9,3 +9,5 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 
 ## Private feedback
 Use authorized private Pidailey Studio analytics feedback to select hook angles and review actual high-performing videos where available. Do not conflate measured retention with editorial hook scores or include private data in the public report.
+
+**New Shorts and Videos with a creative brief.** Make the opening fit the palette, pace and visual constraints. In the handoff include separate bullets `- Audience: …`, `- Hook: …` with the owner’s choice, and `- Emotion: …` with the intended arc.

@@ -23,6 +23,7 @@ Your steps: 06-art, 12-upload. Nothing else is yours.
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
 For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 

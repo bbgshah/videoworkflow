@@ -148,6 +148,7 @@ class Journal:
                 "minutes",
                 "brief",
                 "reference",
+                "creative",
                 "render_backend",
                 "publication",
             )
@@ -179,6 +180,36 @@ class Journal:
         for row in sorted(combined, key=lambda r: instant(r["at"])):
             latest[(row["video"], row["kind"])] = row
         return list(latest.values())
+
+    def style_report(self):
+        """One observation per upload, metric and window. No scores as outcomes."""
+        pubs = {r["video"]: r["controls"] for r in self.rows("publication") if r.get("controls")}
+        rows = self.rows("metric") + [r for job in self.rows("learning") for r in job["metrics"]]
+        groups = {}
+        for video, controls in pubs.items():
+            key = wf.digest(controls)
+            group = groups.setdefault(key, dict(controls=controls, uploads=0, metrics={}))
+            group["uploads"] += 1
+        for row in sorted(rows, key=lambda r: instant(r["at"])):
+            video = row["video"]
+            if video not in pubs:
+                continue
+            metric = row["kind"] + " · " + str(row.get("hours", "unspecified")) + "h"
+            groups[wf.digest(pubs[video])]["metrics"].setdefault(metric, {})[video] = row["outcome"]
+        for group in groups.values():
+            group["metrics"] = {k: dict(videos=len(v), meanPct=round(mean(v.values()), 2))
+                                for k, v in group["metrics"].items()}
+        return list(groups.values())
+
+    def library(self):
+        rows = self.rows("style_library")
+        return dict(revision=len(rows), library=rows[-1] if rows else dict(versions=[], favorite=""))
+
+    def save_library(self, model, revision):
+        if revision != self.library()["revision"]:
+            raise ValueError("Library changed. Refresh before saving.")
+        self.add("style_library", model, str(revision + 1))
+        return self.library()
 
     def due(self, at=None):
         at = at or now()

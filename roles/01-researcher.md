@@ -13,3 +13,5 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 
 ## Private feedback
 Use authorized private Pidailey Studio analytics feedback to compare measured audience outcomes, if available; do not treat small-sample or unavailable metrics as evidence. Keep private data out of this public report.
+
+**New Shorts and Videos with a creative brief.** Use the live brief to rank filmable ideas. Include `- Audience: …` in the handoff when known. For a selected reference, 05 must have completed or been explicitly waived.

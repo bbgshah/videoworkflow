@@ -4,7 +4,7 @@ const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:
  'content-type':'application/json;charset=utf-8','cache-control':'private, no-store',
  'x-content-type-options':'nosniff','referrer-policy':'no-referrer'}});
 const profileOK=p=>p==='workspace'||typeof p==='string'&&/^googledrive_[A-Za-z0-9_-]{1,128}$/.test(p);
-const keys=new Set(['blueprint','templates','ideas','calendar','assets','script','storyboard','packaging','provider','notes']);
+const keys=new Set(['blueprint','templates','ideas','calendar','assets','script','storyboard','packaging','provider','notes','library','reviewFields','fields']);
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 function validate(v,depth=0){
  if(depth>7)return false;
@@ -15,7 +15,25 @@ function validate(v,depth=0){
  return plain(v)&&Object.keys(v).length<=250&&Object.entries(v).every(([k,x])=>k.length<=160&&!['__proto__','constructor','prototype'].includes(k)&&validate(x,depth+1));
 }
 function validDrafts(v){
- return plain(v)&&Object.keys(v).every(k=>keys.has(k))&&validate(v);
+ if(!plain(v)||!Object.keys(v).every(k=>keys.has(k))||!validate(v))return false;
+ for(const key of ['fields','reviewFields'])if(v[key]!==undefined&&(!plain(v[key])||Object.keys(v[key]).length))return false;
+ if(v.library!==undefined){
+   const lib=v.library;
+   if(!plain(lib)||typeof lib.favorite!=='string'||!Array.isArray(lib.versions)||lib.versions.length>60)return false;
+   const ids=new Set();
+   for(const item of lib.versions){
+     const c=item?.controls;
+     if(!plain(item)||typeof item.name!=='string'||!item.name.trim()||item.name.length>70||
+        typeof item.id!=='string'||!item.id||ids.has(item.id)||typeof item.family!=='string'||typeof item.archived!=='boolean'||
+        !Number.isSafeInteger(item.version)||item.version<1||!plain(c)||!plain(c.presets)||
+        !/^style-[a-f0-9]{16}$/.test(c.presets.style)||!/^motion-[a-f0-9]{16}$/.test(c.presets.motion)||
+        !/^(brand|style-[a-f0-9]{16})$/.test(c.captionPreset)||!Array.isArray(c.palette)||c.palette.length<2||
+        c.palette.length>6||!c.palette.every(x=>typeof x==='string'&&/^#[0-9A-F]{6}$/.test(x)))return false;
+     ids.add(item.id);
+   }
+   if(lib.favorite&&!lib.versions.some(v=>v.id===lib.favorite&&!v.archived))return false;
+ }
+ return true;
 }
 async function active(db,p){
  return p==='workspace'||!!(await db.prepare('SELECT id FROM drive_profiles WHERE id=? AND active=1').bind(p).first());

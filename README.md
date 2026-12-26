@@ -30,7 +30,7 @@ If this is installation only, send the exact [installation reply](AGENTS.md#how-
 
 Four agents produce Shorts, Clips and Videos. The owner approves the topic, storyline and final upload and chooses a rendering backend for Shorts and Videos. Claude handles uploads unless the owner assigns ChatGPT to cover a specific run.
 
-When given a public YouTube reference, Muse runs [Rea Video](references/rea-video.md) alongside script development after topic selection. Step 05 returns a verified preset pair, a visual brief and original asset requirements. Without a reference, the controller skips extraction and uses the catalog defaults. Art waits for the approved script/critic and completed or skipped reference. Legacy v2/v3 runs retain their graph.
+Gemini asks for visual direction first on a new Short or Video. Choose a public YouTube reference, a saved style, an original look or Pidailey defaults. With a link, Muse completes [Rea Video](references/rea-video.md) and verifies the learned controls before research. Other choices skip 05 and pin the selected controls. Each agent receives a live brief. Existing runs keep their dependencies and Clips keep their separate intake.
 
 Before render/QA, Muse must obtain and verify your **Internal Hardware (Muse sandbox)** or **Google Colab** choice, then show that backend's [status card](references/render-status-card.html) before claiming/rendering. Clips use internal rendering. Follow the [render role](roles/09-render-qa.md) and [agent policy](AGENTS.md).
 
@@ -61,7 +61,7 @@ The [workflow definition](workflow.json) sets default assignments. A recorded ru
 
 [Codevideo](codevideo/README.md) is the starting point for original Shorts and Videos. It provides a common character rig, camera and gesture controls, a Rea Video analysis adapter, a word-timed plan and two example worlds. The style stays recognizable across topics. Every new production gets its own script, setting, cast, props and motion. Read your [handoff row](codevideo/README.md#handoffs) after opening the live packet. Step 05 runs whenever a reference is supplied.
 
-**“Analyze this video” is enough.** All four agents use [one learning procedure](codevideo/presets/README.md). They extract motion and style, test both, index new controls on main and verify the result. The [catalog](codevideo/presets/index.json) supplies the default pair when a new Short or Video has no reference. New studies stay available without replacing the shared defaults. Source footage and full reports stay private.
+**“Analyze this video” is enough.** All four agents use [one learning procedure](codevideo/presets/README.md). They extract motion and style, test both, index new controls on main and verify the result. The [catalog](codevideo/presets/index.json) provides the shared defaults and reusable learned controls. New studies stay available without replacing the shared defaults. Source footage and full reports stay private.
 
 Format notes for Muse live in [Short](templates/short/README.md), [Video](templates/video/README.md) and [Clip](templates/clip/README.md).
 
@@ -75,11 +75,15 @@ Format notes for Muse live in [Short](templates/short/README.md), [Video](templa
 | Try examples | [Sample plan](codevideo/examples/plan.json) · [Word alignment](codevideo/examples/alignment.json) · [Demo](codevideo/examples/demo.mjs) · [Worlds](codevideo/examples/worlds.mjs) · [Frame sheets](codevideo/examples/proof.mjs) |
 | Verify | [Kit tests](codevideo/tests/kit.test.mjs) · [Preset tests](codevideo/tests/presets.test.mjs) · [Render tests](codevideo/tests/render.test.mjs) |
 
+## Style library
+
+Use **Video review → Style library** in the owner console or **Styles** in the private review desk. Preview, mix and export a selection. The [library guide](codevideo/presets/README.md#style-library) covers adding, reusing and retiring styles with the [catalog manager](codevideo/library.py).
+
 ## Owner use
 
-1. New run: `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..." --agent Gemini` (add `--format clip` or `--format video [--minutes N]`; default is short; clip runs use `--agent Muse`; optional `--reference <public YouTube URL>` for Short/Video)
+1. Start a Short with `python3 scripts/workflow.py init --run 2026-01-01-topic --brief "..." --agent Gemini --direction default` only for explicit defaults. Substitute `--reference URL`, `--direction saved --selection selection.json` or `--direction original`. Add `--format video [--minutes N]` for landscape. Clips use `--agent Muse --format clip` without a direction.
 2. What next: `python3 scripts/workflow.py next --run <run>` (prints who is next)
-3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words" --expect-revision N` (topic may include `--reference URL`)
+3. Approve: `python3 scripts/workflow.py approve --run <run> --gate topic|storyline|final --owner-authorized --quote "your words" --expect-revision N`
 4. Render selection (Short/Video, after motion): `python3 scripts/workflow.py approve --run <run> --gate render --backend internal|colab --owner-authorized --quote "your exact choice" --expect-revision N`.
 5. Or tell any agent: "Repo pidailey/videoworkflow, run <run>. You are <Agent>, step <step>. Follow AGENTS.md and agents/<agent>.md."
 6. To send a quality-checked video back to render (reset steps 09–12 and render/final approvals, preserve steps 01–08 and old files): `python3 scripts/workflow.py reject --run <run> --reason "..." --owner-authorized --expect-revision N`

@@ -17,7 +17,7 @@ SETUP = {
  "muse": ["Share production output files through Google Drive: upload with the Composio Drive connector and share as \"Anyone with the link: Viewer\".",
           "Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.",
           "`bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).",
-          "05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Without a link use the default pair in 06.",
+          "05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Use the packet’s pinned selection in 06.",
           "Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.",
           "Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`."],
 }
@@ -27,6 +27,8 @@ def lane(wf, fmt):
     for s in wf["steps"]:
         if s["id"] in skip: continue
         s = {**s, **f.get("steps", {}).get(s["id"], {})}
+        if fmt != "clip":
+            s = {**s, **wf.get("creative_flow", {}).get(s["id"], {})}
         s["inputs"] = [i for i in s["inputs"] if i.split(":")[0] not in skip]
         yield s
 
@@ -65,9 +67,11 @@ def card(wf, name):
            "**\"Check\", start, go or continue means finish your ready step now,** not report status. None ready: say who is next."]
     out += ["", "## Your setup (only yours)"] + [f"- {l}" for l in SETUP[name]]
     starts = [f for f in ("short", "video", "clip") if next(lane(wf, f))["agent"] == agent]
-    out.append(f"\nNew run: only you start {', '.join(starts)} runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief \"...\" --agent {agent.split('/')[0]}`." if starts else "\nNever start a run. If asked, reply `Please report to \"Gemini\" for that.` (clip runs: Muse) and stop.")
+    intake = " <direction flags below>" if name == "gemini" else ""
+    out.append(f"\nNew run: only you start {', '.join(starts)} runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief \"...\" --agent {agent.split('/')[0]}{intake}`." if starts else "\nNever start a run. If asked, reply `Please report to \"Gemini\" for that.` (clip runs: Muse) and stop.")
     out.append("For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.")
     out.append("Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.")
+    out.append("Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.")
     if name == "chatgpt":
         out += ["", '## Tools (use from the start)\n- Use Composio from your first action: `COMPOSIO_MULTI_EXECUTE_TOOL` for GitHub reads and writes, `COMPOSIO_REMOTE_BASH_TOOL` to run commands and scripts. Do not wait to be told.\n- The bash sandbox is separate from the repo: fetch the needed files first (`docs/mcp.md`), then push results back with a SHA-checked write.\n- If the same call fails twice with no progress, stop and report `Blocked` with the error. Never loop.\n\n## Visual output\nWhenever showing scores, ratings, analytics, rankings or workflow results, use native rich components in the chat when supported:\n- Prominent numbers, styled cards, horizontal progress bars and meaningful status indicators.\n- Sort scores highest to lowest, and show the target next to the actual score (use the target from your step or role file).\n- Prefer a compact, mobile-friendly dashboard over plain Markdown tables. Fall back to Markdown if rich components are unavailable.\n- Do not generate an image, HTML file or code snippet for this. Never fabricate scores or execution results. These cards are allowed despite the brief-reply rule.']
     if name == "muse":
@@ -75,7 +79,7 @@ def card(wf, name):
     if name in ("gemini", "chatgpt"):
         out.append("\nFor research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.")
     if name == "gemini":
-        out.append("\nFor a public YouTube reference attached to a production, include --reference with init or topic approval (v4) so 05 learns both presets. The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.")
+        out.append("\nBefore new Shorts or Videos ask once, “Do you have a reference video? Choose a YouTube link, a saved style, an original look, or Pidailey defaults.” Wait unless already specified. At init pass --reference URL, --direction saved --selection FILE, --direction original or --direction default respectively. For a link hand off to Muse for 05 before research. Never ask again on resume.")
         out.append("\nAt the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).")
     if name in ("claude", "chatgpt"):
         out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")

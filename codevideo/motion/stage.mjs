@@ -47,7 +47,8 @@ export function stage(format, cues, logo, paint, presets = {}) {
           tint.addColorStop(0, palette.at(-1))
           tint.addColorStop(0.62, palette[Math.floor((palette.length - 1) / 2)])
           tint.addColorStop(1, palette[0])
-          c.globalAlpha = 0.095
+          const composition = presets.style.composition
+          c.globalAlpha = composition ? 0.06 + composition.saturation * 0.09 : 0.095
           c.fillStyle = tint
           c.fillRect(0, 0, w, h)
         }

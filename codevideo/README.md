@@ -6,7 +6,7 @@ Start with the live packet, your card and [agent policy](../AGENTS.md). Read you
 
 ## Save or reuse a reference
 
-Every video study follows [one procedure](presets/README.md) through verified storage. Any agent may handle a standalone study. The assigned 05 agent handles production references. The [catalog](presets/index.json) supplies the benchmark pair when a run has no reference. All new Shorts and Videos carry both controls.
+Every video study follows [one procedure](presets/README.md) through verified storage. Any agent may handle a standalone study. The assigned 05 agent handles production references. The [catalog](presets/index.json) supplies reusable controls and the benchmark pair. All new Shorts and Videos carry both controls.
 
 ## Handoffs
 
@@ -18,7 +18,7 @@ Keep one stable ID per beat, e.g. `rupture`. Preserve it through review, art, al
 | 02 hooks | ChatGPT | For each candidate give the moving object in frame one, what changes, and a question the ending can answer. Pass the owner's selected opening to 03. |
 | 03 script | Gemini | Per beat give the ID, exact line, action word, visible change and reaction. Anticipate camera distance. Leave seconds unset until narration exists. |
 | 04 critic | ChatGPT | Verify that the first action earns the payoff. Check for repeated poses, unfilmable claims and ambiguous pronouns. Carry corrected beat IDs and exact words next to the final script for storyline approval. |
-| 05 reference | Muse | Only if active. Work alongside 02–04 after topic approval. Use [visual research](#visual-research), then hand 06 the observed principles, confidence limits and original asset needs. |
+| 05 reference | Muse | Only if active. On new productions finish before 01. Retain prior runs’ live gates. Use [visual research](#visual-research), then hand 06 the observed principles, confidence limits and original asset needs. |
 | 06 art | Claude | After approved storyline and completed or skipped 05, author new SVG layers, thumbnail and `art/plan.json`. Record composition, silhouettes, pivots, protected caption area and thumbnail path. Give 07 the speaking beats. |
 | 07 voice | Gemini | Follow [voice instructions](../roles/07-voice.md). Preserve approved words. Deliver verified narration and exact transcript, natural pauses and any deviations by ID. Never stretch audio to fit drawings. |
 | 08 motion | Muse | Bind approved layers to measured words, check the plan, write the run's `motion/motion.mjs`, and hand off cue times, contact frames, paths and gaps. Leave unseen frames marked NOT CHECKED. |
@@ -27,7 +27,7 @@ Keep one stable ID per beat, e.g. `rupture`. Preserve it through review, art, al
 | 11 quality | Muse | Use 08’s sync table plus 09 and 10. Watch with sound, inspect contacts and seams, record timestamped defects. Apply the existing block or verdict procedure. |
 | 12 upload | Claude | Use the approved artifact and packaging only. Follow [the uploader procedure](../roles/12-upload.md) including the owner's final authorization. |
 
-The branch number 05 does not sequence it after 04. When no link was supplied, respect the controller’s skip and use the shared pair in the task packet. Do not ask for a reference to unlock this kit.
+Gemini asks once at intake. A skipped 05 uses the packet’s pinned direction. Keep the palette, caption donor, motion, character and world consistent through the actual final review.
 
 ## Setup
 

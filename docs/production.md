@@ -15,7 +15,7 @@ Shorts follow the `short` skill: Node canvas animation · Whisper (word timestam
 Gemini TTS **Charon**. Direction format, quota, checks and trim: `roles/07-voice.md`. No heavy denoise; clean sentence ends. Gemini does not mux or burn captions.
 
 ## Reference learning
-For every v4 Short or Video with an owner-supplied public YouTube reference, Muse completes [reference learning](../codevideo/presets/README.md) after topic approval alongside script development. Art waits for the approved storyline and completed or skipped reference step. Without a reference use the shared preset pair. Only original assets belong in the new work.
+For each new Short or Video with an owner-supplied public YouTube reference, Muse completes [reference learning](../codevideo/presets/README.md) before research starts. Art waits for the approved storyline and completed or skipped reference step. Otherwise use the pinned creative brief. Follow live dependencies for earlier runs. Only original assets belong in the new work.
 
 ## Motion and art
 Purposeful animation; no still pose held over narration; no morph/region-move passed off as character animation; no code shapes over painted plates.

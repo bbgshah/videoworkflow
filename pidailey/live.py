@@ -208,7 +208,7 @@ class Session:
                     registered_artifacts=len(registry["artifacts"]))
 
     @contextlib.contextmanager
-    def snapshot(self, name, step=None, *, all_reports=False):
+    def snapshot(self, name, step=None, *, all_reports=False, incoming=None):
         prefix = "runs/" + safe(name) + "/"
         head = self.source.refresh()
         tree = self.source.tree(head, name)
@@ -266,7 +266,13 @@ class Session:
                     sync([index])
                     catalog = wf.jload(root / index)
                     report = run.dir / run.step("05")["report"]
-                    keys = set(catalog["defaults"].values())
+                    c = run.state.get("creative", {})
+                    keys = set(c.get("presets", catalog["defaults"]).values())
+                    if c.get("captionPreset") not in (None, "brand"):
+                        keys.add(c["captionPreset"])
+                    if incoming and step and run.step(step)["id"] == "05-reference":
+                        text = wf.section(Path(incoming).read_text()) or ""
+                        keys.update(re.findall(r"(?:motion|style)-[a-f0-9]{16}", text))
                     if report.is_file():
                         keys.update(
                             re.findall(r"(?:motion|style)-[a-f0-9]{16}", report.read_text())
@@ -309,7 +315,7 @@ class Session:
         """Claim or atomically complete a claimed step. Never manufacture approvals."""
         if not isinstance(self.source, Git):
             raise ValueError("atomic writes require a Git transport with expected-head support")
-        with self.snapshot(name, step, all_reports=True) as run:
+        with self.snapshot(name, step, all_reports=True, incoming=report) as run:
             if run.head != expected_head or run.state["revision"] != revision:
                 raise ValueError("stale transaction")
             s = run.step(step)

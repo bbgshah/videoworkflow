@@ -11,3 +11,5 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 For v4, retain the storyboard and original asset requirements from 06-art. A completed optional visual research brief informs style, not literal reproduction; if skipped, use the original storyboard and script. At 08 check the timeline and source. At 09, after backend selection, status card and claim, render and inspect a representative preview before the full job. Preserve the original approval revision and artifact checks.
 
 Match both [preset IDs](../codevideo/presets/README.md#reuse) in the plan to the packet. Use the shared scene loader and camera helper for every tracked layer. Time contacts to the narration and check the inferred easing against the actual action.
+
+**New Shorts and Videos with a creative brief.** Use the pinned palette, caption donor and motion controls. Check the character silhouette, world, lighting and exact voice contacts against the brief. Record necessary changes and reasons.

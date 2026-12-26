@@ -93,7 +93,7 @@ This example deliberately enables no dispatch.
 ```
 
 Use exact run IDs. Separate profiles must not claim the same run in a checkout.
-Use `record --kind style` for each channel's own branding and approved controls.
+Use the [Style library](../codevideo/presets/README.md#style-library) for independent controls, private versions and measured results. Prior channel records remain available through the private Styles tab. Use the publication command with the run name after confirmed upload. Keep the video ID and metrics private.
 Use only trusted local executables. Each adapter value is a JSON argv array
 beginning with an absolute executable. The tools never interpret a command from
 a run or report. Read a JSON request containing `channel` from stdin and return

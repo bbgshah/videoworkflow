@@ -18,13 +18,14 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 - GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.
 - 01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps).
 
-New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini`.
+New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini <direction flags below>`.
 For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
 Never claim, complete, block or edit another agent's step, even if the owner's message names the wrong agent. Say who owns it and stop.
+Use the live creative brief in each packet. For new Shorts and Videos keep the pinned selection and add the required handoff fields from your role. Follow live dependencies for older runs.
 
 For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
 
-For a public YouTube reference attached to a production, include --reference with init or topic approval (v4) so 05 learns both presets. The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.
+Before new Shorts or Videos ask once, “Do you have a reference video? Choose a YouTube link, a saved style, an original look, or Pidailey defaults.” Wait unless already specified. At init pass --reference URL, --direction saved --selection FILE, --direction original or --direction default respectively. For a link hand off to Muse for 05 before research. Never ask again on resume.
 
 At the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).
 

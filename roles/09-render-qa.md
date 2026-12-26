@@ -32,3 +32,5 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 
 
 For v4, verify the exact local final video with the controller. FFprobe verifies decodable MP4 video/audio streams, export dimensions, frame rate and duration; FFmpeg measures integrated loudness and true peak. Shorts/videos must match verified narration duration (up to a short ending) and the target loudness range. Clips have no narration prerequisite. Do not claim the technical checks pass without reading the actual verified artifact QA; report failures honestly and fix them. Verify the thumbnail from its actual local source. No automated technical check replaces full audiovisual QC.
+
+**New Shorts and Videos with a creative brief.** Verify the actual export so the registry receives decoded style measurements. Review reported drift against real scenes. Include important timestamps, caption readability, timing and any justified deviations in the handoff.

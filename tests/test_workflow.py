@@ -265,7 +265,13 @@ class ModernWorkflowTests(unittest.TestCase):
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy(f, dest)
         self.presets = W.jload(self.t/"codevideo/presets/index.json")["defaults"]
+        # Keep this suite on the original, parallel v4 graph for in-flight runs.
+        path = self.t / "workflow.json"
+        cfg = W.jload(path)
+        cfg.pop("creative_flow")
+        W.jdump(path, cfg)
         self.assertEqual(self.run_("init","--agent","Gemini"),0,self.err)
+        shutil.copy(ROOT/"workflow.json", path)
     def state(self):return W.Run(self.t,"r1").load()
     def approve(self,gate,*extra,expected=None):
         rev=self.state().state["revision"] if expected is None else expected

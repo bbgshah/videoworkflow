@@ -35,7 +35,7 @@ export async function scene(planPath, alignment, paint) {
       }
       paint(ctx, shot, sprite, beat)
     },
-    resolvePresets(plan.presets),
+    resolvePresets(plan.presets, plan),
   )
   // Only pass render to renderCodeAnimation after the workflow's backend gate.
   return {

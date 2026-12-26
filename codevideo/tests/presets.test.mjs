@@ -17,6 +17,13 @@ test('the catalog always supplies both controls and rejects invalid IDs', () => 
   assert.throws(() => resolvePresets({ style: 'style-0000000000000000' }))
   assert.throws(() => resolvePresets({ style: ids.motion }))
   assert.throws(() => validate({ style: { palette: ['#FFFFFF', 'file:///tmp/no'] } }))
+  const palette = ['#112233', '#FFEEDD']
+  const mix = resolvePresets(ids, { palette, captionPreset: 'brand' })
+  assert.deepEqual(mix.style.palette, palette)
+  assert.equal(mix.style.captionEstimate, null)
+  assert.deepEqual(mix.motion, resolvePresets(ids).motion)
+  assert.throws(() => resolvePresets(ids, { captionPreset: 'style-0000000000000000' }))
+  assert.throws(() => resolvePresets(ids, { palette: ['#123456', 'bad'] }))
   const m = resolvePresets(ids).motion
   assert.equal(progress(m.curve, 0), 0)
   assert.equal(progress(m.curve, 1), 1)

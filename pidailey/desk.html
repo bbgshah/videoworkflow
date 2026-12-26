@@ -25,8 +25,10 @@ label{display:grid;gap:6px;color:var(--muted)}.diff{white-space:pre-wrap;margin:
 <section id="Workflow" hidden><h1>Workflow editor</h1><p>Drag a prerequisite onto a step, or use the selectors. Export a validated draft for owner review. Activation is separate.</p>
 <div class="row"><select aria-label="Prerequisite" id="from"></select> → <select aria-label="Dependent step" id="to"></select><button id="add">Add link</button><button id="reset">Reset</button><button id="export" class="accent">Validate and export</button></div><pre id="valid"></pre><div id="graph" class="grid"></div></section>
 <section id="Script" hidden><h1>Script review</h1><p>Paste one line per beat. Comments and revisions stay private.</p><textarea id="source" aria-label="Script" placeholder="Paste your script here"></textarea><div class="row"><button id="load">Compare lines</button><button id="save" class="accent">Save review</button><small id="saved"></small></div><div id="lines"></div></section>
-<section id="Learning" hidden><h1>Channel learning</h1><h2>Hypotheses</h2><div id="hypotheses"></div><h2>Experiments</h2><div id="experiments"></div><h2>Reviews due</h2><div id="due"></div><h2>Creative decisions</h2><div id="choices"></div><h2>Style library</h2><div class="grid" id="styles"></div></section>
+<section id="Learning" hidden><h1>Channel learning</h1><h2>Hypotheses</h2><div id="hypotheses"></div><h2>Experiments</h2><div id="experiments"></div><h2>Reviews due</h2><div id="due"></div><h2>Creative decisions</h2><div id="choices"></div><h2>Prior private records</h2><div class="grid" id="styles"></div></section>
+<section id="Styles" hidden><h1>Style library</h1><div id="styleLibrary"></div></section>
 </main><script nonce="__NONCE__">
+__LIBRARY__
 const $=id=>document.getElementById(id)
 function element(tag,text,cls){const n=document.createElement(tag);n.textContent=text??'';if(cls)n.className=cls;return n}
 const sections=[...document.querySelectorAll('section')]
@@ -103,6 +105,13 @@ async function refresh(){
  }
  if(!$('diffs').children.length)$('diffs').append(element('p','No paired reviews yet.'))
  table('usage',d.stats);table('hypotheses',d.hypotheses);table('experiments',d.experiments);table('due',d.due);table('choices',d.decisions)
+ let revision=d.library.revision
+ mountStyles($('styleLibrary'),d.catalog,d.library.library,{
+   performance:d.performance, prior:d.styles, save:async library=>{
+     const record=await api('library',{library,revision})
+     revision=record.revision
+   }
+ })
  $('styles').replaceChildren(...d.styles.map(style=>{const c=element('article');c.append(element('b',style.name),element('pre',JSON.stringify(style.controls,null,2)));return c}))
  if(!original){original=d.graph;for(const id of Object.keys(original))for(const input of ['from','to'])$(input).add(new Option(id,id));$('reset').click()}
  }catch(e){$('summary').replaceChildren();$('lane').replaceChildren();$('error').textContent=e.message}

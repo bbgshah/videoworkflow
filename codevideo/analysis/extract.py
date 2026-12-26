@@ -61,7 +61,7 @@ def analysis_size(src):
     return width, max(2, round(h * width / w) // 2 * 2)
 
 
-def scan(video, report, want_style):
+def scan(video, report, want_style, observations=None):
     """Bound memory and sample density. Never save any frame or audio to disk."""
     import cv2 as cv
     import numpy as np
@@ -127,6 +127,18 @@ def scan(video, report, want_style):
                 if want_style and frames % max(1, round(fps / 3)) == 0:
                     pixels = rgb[::7, ::7].reshape(-1, 3).astype(np.int32) // 32
                     samples.update((pixels @ [64, 8, 1]).tolist())
+                    if observations is not None:
+                        grey = cv.cvtColor(rgb, cv.COLOR_RGB2GRAY)
+                        edges = cv.Canny(grey, 70, 150)
+                        y, x = np.nonzero(edges)
+                        observations.append(dict(
+                            luma=float(grey.mean()) / 255,
+                            contrast=float(grey.std()) / 255,
+                            saturation=float(cv.cvtColor(rgb, cv.COLOR_RGB2HSV)[:, :, 1].mean()) / 255,
+                            edgeDensity=float(edges.mean()) / 255,
+                            edgeX=float(x.mean()) / w if len(x) else .5,
+                            edgeY=float(y.mean()) / h if len(y) else .5,
+                        ))
                     band = text_band(rgb, cv)
                     if band:
                         bands.append(band)
@@ -211,7 +223,8 @@ def movement(shots, energy):
 
 def extract(video, report, kind):
     summarize(report)  # Validate the complete shot timeline before decoding.
-    samples, bands, energy, count = scan(video, report, kind != "motion")
+    observations = []
+    samples, bands, energy, count = scan(video, report, kind != "motion", observations)
     result = {}
     if kind != "style":
         motion = movement(report["shots"], energy)
@@ -226,4 +239,9 @@ def extract(video, report, kind):
         result["motion"] = motion
     if kind != "motion":
         result["style"] = style(samples, bands)
+        if observations:
+            result["style"]["composition"] = {
+                key: limit(median(row[key] for row in observations), 0, 1)
+                for key in observations[0]
+            }
     return result, count

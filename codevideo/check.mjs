@@ -14,7 +14,7 @@ export function check(plan, alignment) {
     !plan.beats.length
   )
     throw Error('Missing topic, style, format or beats')
-  resolvePresets(plan.presets)
+  resolvePresets(plan.presets, plan)
   const ids = new Set()
   for (const b of plan.beats) {
     if (!/^[a-z][a-z0-9_-]*$/.test(b.id ?? '') || ids.has(b.id))

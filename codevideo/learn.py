@@ -68,6 +68,8 @@ def prepare(root, recipes, samples):
         else:
             updates[path] = body
         catalog["presets"][key] = meta
+        preview = ("palette", "captionEstimate") if kind == "style" else ("beatSeconds", "zoom", "pan")
+        catalog.setdefault("previews", {})[key] = {k: controls[k] for k in preview if k in controls}
         updates[INDEX] = encoded(catalog)
     return ids, updates
 

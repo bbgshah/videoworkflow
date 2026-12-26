@@ -18,4 +18,10 @@ assert.equal((await call('POST',{...body,expectedRevision:1,drafts:{assets:[{sou
 assert.equal((await call('POST',{...body,expectedRevision:1,drafts:{ideas:[{title:'new idea'}]}})).status,200);
 assert.equal((await call('GET',undefined,'googledrive_c')).status,409);
 assert.equal((await call('GET',undefined,'workspace')).status,200);
+const look={id:'one',family:'one',name:'private',archived:false,version:1,controls:{presets:{style:'style-1234567812345678',motion:'motion-1234567812345678'},captionPreset:'brand',palette:['#112233','#FFFFFF']}};
+const versioned={...body,profile:'workspace',drafts:{library:{versions:[look],favorite:'one'},fields:{},reviewFields:{}}};
+assert.equal((await call('POST',versioned)).status,200);
+assert.equal((await call('POST',versioned)).status,409);
+look.archived=true;
+assert.equal((await call('POST',{...versioned,expectedRevision:1})).status,400);
 console.log('PASS: owner planner draft CAS, scope isolation, explicit consent, bounded inputs and stale write rejection.');

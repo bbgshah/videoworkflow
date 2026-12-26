@@ -25,3 +25,5 @@ Upload or Both: ask publish now, schedule (date, time, time zone) or private; an
 - Never edit, delete or re-upload other videos.
 
 Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py context`). End your report with `## Handoff` (3–5 bullets).
+
+**New Shorts and Videos with a creative brief.** Check the live promise and style evidence against the owner-reviewed file. Preserve the final approval and upload process. After confirmed publication, record private analytics attribution with the run name as described in the library guide.

@@ -9,6 +9,11 @@ import json
 from pathlib import Path
 import sys
 
+def graph(config):
+    overrides = config.get("creative_flow", {})
+    return {s["id"]: overrides.get(s["id"], {}).get("deps", s["deps"]) for s in config["steps"]}
+
+
 def validate(config, draft):
     if not isinstance(config,dict) or not isinstance(config.get("steps"),list):
         raise ValueError("invalid workflow")
@@ -18,6 +23,13 @@ def validate(config, draft):
     if not isinstance(proposed,dict):
         raise ValueError("draft has no blueprint")
     steps=config["steps"]; current={s["id"]:s.get("deps",[]) for s in steps}
+    # Preserve the historical v4 base and lock both intake edges. Proposals
+    # for other steps can be authored against either graph.
+    overrides = config.get("creative_flow", {})
+    if overrides and proposed.get("01-research") == ["05-reference"]:
+        current = graph(config)
+    if any(proposed.get(k) != current[k] for k in overrides):
+        raise ValueError("reference intake order is fixed")
     if set(proposed)!=set(current):
         raise ValueError("blueprint must include every known step exactly once")
     for key,values in proposed.items():
@@ -39,13 +51,15 @@ def validate(config, draft):
     for node,deps in before.items():
         if not deps<=after[node]:
             raise ValueError(f"proposal removes an existing prerequisite for {node}")
-    # Optional reference must remain independent of script development.
-    if "05-reference" in proposed and "03-script" in proposed and "reference" in [s.get("optional") for s in steps]:
+    # Old proposals cannot change the parallel graph. New ones keep intake first.
+    if not current.get("01-research") and "05-reference" in proposed and "03-script" in proposed and "reference" in [s.get("optional") for s in steps]:
         if "03-script" in after["05-reference"] or "05-reference" in after["03-script"]:
             raise ValueError("optional reference and script branches must remain parallel")
     result=copy.deepcopy(config)
     for step in result["steps"]:
-        step["deps"]=proposed[step["id"]].copy()
+        if step["id"] not in overrides:
+            step["deps"]=proposed[step["id"]].copy()
+    closure(graph(result))
     changed=[{"step":node,"before":current[node],"after":proposed[node]} for node in current if current[node]!=proposed[node]]
     return {"proposal_only":True,"owner_approval":False,"changes":changed,"candidate":result}
 

@@ -94,7 +94,7 @@
    ],
    "skills": [],
    "report": "05-reference.md",
-   "done": "Given a supplied public reference, run Rea Video through python -m codevideo.learn on an authorized local video after topic approval alongside script development. Follow codevideo/presets/README.md. Test, publish and verify both presets on main. Include the Codevideo receipt under ## Handoff, plus a visual brief, observed limits and original asset requirements. Review real frames. Never copy footage, artwork, music or wording. Block on failure or use the owner waiver. Without a reference the controller skips extraction.",
+   "done": "Given a supplied public reference, run Rea Video through python -m codevideo.learn on an authorized local video when live dependencies permit, before research on new runs. Follow codevideo/presets/README.md. Test, publish and verify both presets on main. Include the Codevideo receipt under ## Handoff, plus a visual brief, observed limits and original asset requirements. Review real frames. Never copy footage, artwork, music or wording. Block on failure or use the owner waiver. Without a reference the controller skips extraction.",
    "role_file": "roles/05-reference.md",
    "optional": "reference"
   },
@@ -348,6 +348,18 @@
      "done": "≥5 titles, pick, 16:9 thumbnail text, description with chapters, pinned comment, lint results. Preliminary until thumbnail verified at render. Check the chosen title against the actual first frame and payoff."
     }
    }
+  }
+ },
+ "creative_flow": {
+  "01-research": {
+   "deps": [
+    "05-reference"
+   ]
+  },
+  "05-reference": {
+   "deps": [],
+   "inputs": [],
+   "gate": null
   }
  }
 }

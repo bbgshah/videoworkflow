@@ -24,7 +24,7 @@ MAX_BUNDLE = 500_000
 MAX_RUNS = 50
 MAX_FILES = 250
 STATE_FIELDS = ("run", "topic", "format", "version", "minutes", "revision", "steps",
-                "approvals", "render_backend", "agent_overrides", "reference", "reference_url")
+                "approvals", "render_backend", "agent_overrides", "reference", "reference_url", "creative")
 ARTIFACT_FIELDS = ("type", "file", "location", "verified", "duration")
 REGULAR = {"100644", "100755"}
 
