@@ -39,7 +39,7 @@ const memory=(initial={})=>{const m=new Map(Object.entries(initial));return {get
 function launch(local,tabStorage,response=200){
  let shown=false,requests=[],reloads=[],events={};const el={addEventListener(){},setAttribute(){},focus(){},remove(){},content:{cloneNode(){return {}}}};
  const window={localStorage:local,sessionStorage:tabStorage,addEventListener:(n,fn)=>events[n]=fn};window.self=window;window.top=window;
- const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,location:{pathname:'/',search:'?view=cloudflare',replace:x=>reloads.push(x)},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',addEventListener(){},getElementById:()=>({...el}),createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},fetch:async(url,opt)=>{requests.push([url,opt.headers.get('Authorization')]);if(response==='offline')throw Error('offline');return {ok:response===200,status:response}},console});
+ const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,URLSearchParams,location:{pathname:'/',search:'?view=cloudflare',replace:x=>reloads.push(x)},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',addEventListener(){},getElementById:()=>({...el}),createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},fetch:async(url,opt)=>{requests.push([url,opt.headers.get('Authorization')]);if(response==='offline')throw Error('offline');return {ok:response===200,status:response}},console});
  vm.runInContext(keyCode,ctx);return {window,requests,reloads,events,shown:()=>shown};
 }
 const wait=()=>new Promise(r=>setTimeout(r,0));
@@ -286,7 +286,7 @@ function restoreHarness(responses,{hidden=false,online=true,remembered=token}={}
  const window={localStorage:local,sessionStorage:tab,addEventListener(n,fn){events[n]=fn}};window.top=window;window.self=window;
  const document={visibilityState:hidden?'hidden':'visible',addEventListener(n,fn){docEvents[n]=fn},getElementById:element,createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}};
  const nav={onLine:online};
- const ctx=vm.createContext({window,document,navigator:nav,localStorage:local,sessionStorage:tab,Headers,TextEncoder,Date:Clock,setTimeout:(fn,delay)=>{const id=++seq;timer.set(id,{fn,due:now+delay});return id},clearTimeout:id=>timer.delete(id),location:{pathname:'/',search:'',replace:x=>reloads.push(x)},fetch:async(url,options)=>{requests.push([url,options.headers.get('Authorization')]);const response=responses.shift();if(response instanceof Error)throw response;if(typeof response==='function')return response();return {ok:response===200,status:response,json:async()=>({code:response===503?'drive_roster_stale':undefined})}},console});
+ const ctx=vm.createContext({window,document,navigator:nav,localStorage:local,sessionStorage:tab,Headers,TextEncoder,URLSearchParams,Date:Clock,setTimeout:(fn,delay)=>{const id=++seq;timer.set(id,{fn,due:now+delay});return id},clearTimeout:id=>timer.delete(id),location:{pathname:'/',search:'',replace:x=>reloads.push(x)},fetch:async(url,options)=>{requests.push([url,options.headers.get('Authorization')]);const response=responses.shift();if(response instanceof Error)throw response;if(typeof response==='function')return response();return {ok:response===200,status:response,json:async()=>({code:response===503?'drive_roster_stale':undefined})}},console});
  vm.runInContext(keyCode,ctx);
  return {local,tab,requests,reloads,elements,events,docEvents,document,nav,ctx,shown:()=>shown,advance:async(ms)=>{now+=ms;for(const [id,t] of [...timer])if(t.due<=now){timer.delete(id);t.fn()}await wait()},fire:(id,event)=>{for(const x of [...(element(id).events[event]||[])].sort((a,b)=>Number(b.capture)-Number(a.capture)))x.fn({preventDefault(){}})}};
 }
@@ -331,25 +331,54 @@ uctx.accessMode='drive';userView=vm.runInContext('users()',uctx);assert(userView
 await vm.runInContext('requestAccountSync()',uctx);assert.equal(accountRequests.length,1);assert.equal(accountReads,2);
 console.log('PASS: account sync queues authoritative owner request; displays truthful registration and stale status; Drive view read-only.');
 
-// Console home is a generic app directory gated by the same login;
-// opening/leaving the sole app pauses refreshing and removes private DOM.
+// Console home is a Modules workspace behind the same login;
+// opening/leaving the private workflow pauses refresh and removes private DOM.
 assert(html.includes('<title>Subhajit’s Console</title>'));
 assert(html.includes('id="console-home"'));assert(html.includes('id="workflow-shell" hidden'));
 assert.equal([...html.matchAll(/data-app="([^"]+)"/g)].map(x=>x[1]).join(','),'pidailey');
+assert.equal([...html.matchAll(/data-module="([^"]+)"/g)].map(x=>x[1]).join(','),'pidailey,gng-house');
+const {default:studioModuleWorker}=await import('../worker/studio.js');
+const fixtureOrigin='https://studio.example.invalid';
+const hostedModulesResponse=await studioModuleWorker.fetch(new Request(fixtureOrigin+'/',{headers:{'oai-authenticated-user-id':'synthetic-owner'}}),{});
+assert.equal(hostedModulesResponse.status,200);
+const hostedModules=await hostedModulesResponse.text();
+const anonymousModules=await studioModuleWorker.fetch(new Request(fixtureOrigin+'/'),{});
+assert.equal(anonymousModules.status,302);assert(!(await anonymousModules.text()).includes('the gng house'));
+const staticModuleTemplate=html.match(/<template id="studio-template">([\s\S]*?)<\/template>/)?.[1];
+assert(staticModuleTemplate);assert(!html.split('<template id="studio-template">')[0].includes('open-gng-house'));
+for(const markup of [staticModuleTemplate,hostedModules]){
+ const launcher=markup.match(/<section id="console-home"[\s\S]*?<\/section>/)?.[0];assert(launcher);
+ assert.equal([...launcher.matchAll(/data-module="([^"]+)"/g)].map(x=>x[1]).join(','),'pidailey,gng-house');
+ assert(launcher.includes('<h1>Modules</h1>'));assert(launcher.includes('2 modules'));assert(!launcher.includes('Your apps'));assert(!launcher.includes('Applications'));
+ assert(launcher.includes('<strong>Pidailey Workflow</strong>'));assert(launcher.includes('<strong>the gng house</strong>'));
+ assert(launcher.includes('<button type="button" class="console-module-card" id="open-pidailey"'));
+ const publicTag=launcher.match(/<(?:a|button)\b[^>]*\bid="open-gng-house"[^>]*>/)?.[0];assert(publicTag);
+ if(markup===staticModuleTemplate){
+  assert(publicTag.startsWith('<button type="button"'));assert(!publicTag.includes('href='));assert(launcher.includes('Locks Console before opening. Close the public site before signing back in.'));assert(launcher.includes('Lock &amp; open'));
+ }else{
+  assert(publicTag.startsWith('<a '));assert(publicTag.includes('href="https://bbgshah.github.io/?module=gng-house"'));assert(publicTag.includes('target="_blank"'));assert(publicTag.includes('rel="noopener noreferrer"'));assert(publicTag.includes('referrerpolicy="no-referrer"'));
+ }
+ assert(!launcher.includes('https://bbgshah.github.io/birthday/'));assert(!launcher.includes('<iframe'));assert(!launcher.includes('prefetch'));assert(!launcher.includes('token='));
+ assert(markup.includes('aria-label="Back to Console modules"'));
+}
+assert(app.includes("typeof window.studioOpenGngHouse!=='function'"));assert(!app.includes('bbgshah.github.io/birthday/'));
+assert(keyCode.includes("location.replace('https://bbgshah.github.io/birthday/')"));assert(!keyCode.includes('window.open('));assert(html.includes('<meta name="referrer" content="no-referrer">'));
+const hostedCSS=hostedModules.match(/<style>([\s\S]*?)<\/style>/)?.[1];assert.equal(hostedCSS,css);
+for(const detail of ['.console-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))','.console-module-grid{grid-template-columns:1fr','.console-module-card:focus-visible','.console-module-card{display:flex;min-width:0','background-image:radial-gradient(circle,#393939 1px,transparent 1px)','@media(max-width:340px)','min-height:44px'])assert(css.includes(detail),detail);
 assert(html.includes('Pidailey Workflow'));assert(html.includes('id="lock-console"'));assert(html.includes('id="back-console"'));
 const manifest54=JSON.parse(readFileSync(new URL('../pages/manifest.webmanifest',import.meta.url),'utf8'));
 assert.equal(manifest54.name,'Subhajit’s Console');assert.equal(manifest54.start_url,'/');
 const routeCode=app.slice(app.indexOf('function consoleWantsApp(){'),app.indexOf("$('#open-pidailey')?.addEventListener"));
-const routeEls={};let resumes=0,clears=0,routeHistory=[];
-const routeEl=k=>k==='#reviewPlayer'?null:routeEls[k]??=( {hidden:k==='#workflow-shell',textContent:'private',innerHTML:'private',classList:{add(){}},focus(){}} );
+const routeEls={};let resumes=0,clears=0,routeHistory=[],focusedRoute=null;
+const routeEl=k=>k==='#reviewPlayer'?null:routeEls[k]??=( {hidden:k==='#workflow-shell',textContent:'private',innerHTML:'private',classList:{add(){}},focus(){focusedRoute=k}} );
 const routeContext=vm.createContext({URLSearchParams,location:{pathname:'/',search:''},history:{pushState(a,b,url){routeHistory.push(url);routeContext.location.pathname='/';routeContext.location.search=url.includes('?')?'?'+url.split('?')[1]:''}},document:{title:''},$:routeEl,appOpen:true,consoleRouteEpoch:0,studioLocked:false,data:{private:'old'},lastPoll:42,nextPoll:50,pollError:false,relayEpoch:0,relay:{},relayLoading:false,relayAt:1,relayAttemptAt:1,relayError:'',rotationStatus:{},rotationAt:1,rotationError:'',clearProviderTelemetry:()=>clears++,resumeVisible:()=>resumes++,tab:'dashboard',drafts:new Map([['fixture',{title:'unsaved local draft'}]])});
 vm.runInContext(routeCode,routeContext);assert.equal(vm.runInContext('consoleWantsApp()',routeContext),false);
 vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.appOpen,false);assert.equal(routeEls['#workflow-shell'].hidden,true);assert.equal(routeEls['#console-home'].hidden,false);assert.equal(routeContext.data,null);assert.equal(resumes,0);
-vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEls['#workflow-shell'].hidden,false);assert.equal(routeEls['#console-home'].hidden,true);assert.equal(routeHistory.at(-1),'/?app=pidailey');assert.equal(resumes,1);
-routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);
+vm.runInContext('showConsoleRoute(true,true)',routeContext);assert.equal(routeEls['#workflow-shell'].hidden,false);assert.equal(routeEls['#console-home'].hidden,true);assert.equal(routeHistory.at(-1),'/?app=pidailey');assert.equal(resumes,1);assert.equal(focusedRoute,'#heading');
+routeContext.data={private:'new data'};vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.data,null);assert.equal(routeHistory.at(-1),'/');assert.equal(routeContext.drafts.get('fixture').title,'unsaved local draft');assert.equal(resumes,1);assert.equal(focusedRoute,'#open-pidailey');
 routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'cloudflare');assert.equal(resumes,2);
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
-console.log('PASS: single-app console launcher, legacy metrics deep link, navigation, private view clearing and preserved local drafts.');
+console.log('PASS: hosted and generated Modules launcher, private native button and public no-referrer bridge / sign-out button, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
 // Closing the application must stop even an already-started dashboard response
 // from restoring private data or causing a second background fetch.
 let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;
@@ -385,7 +414,7 @@ function renderedLock(markup,script,pages,{lostUnlock=false}={}){
  }
  for(const id of ['gate','key','email','message','go','drive-mode','drive-picker','drive-file','drive-file-name'])assert(elements[id],id);
  const window={localStorage:local,sessionStorage:tabStorage,addEventListener(){}};window.top=window;window.self=window;
- const context=vm.createContext({document:{visibilityState:'visible',getElementById:id=>elements[id]||null,addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},window,localStorage:local,sessionStorage:tabStorage,location:{hash:'',pathname:'/',search:'',replace:x=>navigations.push(x)},history:{replaceState(){}},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},Date,Headers,TextEncoder,crypto,btoa,console,
+ const context=vm.createContext({document:{visibilityState:'visible',getElementById:id=>elements[id]||null,addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},window,localStorage:local,sessionStorage:tabStorage,location:{hash:'',pathname:'/',search:'',replace:x=>navigations.push(x)},history:{replaceState(){}},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},Date,Headers,TextEncoder,URLSearchParams,crypto,btoa,console,
   fetch:async(url,options)=>{const path=new URL(url,gateOrigin).pathname;const body=options?.body?JSON.parse(options.body):null;requests.push([path,body]);assert(['/auth/drive-challenge','/auth/drive-unlock','/auth/challenge','/auth/unlock'].includes(path),'unexpected fixture route '+path);
    if(path==='/auth/drive-unlock'&&lost){lost=false;throw new TypeError('Synthetic transport reset')};
    return {ok:true,status:200,json:async()=>path.endsWith('challenge')?{salt:'synthetic-salt',configured:true}:{token:'k'.repeat(43)}}}});
@@ -423,3 +452,47 @@ for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCo
 console.log('PASS: hosted and generated lock entrypoints gate local filename/size/content, preserve invalid selection, guide iOS rename, allow owner switching, retry lost transport with same attempt proof, and accept old/new valid files.');
 
 assert(app.includes('Login security'));
+
+// Public module shares the Pages origin: no auto sign-out or private fetch on
+// bridge entry. A real click must confirm revocation, remove every remembered
+// Console token from both stores, then navigate in the same tab. Synthetic
+// fixtures intentionally exercise failure, malformed values and races.
+function publicModuleHarness({bridge=true,localValue=null,tabValue=null,lockReply=null,denyStorage=false}={}){
+ const requests=[],navigations=[],events={},elements={},removeCalls=[];
+ let shown=false;
+ const makeStore=(name,value)=>{const values=new Map(value===null?[]:[[STORAGE,value]]);return {
+  getItem(k){if(denyStorage&&name==='local')throw Error('storage unavailable');return values.get(k)??null},setItem(k,v){values.set(k,v)},
+  removeItem(k){removeCalls.push([name,k]);values.delete(k)}
+ }};
+ const local=makeStore('local',localValue),tabStorage=makeStore('tab',tabValue);
+ const element=id=>elements[id]??=({hidden:false,required:false,value:'',disabled:false,textContent:'',events:{},setAttribute(k,v){this[k]=v},addEventListener(n,fn,opt){(this.events[n]??=[]).push({fn,capture:opt===true||opt?.capture===true})},focus(){},remove(){},content:{cloneNode(){return {}}}});
+ const window={localStorage:local,sessionStorage:tabStorage,addEventListener(n,fn){events[n]=fn}};window.self=window;window.top=window;
+ const ctx=vm.createContext({window,localStorage:local,sessionStorage:tabStorage,Headers,TextEncoder,URLSearchParams,Date,navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},document:{visibilityState:'visible',getElementById:element,querySelector:()=>element('title'),addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},
+  location:{pathname:'/',search:bridge?'?module=gng-house':'',replace(url){if(url==='https://bbgshah.github.io/birthday/'){assert.equal(local.getItem(STORAGE),null);assert.equal(tabStorage.getItem(STORAGE),null)}navigations.push(url)}},
+  fetch:async(url,options)=>{const path=new URL(url,fixtureOrigin).pathname;requests.push({path,authorization:options.headers.get('Authorization'),credentials:options.credentials,referrerPolicy:options.referrerPolicy,redirect:options.redirect});
+   assert(['/auth/remember','/auth/lock'].includes(path),'unexpected public bridge read '+path);
+   if(path==='/auth/remember')return {ok:true,status:200,json:async()=>({ok:true})};
+   return lockReply?lockReply({local,tabStorage,events,requests}):{ok:true,status:200,json:async()=>({ok:true})}},console});
+ vm.runInContext(keyCode,ctx);
+ async function submit(){for(const h of element('gate').events.submit||[])await h.fn({preventDefault(){}})}
+ return {requests,navigations,removeCalls,events,local,tabStorage,elements,element,submit,window,shown:()=>shown};
+}
+const tokenA='a'.repeat(43),tokenB='b'.repeat(43),tokenC='c'.repeat(43),destination='https://bbgshah.github.io/birthday/';
+const bridge=publicModuleHarness({localValue:tokenA,tabValue:tokenB});await wait();
+assert.equal(bridge.requests.length,0);assert(!bridge.shown());assert.equal(bridge.local.getItem(STORAGE),tokenA);assert.equal(bridge.tabStorage.getItem(STORAGE),tokenB);
+assert.equal(bridge.element('go').textContent,'Lock Pages Console & open');assert(bridge.element('message').textContent.includes('signs out any saved Pages Console session first'));
+await bridge.submit();assert.deepEqual(bridge.navigations,[destination]);assert.deepEqual(bridge.requests.map(x=>[x.path,x.authorization]),[['/auth/lock','Bearer '+tokenA],['/auth/lock','Bearer '+tokenB]]);
+assert.deepEqual(bridge.removeCalls,[['local',STORAGE],['tab',STORAGE]]);
+for(const req of bridge.requests){assert.equal(req.credentials,'omit');assert.equal(req.referrerPolicy,'no-referrer');assert.equal(req.redirect,'error')}
+assert(!bridge.navigations[0].includes('?')&&!bridge.navigations[0].includes('#'));assert(!JSON.stringify(bridge.navigations).includes(tokenA));
+const returnAfterBridge=publicModuleHarness({bridge:false});await wait();assert(!returnAfterBridge.shown());assert.equal(returnAfterBridge.requests.length,0);
+const malformed=publicModuleHarness({localValue:'invalid-local',tabValue:'invalid-tab'});await malformed.submit();assert.equal(malformed.requests.length,0);assert.deepEqual(malformed.navigations,[destination]);assert.equal(malformed.local.getItem(STORAGE),null);assert.equal(malformed.tabStorage.getItem(STORAGE),null);
+const stale=publicModuleHarness({localValue:tokenA,tabValue:tokenA});await stale.submit();assert.equal(stale.requests.length,1);assert.deepEqual(stale.navigations,[destination]);
+for(const lockReply of [()=>({ok:false,status:503}),()=>({ok:true,status:200,json:async()=>({ok:false})}),()=>({ok:true,status:200,json:async()=>{throw Error('bad response')}}),()=>{throw Error('transport reset')} ]){
+ const blocked=publicModuleHarness({localValue:tokenA,tabValue:tokenB,lockReply});await blocked.submit();assert.equal(blocked.navigations.length,0);assert.equal(blocked.local.getItem(STORAGE),tokenA);assert.equal(blocked.tabStorage.getItem(STORAGE),tokenB);assert(blocked.element('message').textContent.includes('Public site not opened'));assert.equal(blocked.element('go').disabled,false);
+}
+const competing=publicModuleHarness({localValue:tokenA,lockReply:({local,events})=>{local.setItem(STORAGE,tokenC);events.storage({key:STORAGE,newValue:tokenC});return {ok:true,status:200,json:async()=>({ok:true})}}});await competing.submit();assert.equal(competing.navigations.length,0);assert.equal(competing.local.getItem(STORAGE),tokenC);assert(competing.element('message').textContent.includes('sign-in changed'));
+const storageBlocked=publicModuleHarness({localValue:tokenA,denyStorage:true});await storageBlocked.submit();assert.equal(storageBlocked.requests.length,0);assert.equal(storageBlocked.navigations.length,0);assert(storageBlocked.element('message').textContent.includes('Public site not opened'));
+const activePublic=publicModuleHarness({bridge:false,localValue:tokenA});await wait();assert(activePublic.shown());assert.equal(activePublic.requests[0].path,'/auth/remember');
+activePublic.tabStorage.setItem(STORAGE,tokenB);await activePublic.window.studioOpenGngHouse();assert.deepEqual(activePublic.navigations,[destination]);assert.deepEqual(activePublic.requests.map(x=>x.path),['/auth/remember','/auth/lock','/auth/lock']);assert.equal(activePublic.local.getItem(STORAGE),null);assert.equal(activePublic.tabStorage.getItem(STORAGE),null);
+console.log('PASS: explicit public module sign-out bridge; no pre-click restore/data reads; revoke and clear all current remembered tokens before same-tab navigation; malformed/stale tokens, failed sign-out, competing writes and storage denial fail safely; normal auth restoration remains.');
