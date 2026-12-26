@@ -5,6 +5,7 @@ const app=readFileSync(new URL('../pages/app.js',import.meta.url),'utf8'), html=
 assert(html.includes('Ask Subhajit for an Encryption Key.'));
 assert(html.includes('src="/logo.png"'));assert(html.includes('background:#000'));
 assert(html.includes('data-tab="assignments"'));assert(html.includes('data-tab="live"'));
+assert(html.includes('data-tab="dashboard" class="active" aria-current="page"'));
 assert(css.includes('.assignment-review'));assert(app.includes('POLL_MS=60000,LIVE_POLL_MS=30000'));
 const partial=app.slice(app.indexOf('function ongoingRuns()'),app.indexOf('function recovery()'));
 let context=vm.createContext({data:{workspace:{runs:[
@@ -68,12 +69,21 @@ timing.tab='dashboard';timing.data={requests:[{status:'pending'}]};assert.equal(
 timing.pollError=true;assert.equal(vm.runInContext('pollDelay()',timing),120000);
 timing.document.visibilityState='hidden';assert.equal(vm.runInContext('canPoll()',timing),false);
 timing.document.visibilityState='visible';timing.navigator.onLine=false;assert.equal(vm.runInContext('canPoll()',timing),false);
+timing.navigator.onLine=true;vm.runInContext('studioLocked=true',timing);assert.equal(vm.runInContext('canPoll()',timing),false);
 let reads=0;statsContext.canPoll=()=>false;statsContext.window.studioFetch=async()=>{reads++;return {ok:true,json:async()=>fixture}};
 await vm.runInContext('readNative(true)',statsContext);await vm.runInContext('refreshInfra(true,true)',statsContext);assert.equal(reads,0);
 statsContext.canPoll=()=>true;await vm.runInContext('readNative(true)',statsContext);assert.equal(reads,1);
 await vm.runInContext('readNative()',statsContext);assert.equal(reads,1);
 assert(app.includes("window.addEventListener('online',resumeVisible)"));assert(app.includes("if(!canPoll())return;if(!loading"));
 console.log('PASS: adaptive visible polling, error backoff, offline/hidden gating, status read throttle and immediate resume.');
+let releaseNative;
+statsContext.window.studioFetch=()=>new Promise(resolve=>releaseNative=resolve);
+const lateNative=vm.runInContext('readNative(true)',statsContext);
+statsContext.accessMode='drive';vm.runInContext('clearProviderTelemetry()',statsContext);
+releaseNative({ok:true,json:async()=>({sources:[{source:'private-owner-only'}]})});
+await lateNative;assert.equal(vm.runInContext('nativeSources',statsContext),null);
+await vm.runInContext('readNative(true)',statsContext);statsContext.accessMode='owner';
+
 
 // Release 41: parallel optional branch, true terminal skip state, and fixed owner gates.
 const {statusFor}=await import('../worker/studio.js');
@@ -99,7 +109,7 @@ assert.equal(statusFor(legacy).steps.find(s=>s.id==='05-reference').gate,'storyl
 console.log('PASS: v4 optional parallel branch, real dependency readiness, skipped terminal states and legacy v3 gate discipline.');
 
 const toolsCode=app.slice(app.indexOf('const OWNER_TABS='),app.indexOf('function render(){'));
-const dctx=vm.createContext({URL,data:{profiles:[{id:'profile-a',label:'Primary'}],workspace:{runs:[{...modern,view:statusFor(modern)}]}},profile:'profile-a',accessMode:'owner',activeRun:()=>null,esc:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),card:(t,v)=>'<h2>'+t+'</h2>'+v,stat:(v,t)=>String(v)+' '+t,pill:(v,t)=>t||v,fmt:x=>x||'Not synced',link:()=>'',usageCard:(x,u,l)=>x+' '+u+'/'+l,statusLabel:x=>x.state,canPoll:()=>true,toast(){},render(){},console,window:{studioFetch(){throw Error('Unexpected write from local drafts')}},Date});
+const dctx=vm.createContext({URL,data:{profiles:[{id:'profile-a',label:'Primary'}],workspace:{runs:[{...modern,view:statusFor(modern)}]}},profile:'profile-a',accessMode:'owner',activeRun:()=>null,esc:x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),card:(t,v)=>'<h2>'+t+'</h2>'+v,stat:(v,t)=>String(v)+' '+t,pill:(v,t)=>t||v,fmt:x=>x||'Not synced',link:()=>'',usageCard:(x,u,l)=>x+' '+u+'/'+l,statusLabel:x=>x.state,canPoll:()=>true,toast(){},render(){},clearProviderTelemetry(){},console,window:{studioFetch(){throw Error('Unexpected write from local drafts')}},Date});
 vm.runInContext(toolsCode,dctx);
 assert(vm.runInContext('validGraph(graphDependencies(null))',dctx));
 assert(!vm.runInContext('validGraph({"01-research":["02-hooks"],"02-hooks":["01-research"]})',dctx));
@@ -142,6 +152,50 @@ for(const id of ['agents','planner','review','reliability'])assert(html.includes
 assert(html.includes('media-src blob:'));const assetVersion=html.match(/key\.js\?v=([a-f0-9]{16})/)[1];assert(keyCode.includes('app.js?v='+assetVersion));assert(keyCode.includes('studio.css?v='+assetVersion));
 assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));
 console.log('PASS: validated local proposals, safe URL and judgment scoring, cycle rejection, escaped content, account isolation, owner-only provider reads, draft review and release navigation.');
+
+// Reliability view: automatic reads only when visible and due; retain last
+// actual verified timestamps on failure and block stale rotation controls.
+const rctx=vm.createContext({URL,data:{profiles:[{id:'profile-a',label:'Primary'}],workspace:{runs:[]}},profile:'profile-a',accessMode:'owner',activeRun:()=>null,esc:dctx.esc,card:dctx.card,stat:dctx.stat,pill:dctx.pill,fmt:dctx.fmt,link:dctx.link,usageCard:dctx.usageCard,statusLabel:dctx.statusLabel,canPoll:()=>true,toast(){},render(){},clearProviderTelemetry(){},console,window:{studioFetch(){throw Error('unexpected request')}},Date});
+vm.runInContext(toolsCode,rctx);
+let clock=Date.now(),relayReads=[],relayVisible=true,relayFailure=false,rotationFailure=false;
+class RelayDate extends Date{static now(){return clock}}
+rctx.Date=RelayDate;rctx.tab='reliability';rctx.canPoll=()=>relayVisible;rctx.render=()=>{};
+const relayFixture={queue:{pending:1,processing:0},sources:[{source:'github',status:'pending',cooldownUntil:'2099-01-01T00:00:00Z'}]};
+rctx.window.studioFetch=async(url,opts)=>{relayReads.push(url);assert.equal(opts.cache,'no-store');if(url.includes('rotations'))return {ok:!rotationFailure,status:503,json:async()=>({jobs:[]})};return {ok:!relayFailure,status:503,json:async()=>relayFixture}};
+await vm.runInContext('relevantReliability()',rctx);
+assert.deepEqual(relayReads,['/api/reliability','/api/drive-key/rotations']);
+assert.equal(vm.runInContext('relayAt',rctx),clock);assert.equal(vm.runInContext('rotationAt',rctx),clock);
+assert.equal(vm.runInContext('reliabilityDelay()',rctx),300000); // pending backoff is not busy
+vm.runInContext('relay.queue.recent=[{status:"pending",source:"coordinator"}]',rctx);assert.equal(vm.runInContext('reliabilityDelay()',rctx),120000);vm.runInContext('relay.queue.recent=[]',rctx);
+assert(vm.runInContext('rotationCurrent()',rctx));
+clock+=299999;await vm.runInContext('relevantReliability()',rctx);assert.equal(relayReads.length,2);
+clock++;await vm.runInContext('relevantReliability()',rctx);assert.equal(relayReads.length,4);
+const confirmedAt=vm.runInContext('relayAt',rctx);
+relayFailure=true;clock+=300000;await vm.runInContext('relevantReliability()',rctx);
+assert.equal(relayReads.length,5);assert.equal(vm.runInContext('relayAt',rctx),confirmedAt);
+assert.equal(vm.runInContext('relayAttemptAt',rctx),clock);assert.equal(vm.runInContext('reliabilityDelay()',rctx),120000);
+assert(!vm.runInContext('rotationCurrent()',rctx));assert(vm.runInContext('reliability()',rctx).includes('Last confirmed snapshot shown'));
+relayFailure=false;rotationFailure=true;clock+=120000;await vm.runInContext('relevantReliability()',rctx);
+assert.equal(relayReads.length,7);assert.equal(vm.runInContext('relayAt',rctx),clock);
+assert.equal(vm.runInContext('rotationAt',rctx),confirmedAt);
+assert(vm.runInContext('reliability()',rctx).includes('Key replacement controls disabled until verified'));
+assert(!vm.runInContext('rotationCurrent()',rctx));
+rotationFailure=false;clock+=120000;await vm.runInContext('relevantReliability()',rctx);
+assert.equal(relayReads.length,9);assert(vm.runInContext('rotationCurrent()',rctx));
+rctx.tab='dashboard';clock+=600000;await vm.runInContext('readReliability(true)',rctx);assert.equal(relayReads.length,9);
+rctx.tab='reliability';relayVisible=false;await vm.runInContext('readReliability(true)',rctx);assert.equal(relayReads.length,9);
+assert(vm.runInContext('reliability()',rctx).includes('Refresh paused'));
+relayVisible=true;
+let releaseRelay;
+rctx.window.studioFetch=()=>new Promise(resolve=>releaseRelay=resolve);
+const lateRelay=vm.runInContext('readReliability(true)',rctx);
+rctx.accessMode='drive';vm.runInContext('clearPrivateDesk()',rctx);
+releaseRelay({ok:true,json:async()=>relayFixture});await lateRelay;
+assert.equal(vm.runInContext('relay',rctx),null);assert.equal(vm.runInContext('rotationStatus',rctx),null);
+assert.equal(vm.runInContext('relayAt',rctx),0);assert.equal(vm.runInContext('rotationAt',rctx),0);
+rctx.accessMode='owner';rctx.Date=Date;
+console.log('PASS: visible-only reliability polling, truthful freshness, independent rotation status, owner-epoch late response rejection.');
+
 
 // Explicit owner-only persistence: no autosave, safe revision compare, local changes retained.
 const writes=[],notices=[];Object.assign(dctx,{tab:'planner',TextEncoder,confirm:()=>true,toast:x=>notices.push(x)});

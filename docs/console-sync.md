@@ -25,6 +25,7 @@ For infrastructure metrics, the backend supports a dedicated `CLOUDFLARE_READ_TO
 - A provider error must retain the last verified snapshot with its original timestamp; it must not turn a failed read into zero usage or an empty inventory.
 - A verified account disconnect removes its cached access; a temporary file-read failure retains the last successful account inventory.
 - A stale or failed job is visible in the console; try again on the next scheduled check or use the manual sync control. Do not reset workflow steps as a sync workaround.
+- Reliability refreshes stored telemetry only on the visible, online owner tab: normally every five minutes, every two minutes when eligible jobs or rotations are active or a read failed. Backed-off jobs do not trigger fast polling. The view distinguishes last successful read from failed attempt and independent rotation status. Stale or failed rotation status blocks key replacement controls until refreshed; the backend still requires exact owner confirmation. Private cached views and in-flight responses are discarded on lock/access change.
 - If the new backend version regresses, roll back to the previous tested version and frontend. Preserve the existing database, owner access key and webhook/notification secrets.
 - Confirm the key gate rejects unauthenticated API access, the manual request reaches a completed queue record, the scheduled source check completes, GitHub revision is accurate, and account inventories remain isolated before disabling fallback work.
 
