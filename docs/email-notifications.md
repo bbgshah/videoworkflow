@@ -41,3 +41,12 @@ or broaden the audience. The user may disable notifications at any time.
 Run the template, delivery and event tests with Python. Synthetic fixtures are
 not real notifications. The recipient's original connection and profile
 ownership must be verified by the coordinator immediately before actual sends.
+
+
+The owner-only Reliability & providers panel shows the last 30 UTC dates of
+journal counts and accepted messages by template, plus all unresolved pending,
+sending or uncertain events regardless of age. These are Gmail acceptance
+records, not delivery or read receipts. Missing/unavailable journal data never
+appears as zero. The panel has no recipient addresses, provider message IDs,
+raw event references, keys, content or retry/send control. No extra provider
+requests are made by viewing the journal.

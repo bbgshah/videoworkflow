@@ -127,6 +127,13 @@ assert(vm.runInContext('review()',dctx).includes('local video'));
 assert(vm.runInContext('reliability()',dctx).includes('Unknown usage or cost is not zero'));
 assert(vm.runInContext('reliability()',dctx).includes('Verified Composio connections'));
 assert(vm.runInContext('reliability()',dctx).includes('No verified connector metadata yet'));
+assert(vm.runInContext('reliability()',dctx).includes('Email delivery journal not yet verified'));
+vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{sent:2,cancelled:0},acceptedByKind:{welcome:2},unresolved:{pending:0,sending:0,uncertain:1}}}',dctx);
+const emailView=vm.runInContext('reliability()',dctx);
+assert(emailView.includes('Project email delivery'));assert(emailView.includes('Acceptance is not a delivery/read receipt'));
+assert(emailView.includes('never automatically resent'));
+dctx.accessMode='drive';assert(!vm.runInContext('reliability()',dctx).includes('Project email delivery'));dctx.accessMode='owner';
+
 for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
 assert(html.includes('media-src blob:'));const assetVersion=html.match(/key\.js\?v=([a-f0-9]{16})/)[1];assert(keyCode.includes('app.js?v='+assetVersion));assert(keyCode.includes('studio.css?v='+assetVersion));
 assert(keyCode.includes('drive-key'));assert(keyCode.includes('security'));assert(keyCode.includes('reliability'));

@@ -85,6 +85,21 @@ try{
  assert(!JSON.stringify(reliability.providerRegistry).includes('private@example.test'));
  assert(!JSON.stringify(reliability.providerRegistry).includes('private-account'));
  assert(!JSON.stringify(reliability.providerRegistry).includes('malicious'));
+ assert.equal(reliability.mailDelivery.available,true);
+ assert.equal(reliability.mailDelivery.totals.sent,0);
+ const mailInsert=raw.prepare('INSERT INTO project_mail_events(event_key,profile,recipient,kind,template_version,status,created,updated,message_id) VALUES(?,?,?,?,?,?,?,?,?)');
+ const mailAt=new Date().toISOString();
+ mailInsert.run('private-ref-1','private-profile','private@example.test','welcome',1,'sent',mailAt,mailAt,'private-provider-message');
+ mailInsert.run('private-ref-2','private-profile','private@example.test','run_update',1,'uncertain',mailAt,mailAt,null);
+ mailInsert.run('private-ref-3','private-profile','private@example.test','key_replaced',1,'sending','2020-01-01T00:00:00Z','2020-01-01T00:00:00Z',null);
+ reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
+ assert.equal(reliability.mailDelivery.totals.sent,1);
+ assert.equal(reliability.mailDelivery.acceptedByKind.welcome,1);
+ assert.equal(reliability.mailDelivery.lastAccepted,mailAt);
+ assert.equal(reliability.mailDelivery.unresolved.uncertain,1);
+ assert.equal(reliability.mailDelivery.unresolved.sending,1);
+ assert.equal(reliability.mailDelivery.totals.sending,0);
+ for(const secret of ['private-ref','private-profile','private@example.test','private-provider-message'])assert(!JSON.stringify(reliability.mailDelivery).includes(secret));
  assert(reliability.queue.failed>=3);assert(reliability.queue.deadLetter.some(j=>j.source==='github'));assert.equal(reliability.quota.status,'unknown');
  assert(!JSON.stringify(reliability).includes('fixture-salt'));assert(!JSON.stringify(reliability).includes(proof));
  assert(reliability.checkpoints.length>=2);
@@ -146,6 +161,8 @@ try{
  assert.equal((await req('/auth/unlock','POST',{proof})).status,401);
  const newLogin=await(await req('/auth/unlock','POST',{proof:newProof})).json();ownerToken=newLogin.token;
  assert(ownerToken);assert.equal((await req('/api/dashboard','GET',null,ownerHeaders())).status,200);
+ raw.exec('DROP TABLE project_mail_events');
+ assert.deepEqual((await(await req('/api/reliability','GET',null,ownerHeaders())).json()).mailDelivery,{available:false});
  assert.equal((await req('/api/security/revoke','POST',{scope:'owner',confirmed:true},ownerHeaders())).status,200);
  assert.equal((await req('/api/dashboard','GET',null,ownerHeaders())).status,401);
 }finally{globalThis.fetch=actualFetch}

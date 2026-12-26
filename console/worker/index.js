@@ -381,6 +381,26 @@ async function providerConnectionRegistry(db){
  });
  return {observedAt,stale,source:'Composio connected-account metadata (not a provider health or billing check)',items};
 }
+// Owner-only aggregate journal view; never select recipient, profile, message
+// ID, event reference, body or provider response. A failed migration must not
+// masquerade as zero activity. A send marked sent means Gmail accepted it.
+async function mailDeliveryStatus(db){
+ const totals={pending:0,sending:0,sent:0,uncertain:0,cancelled:0},kinds={welcome:0,key_replaced:0,run_update:0,owner_review:0,digest:0};
+ const since=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+ try{
+  const rows=(await db.prepare("SELECT kind,status,COUNT(*) n,MAX(updated) last FROM project_mail_events WHERE status IN ('pending','sending','sent','uncertain','cancelled') AND updated>=? GROUP BY kind,status").bind(since).all()).results;
+  let lastAccepted=null;
+  for(const r of rows){
+   if(!Object.hasOwn(kinds,r.kind)||!Object.hasOwn(totals,r.status)||!Number.isSafeInteger(r.n)||r.n<0)continue;
+   totals[r.status]+=r.n;
+   if(r.status==='sent'){kinds[r.kind]+=r.n;if(isTime(r.last)&&(!lastAccepted||Date.parse(r.last)>Date.parse(lastAccepted)))lastAccepted=r.last}
+  }
+  const unresolved=(await db.prepare("SELECT status,COUNT(*) n FROM project_mail_events WHERE status IN ('pending','sending','uncertain') GROUP BY status").all()).results;
+  const open={pending:0,sending:0,uncertain:0};
+  for(const r of unresolved)if(Object.hasOwn(open,r.status)&&Number.isSafeInteger(r.n)&&r.n>=0)open[r.status]=r.n;
+  return {available:true,since,totals,acceptedByKind:kinds,lastAccepted,unresolved:open};
+ }catch{return {available:false}}
+}
 async function reliabilityStatus(env){
  const db=env.DB,counts={pending:0,processing:0,done:0,failed:0};
  for(const x of (await db.prepare("SELECT status,COUNT(*) n FROM sync_inbox GROUP BY status").all()).results)if(Object.hasOwn(counts,x.status))counts[x.status]=x.n;
@@ -391,7 +411,7 @@ async function reliabilityStatus(env){
  const checkpoints=(await db.prepare('SELECT id,created,run_count AS runCount FROM run_checkpoints ORDER BY created DESC LIMIT 12').all()).results;
  const native=await nativeStatus(env);
  const observation=await githubObservation(db);
- return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,providerRegistry:await providerConnectionRegistry(db),githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))}};
+ return {queue:{...counts,recent:recent.map(projection),deadLetter:recent.filter(x=>x.status==='failed').map(projection)},sources:native.sources,providerRegistry:await providerConnectionRegistry(db),mailDelivery:await mailDeliveryStatus(db),githubObservation:observation?{head:observation.sha.slice(0,8),observedAt:observation.observedAt,source:observation.source,runCount:observation.runs.length}:null,quota:await quotaStatus(db),checkpoints,security:{ownerSessions:owner?.n||0,driveSessions:ds.map(x=>({profile:x.profile,count:x.n}))}};
 }
 const failureMessage=kind=>({transient:'Provider temporarily unavailable; retry within limits',permission:'Provider access denied; verify authorization',stale:'Stale observation rejected',setup:'Provider identity/configuration not verified',invalid:'Incomplete or invalid observation retained last verified state'})[kind]||'Sync failed; previous verified data retained';
 async function smallBody(req,max=2048){
