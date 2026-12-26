@@ -6,12 +6,19 @@ deployment identifiers, account selectors, OAuth credentials, owner keys,
 private logs, provider response payloads, and real user data. Do not commit
 these from a deployment environment.
 
+## Task-local starting points
+Use the current Git blob hashes and open only the files for the requested change.
+- Sign-in, Drive key picker, session or API access: `worker/index.js`, `scripts/test-access.mjs` and `scripts/test-ui.mjs`; `scripts/build-pages.mjs` for the static lock page.
+- Authenticated Console views: `worker/studio.js` and the relevant `scripts/test-app.mjs` / `scripts/test-ui.mjs`.
+- Account provisioning or rotation: `scripts/drive_onboarding.py` or `scripts/drive_rotation.py`, matching Python tests, and [sync/access docs](../docs/console-sync.md). The canonical managed filename is `auth.subhajitkey`; .txt remains rejected.
+- Native sync, reliability or mail: `worker/native-sync.js`, relevant `scripts/test-native-sync.mjs` / `scripts/test-reliability.mjs`, or `scripts/project_mail*.py` and its tests. Use [email docs](../docs/email-notifications.md) only for mail changes.
+- Read run data only if required to reproduce the specific console issue; never claim or alter a production step during maintenance.
+
 ## Local verification
 Use Node 22+ and Python 3.12+:
 ```sh
 npm test
-python scripts/test_drive_onboarding.py
-python scripts/test_drive_rotation.py
+python -m unittest discover -s scripts -p 'test_*.py'
 node scripts/build-pages.mjs
 ```
 The test suite uses synthetic SQLite and provider fixtures, not real accounts.

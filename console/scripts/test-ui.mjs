@@ -239,14 +239,16 @@ vm.runInContext(driveUi,gateContext);
 gateContext.call=async(path,body)=>{gateRequests.push([path,JSON.parse(JSON.stringify(body))]);return {ok:true,json:async()=>path.endsWith('challenge')?{salt:'fixture-salt'}:{token:'t'.repeat(43)}}};
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,true);assert.equal(gateElements['drive-file'].hidden,true);
 gateElements.email.value='Fake@Example.Test';await vm.runInContext('driveStage(call)',gateContext);
-assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateElements['drive-picker'].hidden,false);assert.equal(gateContext.go.textContent,'Check Auth');assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);
+assert.equal(gateElements['drive-file'].hidden,false);assert.equal(gateElements['drive-picker'].hidden,false);assert.equal(gateContext.go.textContent,'Check Auth');assert.equal(gateContext.input.hidden,true);assert.equal(gateContext.input.required,false);assert.equal(gateContext.go.disabled,true);assert.equal(gateElements['drive-mode'].disabled,false);
 assert.deepEqual(gateRequests,[['/auth/drive-challenge',{email:'fake@example.test'}]]);
 const file=(name,body,size=body.length)=>({name,size,text:async()=>body});
 for(const bad of [file('auth.subhajitkey','wrong'),file('auth.subhajitkey','!'.repeat(43)),file('key.pdf',rawFixture),file('auth.subhajitkey',rawFixture,513),file('key.txt',rawFixture)]){
- gateElements['drive-file'].files=[bad];gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,bad.name);if(bad.name==='key.txt'){assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'true');assert(gateContext.msg.textContent.includes('rename it in Files to auth.subhajitkey'))}await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'');assert.equal(gateElements['drive-file-name'].textContent,'Choose private key file');
+ gateElements['drive-file'].value='selected';gateElements['drive-file'].files=[bad];gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,bad.name);
+ if(bad.name==='key.txt'){assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'true');assert(gateContext.msg.textContent.includes('tap Rename, enter auth.subhajitkey'));assert(gateContext.msg.textContent.includes('confirm the extension change'))}
+ await assert.rejects(vm.runInContext('driveStage(call)',gateContext));assert.equal(gateRequests.length,1);assert.equal(gateElements['drive-file'].value,'selected');assert.equal(gateElements['drive-file-name'].textContent,bad.name);assert.equal(gateContext.go.disabled,true);assert.equal(gateElements['drive-mode'].disabled,false);
 }
 for(const name of ['auth.subhajitkey','auth (1).subhajitkey','key.subhajitkey','key (1).subhajitkey']){
- gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,name);assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'false');
+ gateElements['drive-file'].files=[file(name,rawFixture+'\n')];gateElements['drive-file'].value='selected';gateElements['drive-file'].change();assert.equal(gateElements['drive-file-name'].textContent,name);assert.equal(gateElements['drive-file'].attributes['aria-invalid'],'false');assert.equal(gateContext.go.disabled,false);
  await vm.runInContext('driveStage(call)',gateContext);
  assert.equal(gateElements['drive-file'].value,'');
  assert.deepEqual(gateRequests.at(-1),['/auth/drive-unlock',{email:'fake@example.test',proof:proofFixture,attemptId:gateRequests[1][1].attemptId}]);
@@ -257,7 +259,7 @@ assert.equal(derivations.length,4);
 gateElements['drive-mode'].click();assert.equal(gateContext.input.hidden,false);assert.equal(gateContext.input.required,true);assert.equal(gateElements['drive-file'].hidden,true);assert.equal(gateElements['drive-picker'].hidden,true);
 assert(html.includes('id="drive-file" type="file" accept=".subhajitkey"'));
 assert(keyCode.includes('readDriveKey(file)'));assert(keyCode.includes("go.textContent='Check Auth'"));assert(!keyCode.includes('Unlock Drive'));assert(html.includes('class="key-pick-icon"'));assert(html.includes('stroke="#fff"'));assert(html.includes('for="drive-file"'));assert(html.includes('id="drive-file-name"'));assert(html.includes('.key-picker:focus-within'));
-console.log('PASS: Drive file upload, reject legacy file, invalid-file rejection, no raw key transmission, clear selection, owner password unchanged.');
+console.log('PASS: Drive file upload, reject legacy file, invalid-file rejection, no raw key transmission, retain invalid selection, clear on success, owner password unchanged.');
 
 // Remembered session restoration must recover without reopening, only when
 // visible and online, and must never override a user's explicit login intent.
@@ -352,8 +354,8 @@ const servedGate=await gateWorker.fetch(new Request(gateOrigin+'/'),{});
 const servedScript=await gateWorker.fetch(new Request(gateOrigin+'/key.js'),{});
 assert.equal(servedGate.status,200);assert.equal(servedScript.status,200);
 const workerLock=await servedGate.text(),workerKeyCode=await servedScript.text();
-function renderedLock(markup,script,pages){
- const elements={},requests=[],navigations=[],local=memory(),tabStorage=memory();let shown=false,focused=null;
+function renderedLock(markup,script,pages,{lostUnlock=false}={}){
+ const elements={},requests=[],navigations=[],local=memory(),tabStorage=memory();let shown=false,focused=null,lost=lostUnlock;
  for(const match of markup.matchAll(/<([a-z][a-z0-9]*)\b([^>]*\bid="([^"]+)"[^>]*)>/gi)){
   const [tag,,attrs,id]=match;if(elements[id])continue;
   const after=markup.slice(match.index+tag.length);
@@ -369,29 +371,39 @@ function renderedLock(markup,script,pages){
  const window={localStorage:local,sessionStorage:tabStorage,addEventListener(){}};window.top=window;window.self=window;
  const context=vm.createContext({document:{visibilityState:'visible',getElementById:id=>elements[id]||null,addEventListener(){},createElement:()=>({}),head:{append(){}},body:{replaceChildren(){shown=true},append(){}}},window,localStorage:local,sessionStorage:tabStorage,location:{hash:'',pathname:'/',search:'',replace:x=>navigations.push(x)},history:{replaceState(){}},navigator:{onLine:true},setTimeout:()=>1,clearTimeout(){},Date,Headers,TextEncoder,crypto,btoa,console,
   fetch:async(url,options)=>{const path=new URL(url,gateOrigin).pathname;const body=options?.body?JSON.parse(options.body):null;requests.push([path,body]);assert(['/auth/drive-challenge','/auth/drive-unlock','/auth/challenge','/auth/unlock'].includes(path),'unexpected fixture route '+path);
+   if(path==='/auth/drive-unlock'&&lost){lost=false;throw new TypeError('Synthetic transport reset')};
    return {ok:true,status:200,json:async()=>path.endsWith('challenge')?{salt:'synthetic-salt',configured:true}:{token:'k'.repeat(43)}}}});
  vm.runInContext(script,context);
  async function fire(id,n){for(const entry of [...(elements[id].events[n]||[])].sort((a,b)=>Number(b.capture)-Number(a.capture)))await entry.fn({preventDefault(){}})}
  return {elements,fire,requests,local,navigations,shown:()=>shown,focused:()=>focused,choose:async(name,body)=>{elements['drive-file'].files=[new File([body],name,{type:'text/plain'})];elements['drive-file'].value='selected';await fire('drive-file','change')},pages};
 }
 for(const [markup,script,pages] of [[workerLock,workerKeyCode,false],[html,keyCode,true]]){
- for(const detail of ['<label class="key-pick-label" for="drive-file">','id="drive-picker" hidden','stroke="#fff"','aria-hidden="true" focusable="false"','id="drive-file-name"','aria-label="Private Drive key file"','aria-describedby="drive-file-name message"','.key-picker:focus-within','opacity:0'])assert(markup.includes(detail),detail);
- const lock=renderedLock(markup,script,pages),el=lock.elements;
+ for(const detail of ['<label class="key-pick-label" for="drive-file">','id="drive-picker" hidden','stroke="#fff"','aria-hidden="true" focusable="false"','id="drive-file-name"','aria-label="Private Drive key file"','aria-describedby="drive-file-name message"','id="go" type="submit" aria-describedby="message"','.key-picker:focus-within','opacity:0','button:disabled{opacity:.48;cursor:not-allowed}'])assert(markup.includes(detail),detail);
+ const lock=renderedLock(markup,script,pages,{lostUnlock:true}),el=lock.elements;
  assert.equal(el['drive-picker'].hidden,true);assert.equal(el['drive-file'].hidden,true);assert.equal(el.key.required,true);
  await lock.fire('drive-mode','click');assert.equal(el.key.hidden,true);assert.equal(el.email.hidden,false);
  el.email.value='Synthetic@Example.Test';
- await lock.fire('gate','submit');assert.equal(el.go.textContent,'Check Auth');assert.equal(el['drive-picker'].hidden,false);assert.equal(el['drive-file'].required,true);assert.equal(lock.focused(),'drive-file');
+ await lock.fire('gate','submit');assert.equal(el.go.textContent,'Check Auth');assert.equal(el.go.disabled,true);assert.equal(el['drive-mode'].disabled,false);assert.equal(el['drive-picker'].hidden,false);assert.equal(el['drive-file'].required,true);assert.equal(lock.focused(),'drive-file');
  assert.deepEqual(lock.requests,[['/auth/drive-challenge',{email:'synthetic@example.test'}]]);
- await lock.choose('key.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'key.txt');assert.equal(el['drive-file'].attributes['aria-invalid'],'true');assert(el.message.textContent.includes('rename it in Files to auth.subhajitkey'));
- await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert(el.message.textContent.includes('rename it in Files to auth.subhajitkey'));assert.equal(el['drive-file-name'].textContent,'Choose private key file');assert.equal(el.go.disabled,false);
- await lock.choose('auth.subhajitkey.txt',rawFixture);assert.equal(el['drive-file-name'].textContent,'auth.subhajitkey.txt');await lock.fire('gate','submit');assert.equal(lock.requests.length,1);
- await lock.choose('auth (2).subhajitkey',rawFixture);assert.equal(el['drive-file-name'].textContent,'auth (2).subhajitkey');assert.equal(el['drive-file'].attributes['aria-invalid'],'false');await lock.fire('gate','submit');
- assert.equal(lock.requests.length,2);assert.equal(lock.requests[1][0],'/auth/drive-unlock');assert.equal(lock.requests[1][1].email,'synthetic@example.test');assert(/^[A-Za-z0-9_-]{43}$/.test(lock.requests[1][1].proof));assert.notEqual(lock.requests[1][1].proof,rawFixture);assert.match(lock.requests[1][1].attemptId,/^[a-f0-9]{32}$/);assert(!JSON.stringify(lock.requests).includes(rawFixture));assert.equal(el['drive-file'].files.length,0);
+ for(const [name,body] of [['key.txt',rawFixture],['auth.subhajitkey.txt',rawFixture],['auth.subhajitkey','short'],['auth.subhajitkey','x'.repeat(513)]]){
+  await lock.choose(name,body);assert.equal(el['drive-file-name'].textContent,name);assert.equal(el['drive-file'].attributes['aria-invalid'],'true');assert.equal(el.go.disabled,true);assert.equal(el['drive-mode'].disabled,false);
+  if(name.endsWith('.txt')){assert(el.message.textContent.includes('press and hold'));assert(el.message.textContent.includes('tap Rename, enter auth.subhajitkey'));assert(el.message.textContent.includes('confirm the extension change'))}else assert(el.message.textContent.includes('wrong size'));
+  const message=el.message.textContent;await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert.equal(el.message.textContent,message);assert.equal(el['drive-file-name'].textContent,name);assert.equal(el.go.disabled,true);assert.equal(el.go.attributes['aria-busy'],'false');
+ }
+ await lock.choose('auth.subhajitkey','!'.repeat(43));assert.equal(el.go.disabled,false);await lock.fire('gate','submit');assert.equal(lock.requests.length,1);assert.equal(el.go.disabled,true);assert(el.message.textContent.includes('could not be read as a valid Drive key'));assert.equal(el['drive-file-name'].textContent,'auth.subhajitkey');
+ await lock.choose('key (2).subhajitkey',rawFixture);assert.equal(el['drive-file-name'].textContent,'key (2).subhajitkey');assert.equal(el['drive-file'].attributes['aria-invalid'],'false');assert.equal(el.go.disabled,false);
+ await lock.fire('gate','submit');assert.equal(lock.requests.length,2);assert.equal(el.go.disabled,false);assert(el.message.textContent.includes('Tap Check Auth to retry'));assert.equal(el['drive-file-name'].textContent,'key (2).subhajitkey');assert.equal(el['drive-file'].files.length,1);assert(!lock.shown());assert.equal(lock.navigations.length,0);
+ await lock.fire('gate','submit');
+ assert.equal(lock.requests.length,3);assert.deepEqual(lock.requests[1],lock.requests[2]);assert.equal(lock.requests[2][0],'/auth/drive-unlock');assert.equal(lock.requests[2][1].email,'synthetic@example.test');assert(/^[A-Za-z0-9_-]{43}$/.test(lock.requests[2][1].proof));assert.notEqual(lock.requests[2][1].proof,rawFixture);assert.match(lock.requests[2][1].attemptId,/^[a-f0-9]{32}$/);assert(!JSON.stringify(lock.requests).includes(rawFixture));assert.equal(el['drive-file'].files.length,0);
  if(pages){assert(lock.shown());assert.equal(lock.local.getItem(STORAGE),'k'.repeat(43))}else assert.deepEqual(lock.navigations,['/']);
- // Separate owner path retains the password UI and only sends the old proof route.
- const owner=renderedLock(markup,script,pages);owner.elements.key.value='synthetic-owner-passphrase';await owner.fire('gate','submit');
- assert.equal(owner.elements['drive-picker'].hidden,true);assert.deepEqual(owner.requests.map(x=>x[0]),['/auth/challenge','/auth/unlock']);assert(!JSON.stringify(owner.requests).includes('synthetic-owner-passphrase'));
+ // A disabled invalid file check is not an authentication busy state.
+ // Switch directly back to owner password and only send the old routes.
+ const owner=renderedLock(markup,script,pages);await owner.fire('drive-mode','click');owner.elements.email.value='Synthetic@Example.Test';await owner.fire('gate','submit');await owner.choose('key.txt',rawFixture);
+ assert.equal(owner.elements.go.disabled,true);assert.equal(owner.elements['drive-mode'].disabled,false);await owner.fire('drive-mode','click');assert.equal(owner.elements.go.disabled,false);assert.equal(owner.elements.key.hidden,false);assert.equal(owner.focused(),'key');assert.equal(owner.elements['drive-file'].files.length,0);
+ owner.elements.key.value='synthetic-owner-passphrase';await owner.fire('gate','submit');
+ assert.equal(owner.elements['drive-picker'].hidden,true);assert.deepEqual(owner.requests.map(x=>x[0]),['/auth/drive-challenge','/auth/challenge','/auth/unlock']);assert(!JSON.stringify(owner.requests).includes('synthetic-owner-passphrase'));
+ const canonical=renderedLock(markup,script,pages);await canonical.fire('drive-mode','click');canonical.elements.email.value='Synthetic@Example.Test';await canonical.fire('gate','submit');await canonical.choose('auth.subhajitkey',rawFixture);await canonical.fire('gate','submit');assert.equal(canonical.requests.length,2);assert.equal(canonical.requests[1][0],'/auth/drive-unlock');
 }
-console.log('PASS: actual hosted and generated lock entrypoints, custom white key picker, actual file name, Check Auth, strict .txt rejection, synthetic WebCrypto proof, owner auth unchanged.');
+console.log('PASS: hosted and generated lock entrypoints gate local filename/size/content, preserve invalid selection, guide iOS rename, allow owner switching, retry lost transport with same attempt proof, and accept old/new valid files.');
 
 assert(app.includes('Login security'));
