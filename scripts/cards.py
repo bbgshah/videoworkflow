@@ -7,17 +7,17 @@ ROOT = Path(__file__).resolve().parents[1]
 AGENTS = {"gemini": "Gemini", "chatgpt": "ChatGPT", "claude": "Claude", "muse": "Muse/Subhajit"}
 
 SETUP = {
- "gemini": ["GitHub connector for this repo. Nothing to install.",
+ "gemini": ["GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.",
             "01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps)."],
- "chatgpt": ["GitHub connector for this repo. Nothing to install."],
+ "chatgpt": ["GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup."],
  "claude": ["GitHub connector for this repo. 12 also needs a YouTube tool that uploads video; without it, block and give the link for manual upload.",
             "06 only (and 08 only if explicitly reassigned): before starting, run `bash scripts/setup-claude.sh` (Node 22.19+, Python 3.10+, internet). Re-run after a sandbox reset.",
             "No git checkout: fetch `scripts/setup-claude.sh`, `scripts/fetch-assets.sh`, `assets/Pidailey-logo.png.b64` and `skills/short/` (same paths) into one folder through the connector, then run it.",
             "Test-render with `skills/short/scripts/b-code-motion-kit.mjs` (`registerBundledFonts`, `renderCodeAnimation`). If you cannot view the frames, say NOT CHECKED."],
- "muse": ["Share every output file through Google Drive: upload with the Composio Drive connector and share as \"Anyone with the link: Viewer\".",
+ "muse": ["Share production output files through Google Drive: upload with the Composio Drive connector and share as \"Anyone with the link: Viewer\".",
           "Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.",
           "`bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).",
-          "05 is optional visual research: run Rea Video (`references/rea-video.md`) only when an owner-supplied reference was selected. If unavailable, report the blocker or request waiver; skip entirely without a link.",
+          "05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Without a link use the default pair in 06.",
           "Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.",
           "Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`."],
 }
@@ -56,7 +56,7 @@ def card(wf, name):
            f"Your steps: {', '.join(ids)}. Nothing else is yours.", "",
            "## Every time",
            "1. Read only `AGENTS.md`, this file and what your step lists.",
-           "2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.",
+           "2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.",
            "3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.",
            "4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).",
            f"5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent {agent.split('/')[0]}`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).",
@@ -75,12 +75,12 @@ def card(wf, name):
     if name in ("gemini", "chatgpt"):
         out.append("\nFor research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.")
     if name == "gemini":
-        out.append("\nOptional reference: if the owner provides a public YouTube link to study, include --reference with init or topic approval (v4). The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.")
+        out.append("\nFor a public YouTube reference attached to a production, include --reference with init or topic approval (v4) so 05 learns both presets. The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.")
         out.append("\nAt the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).")
     if name in ("claude", "chatgpt"):
         out.append("\nException for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.")
     if name == "muse":
-        out.append("\n## Art cover and motion setup\nFor 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
+        out.append("\n## Art cover and motion setup\nFor 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render production scenes only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.")
     if name == "chatgpt":
         out.append("\n## Temporary upload cover (only when 12-upload is assigned to ChatGPT in this run's agent_overrides)\nUse roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.")
     for fmt, mine in lanes.items():

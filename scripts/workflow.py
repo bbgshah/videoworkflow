@@ -188,6 +188,10 @@ class Run:
                 report = self.dir / self.steps[dep]["report"]
                 if expected and (not report.is_file() or file_sha256(report) != expected):
                     out.append(f"dependency {dep} report changed; recover and review")
+            if (not out and s["id"] in ("06-art", "08-motion", "09-render-qa")
+                    and "05-reference" in self.steps and self.satisfied("05-reference")):
+                try: codevideo_pair(self, check_plan=s["id"] != "06-art")
+                except Err as exc: out.append(str(exc))
         if not self.gate_approved(s): out.append(f"owner approval '{s['gate']}' pending" + (" (choose internal or colab)" if s["gate"] == "render" else ""))
         out += [f"verified artifact '{k}' missing" for k in s.get("needs", []) if not self.ready(k)]
         return out
@@ -413,19 +417,63 @@ def section(text, title="Handoff"):
     i = max(text.rfind(f"## {title}"), text.rfind(f"**{title}:**"))
     return text[i:].strip() if i >= 0 else None
 
+def codevideo_pair(r, report=None, *, check_plan=False):
+    """Validate a reference handoff or the shared pair against the fetched catalog."""
+    try:
+        catalog = jload(r.root / "codevideo/presets/index.json")
+        if catalog["schema"] != "pidailey.catalog.v1":
+            raise Err("Unknown Codevideo catalog version")
+        if r.st("05-reference")["state"] == "skipped":
+            ids = catalog["defaults"]
+        else:
+            if report is None:
+                report = r.dir / r.step("05")["report"]
+                if not report.is_file() or file_sha256(report) != r.st("05-reference").get("report_sha256"):
+                    raise Err("Codevideo reference report missing or changed")
+            handoff = section(report.read_text(encoding="utf-8")) or ""
+            lines = [line.strip() for line in handoff.splitlines() if line.strip().startswith("- Codevideo ")]
+            match = re.fullmatch(r"- Codevideo ([0-9a-f]{40}) (motion-[0-9a-f]{16}) (style-[0-9a-f]{16})",
+                                 lines[0]) if len(lines) == 1 else None
+            if not match or match[1] == "0" * 40:
+                raise Err("Include one verified Codevideo handoff from codevideo.learn under ## Handoff")
+            ids = {"motion": match[2], "style": match[3]}
+        if not isinstance(ids, dict) or set(ids) != {"motion", "style"}:
+            raise Err("Expected both Codevideo presets")
+        for kind, folder in (("motion", "motion"), ("style", "styles")):
+            key = ids[kind]
+            if not isinstance(key, str) or not re.fullmatch(kind + r"-[0-9a-f]{16}", key):
+                raise Err(f"Invalid Codevideo {kind} ID")
+            rel = f"codevideo/{folder}/learned/{key}.json"
+            record = r.root / rel
+            if (catalog["presets"].get(key, {}).get("path") != rel or not record.is_file()
+                    or record.resolve() != r.root.resolve()/rel or file_sha256(record)[:16] != key.split("-")[1]
+                    or jload(record)["schema"] != f"pidailey.{kind}.v1"):
+                raise Err(f"Missing or damaged Codevideo preset {key}. Refresh the catalog from main.")
+        if check_plan:
+            plan = jload(r.dir / "art/plan.json")
+            if plan.get("style") != "pidailey-ink-v1" or plan.get("presets") != ids or plan.get("format") != r.state["format"]:
+                raise Err("art/plan.json must match this run's format, Pidailey Ink and both Codevideo preset IDs")
+        return ids
+    except (KeyError, TypeError, ValueError, AttributeError, OSError) as exc:
+        raise Err(f"Cannot verify Codevideo files: {exc}") from exc
+
 def context(r, sid):
     s = r.step(sid); R = r.root
     out = [f"# Task packet: {r.name} / {s['id']} ({s['agent']})", f"State revision {r.state['revision']}. Blockers: {'; '.join(r.blockers(s)) or 'none'}",
            f"Topic: {r.state.get('topic','')}\nBrief: {r.state.get('brief','')}\nApprovals: {json.dumps(r.state['approvals'])}\nRender backend: {r.state.get('render_backend', 'not recorded') if r.steps['09-render-qa']['gate'] else 'internal (clip)'}\nOwner words: {json.dumps(r.state.get('approval_log', []), ensure_ascii=False)}",
            (R / "AGENTS.md").read_text(encoding="utf-8"), f"## Format\n{r.wf['formats'][r.state.get('format', 'short')]['note']} Target minutes: {r.state.get('minutes') or 'not set'}.", f"## Deliverable ({s['report']})\n{s['done']}"]
     if s.get("optional"):
-        out.append(f"## Optional visual research\nReference: {r.state.get('reference') or 'none; skip this branch'}.")
+        out.append(f"## Reference learning\nReference: {r.state.get('reference') or 'none; skip this branch'}.")
+    if (r.modern() and s["id"] in ("06-art", "08-motion", "09-render-qa") and "05-reference" in r.steps
+            and r.satisfied("05-reference")):
+        try: out.append("## Required Codevideo presets for art/plan.json\n" + json.dumps({"presets": codevideo_pair(r)}))
+        except Err as exc: out.append(f"Codevideo blocked. {exc}")
     out.append((R / s["role_file"]).read_text(encoding="utf-8").strip())
     if r.st(s["id"]).get("note"): out.append("## Note\n" + r.st(s["id"])["note"])
     for spec in s["inputs"]:
         dep, _, mode = spec.partition(":")
         if r.st(dep)["state"] == "skipped":
-            out.append(f"## From {dep}\n(Optional reference skipped; develop original visuals.)"); continue
+            out.append(f"## From {dep}\n(Optional reference skipped. Use the shared presets for original visuals.)"); continue
         p = r.dir / r.step(dep)["report"]
         if not p.exists(): out.append(f"## From {dep}\n(missing report)"); continue
         t = p.read_text(encoding="utf-8")
@@ -482,6 +530,9 @@ def validate(root):
                 report=r.dir / r.steps[sid]["report"]
                 if not report.is_file(): errors.append(f"{r.name}: {sid} done without report")
                 elif r.modern() and v.get("report_sha256") != file_sha256(report): errors.append(f"{r.name}: {sid} report changed or digest missing")
+                if r.modern() and sid in ("05-reference", "06-art"):
+                    try: codevideo_pair(r, check_plan=sid=="06-art")
+                    except Err as exc: errors.append(f"{r.name}: {sid} {exc}")
                 g = r.steps[sid]["gate"]
                 if not r.gate_approved(r.steps[sid]) and not r.legacy_render(r.steps[sid]): errors.append(f"{r.name}: {sid} done without {g} approval")
                 missing = [k for k in r.steps[sid].get("produces", []) if not r.ready(k)]
@@ -610,6 +661,8 @@ def main(argv=None):
                 if not src.exists() or "## Handoff" not in src.read_text(encoding="utf-8"): raise Err("report missing or lacks '## Handoff'")
                 if r.modern() and s["id"] == "11-quality-check" and not qc_pass(src.read_text(encoding="utf-8")):
                     raise Err("QC completion requires Verdict: PASS; otherwise block and report genuine gaps")
+                if r.modern() and s["id"] == "05-reference": codevideo_pair(r, src)
+                if r.modern() and s["id"] == "06-art": codevideo_pair(r, check_plan=True)
                 if x.report: write(r.dir / s["report"], src.read_text(encoding="utf-8"))
                 v.update(state="done", updated=stamp, note=x.note)
                 if r.modern(): v["report_sha256"] = file_sha256(r.dir/s["report"])

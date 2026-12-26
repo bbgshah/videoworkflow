@@ -22,6 +22,73 @@ class Learning(unittest.TestCase):
             learn.encoded({"schema": "pidailey.catalog.v1", "presets": {}})
         )
 
+    def test_default_cli_publishes_both_after_checks_and_bundle_is_pending(self):
+        import io
+        from contextlib import redirect_stdout
+
+        report = self.root / "breakdown.json"
+        video = self.root / "private.mp4"
+        video.write_bytes(b"not public")
+        report.write_text(
+            json.dumps(
+                {
+                    "schema": "rea_video.breakdown.v1",
+                    "source": {
+                        "width": 1080,
+                        "height": 1920,
+                        "duration": 2,
+                        "fps": 30,
+                        "path": "private.mp4",
+                    },
+                    "shots": [{"start": 0, "end": 2}],
+                }
+            )
+        )
+        index = json.loads((learn.ROOT / learn.INDEX).read_text())
+        ids = index["defaults"]
+        recipes = {
+            kind: json.loads((learn.ROOT / index["presets"][key]["path"]).read_text())[
+                "controls"
+            ]
+            for kind, key in ids.items()
+        }
+
+        def invoke(*flags):
+            out = io.StringIO()
+            with redirect_stdout(out):
+                learn.main([str(video), *flags])
+            self.assertNotIn("private.mp4", out.getvalue())
+            return json.loads(out.getvalue())
+
+        with (
+            patch.object(learn, "analyze", return_value=report),
+            patch.object(learn, "extract", return_value=(recipes, 60)) as extract,
+            patch.object(learn.subprocess, "run") as verify,
+            patch.object(learn, "publish", return_value=(ids, [], "b" * 40)) as publish,
+        ):
+            verify.side_effect = ValueError("render failed")
+            with self.assertRaisesRegex(ValueError, "render failed"):
+                invoke()
+            publish.assert_not_called()
+            verify.side_effect = None
+            result = invoke()
+            self.assertEqual(extract.call_args.args[-1], "both")
+            self.assertEqual(publish.call_args.args[1:], (recipes, 60))
+            self.assertEqual(
+                result["handoff"],
+                f"- Codevideo {'b' * 40} {ids['motion']} {ids['style']}",
+            )
+            bundle = self.root / "connector.json"
+            pending = invoke("--bundle", str(bundle))
+            self.assertIsNone(pending["commit"])
+            self.assertNotIn("handoff", pending)
+            self.assertIn("pending", pending["status"])
+            self.assertEqual(json.loads(bundle.read_text())["presets"], ids)
+            self.assertEqual(publish.call_count, 1)
+            publish.side_effect = RuntimeError("No access")
+            with self.assertRaisesRegex(RuntimeError, "No access"):
+                invoke()
+
     def test_measurement_size(self):
         self.assertEqual(analysis_size({"width": 1080, "height": 1920}), (480, 852))
         self.assertEqual(
@@ -34,6 +101,10 @@ class Learning(unittest.TestCase):
         root = learn.ROOT
         index = json.loads((root / learn.INDEX).read_text())
         self.assertEqual(index["schema"], "pidailey.catalog.v1")
+        self.assertEqual(set(index["defaults"]), {"motion", "style"})
+        for kind, preset in index["defaults"].items():
+            self.assertTrue(preset.startswith(kind + "-"))
+            self.assertIn(preset, index["presets"])
         files = set()
         for key, meta in index["presets"].items():
             kind = key.partition("-")[0]

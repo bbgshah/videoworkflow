@@ -1,4 +1,8 @@
 {
+  "defaults": {
+    "motion": "motion-0708975ed38fb9b0",
+    "style": "style-8eac53b09642abad"
+  },
   "presets": {
     "motion-0708975ed38fb9b0": {
       "path": "codevideo/motion/learned/motion-0708975ed38fb9b0.json",

@@ -24,7 +24,7 @@
 
 **Commit references:** `git log -- runs/<run>/` (a commit never stores its own SHA).
 
-**Optional v4 reference:** Only Muse, after topic approval, uses Rea Video for the owner-supplied public YouTube reference and writes a visual brief/original asset requirements while script development proceeds. Absent reference is skipped by the controller. A waiver for an existing supplied reference requires the current revision and exact owner quote. Never mark skipped manually or reuse protected assets.
+**v4 reference learning.** After topic approval Muse handles any supplied public YouTube reference alongside script development. Verify both presets on main, refresh the files and include the [receipt](../codevideo/presets/README.md#production-handoff) under `## Handoff`. Without a reference the controller supplies the shared defaults. Waiving a supplied reference requires the current revision and exact owner quote. Never mark skipped manually.
 
 **Artifacts:** `workflow.py artifact add --run R --id X --agent A --type narration --file voice.wav --location <url>`, then whoever holds the file runs `artifact verify --run R --id X --agent A --path voice.wav`. Gating types: `narration`, `timestamps` (Whisper JSON), `thumbnail`, `final_video`.
 
@@ -32,5 +32,5 @@
 
 Use the exact connected Drive account's `subhajit-workflow/<run-id>/` folder for all new media and other workflow-generated files. Resolve the private root and run subfolder by IDs; create the run subfolder inside the root if absent. Do not use loose My Drive uploads. Only individual media artifacts may be shared as required by the workflow. The root `key.subhajitkey` belongs to that Drive account's sign-in; it is not a workflow artifact and must remain private. When a run is deleted, the coordinator trashes only its verified managed subfolder (recoverable); never touch the private root/key or unrelated legacy folders.
 
-## Standalone reference learning
-For an explicit save outside a run, any agent can follow [the connector procedure](../codevideo/presets/README.md#github-through-composio) without a run claim. Fetch `codevideo/` including the index and learned JSON files, `skills/short/` and `assets/Pidailey-logo.png.b64` at one current main SHA. Run the shared checks in a code environment. Commit only the generated index and preset changes, then verify. Inside a production run all normal step rules still apply.
+## Codevideo reference learning
+Any agent handles standalone studies without a run claim. For every study follow [the connector procedure](../codevideo/presets/README.md#github-through-composio) through publication and verification. Fetch `codevideo/`, `skills/short/` and `assets/Pidailey-logo.png.b64` at one main SHA. The controller needs the refreshed catalog and matching records in their original paths, plus the run’s art plan once created. Commit catalog updates separately from run writes. Normal production ownership and approvals still apply.

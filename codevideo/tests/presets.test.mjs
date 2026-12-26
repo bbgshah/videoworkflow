@@ -7,8 +7,11 @@ import { example } from '../examples/demo.mjs'
 import { createCanvas } from '../motion/stage.mjs'
 
 const ids = { motion: 'motion-0708975ed38fb9b0', style: 'style-8eac53b09642abad' }
-test('opt-in catalog and invalid IDs', () => {
-  assert.deepEqual(resolvePresets(), {})
+test('the catalog always supplies both controls and rejects invalid IDs', () => {
+  assert.deepEqual(resolvePresets(), resolvePresets(ids))
+  assert.deepEqual(resolvePresets({ motion: ids.motion }), resolvePresets(ids))
+  assert.deepEqual(resolvePresets({}), resolvePresets(plan.presets))
+  assert.deepEqual(Object.keys(resolvePresets()).sort(), ['motion', 'style'])
   assert.doesNotThrow(() => check({ ...plan, presets: ids }))
   assert.throws(() => check({ ...plan, presets: { motion: '../private' } }))
   assert.throws(() => resolvePresets({ style: 'style-0000000000000000' }))
@@ -22,16 +25,17 @@ test('opt-in catalog and invalid IDs', () => {
 })
 test('style and motion can each be applied without changing voice cues or defaults', async () => {
   const c = createCanvas(270, 480).getContext('2d')
-  async function capture(ids) {
-    const { draw, cues } = await example('botany', 'short', resolvePresets(ids))
+  async function capture(controls) {
+    const { draw, cues } = await example('botany', 'short', controls)
     draw(c, 0.56)
     return { cues, pixels: Buffer.from(c.getImageData(0, 0, 270, 480).data) }
   }
-  const original = await capture()
-  for (const selection of [{ style: ids.style }, { motion: ids.motion }, ids]) {
+  const original = await capture({})
+  const { motion, style } = resolvePresets()
+  for (const selection of [{ style }, { motion }, { motion, style }]) {
     const frame = await capture(selection)
     assert.deepEqual(frame.cues, original.cues)
     assert.ok(!frame.pixels.equals(original.pixels))
   }
-  assert.ok((await capture()).pixels.equals(original.pixels))
+  assert.ok((await capture(resolvePresets())).pixels.equals((await capture(resolvePresets(ids))).pixels))
 })

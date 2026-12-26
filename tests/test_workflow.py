@@ -260,6 +260,11 @@ class ModernWorkflowTests(unittest.TestCase):
         self.t=Path(tempfile.mkdtemp());self.addCleanup(shutil.rmtree,self.t)
         for f in ("workflow.json","AGENTS.md"):shutil.copy(ROOT/f,self.t/f)
         for d in ("roles","skills"):shutil.copytree(ROOT/d,self.t/d,ignore=lambda p,n:[x for x in n if x=="assets"])
+        for f in [ROOT/"codevideo/presets/index.json", *(ROOT/"codevideo").glob("*/learned/*.json")]:
+            dest = self.t / f.relative_to(ROOT)
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(f, dest)
+        self.presets = W.jload(self.t/"codevideo/presets/index.json")["defaults"]
         self.assertEqual(self.run_("init","--agent","Gemini"),0,self.err)
     def state(self):return W.Run(self.t,"r1").load()
     def approve(self,gate,*extra,expected=None):
@@ -276,6 +281,7 @@ class ModernWorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_("next"),0);self.assertIn("06-art",self.out);self.assertNotIn("05-reference",self.out)
         self.assertEqual(self.run_("context","--step","06"),0)
         self.assertIn("Optional reference skipped",self.out)
+        for key in self.presets.values(): self.assertIn(key,self.out)
         self.assertEqual(W.validate(self.t)[0],[])
     def test_reference_parallel_and_gate_scope(self):
         self.finish("01-research","Gemini")
@@ -286,7 +292,40 @@ class ModernWorkflowTests(unittest.TestCase):
         self.scripts();self.approve("storyline")
         self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),2)
         self.report("05-reference")
-        self.assertEqual(self.run_("complete","--step","05","--agent","Muse"),0,self.err)
+        complete = ("complete","--step","05","--agent","Muse")
+        self.assertEqual(self.run_(*complete),2)
+        self.assertIn("Codevideo handoff",self.err)
+        # A distinct indexed pair must override the defaults for this run.
+        from codevideo import learn
+        controls = json.loads(next((self.t/"codevideo/styles/learned").glob("*.json")).read_text())["controls"]
+        controls["palette"] = ["#101010", "#D09010"]
+        learned, delta = learn.prepare(self.t, {"style": controls}, 20)
+        learn.install(self.t, delta)
+        pair = {**self.presets, **learned}
+        line = f"- Codevideo {'a'*40} {pair['motion']} {pair['style']}"
+        src = self.t/"handoff.md"
+        for bad in [line.replace("a"*40, "pending"), line.replace(pair["motion"],"motion-"+"f"*16),line+"\n"+line]:
+            src.write_text("## Handoff\n"+bad+"\n")
+            self.assertEqual(self.run_(*complete,"--report",str(src)),2)
+            self.assertEqual(self.state().st("05-reference")["state"],"claimed")
+        src.write_text("## Handoff\n"+line+"\n")
+        self.assertEqual(self.run_(*complete,"--report",str(src)),0,self.err)
+        self.assertEqual(self.run_("context","--step","06"),0)
+        self.assertIn(json.dumps({"presets":pair}),self.out)
+        plan=self.t/"runs/r1/art/plan.json"
+        W.jdump(plan, {"format":"short","style":"pidailey-ink-v1","presets":self.presets})
+        with self.assertRaisesRegex(W.Err, "preset IDs"):
+            W.codevideo_pair(self.state(),check_plan=True)
+        W.jdump(plan, {"format":"short","style":"pidailey-ink-v1","presets":pair})
+        self.assertEqual(W.codevideo_pair(self.state(),check_plan=True),pair)
+        self.assertEqual(W.validate(self.t)[0],[])
+        record = self.t/"codevideo/styles/learned"/(pair["style"]+".json")
+        original=record.read_bytes()
+        record.write_bytes(original+b" ")
+        self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),2)
+        self.assertIn("damaged Codevideo",self.err)
+        self.assertTrue(any("damaged Codevideo" in e for e in W.validate(self.t)[0]))
+        record.write_bytes(original)
         r=self.state()
         self.assertTrue(r.gate_approved(r.step("06")))
         self.assertEqual(self.run_("claim","--step","06","--agent","Claude"),0,self.err)
@@ -365,7 +404,11 @@ class ModernWorkflowTests(unittest.TestCase):
         self.assertEqual(self.run_(*args),0,self.err)
         self.assertEqual(self.run_("artifact","verify","--id","t","--agent","Claude","--path",str(local)),0,self.err)
         r=self.state();self.assertTrue(r.ready("thumbnail"))
-        self.report("06-art");self.assertEqual(self.run_("complete","--step","06","--agent","Claude"),0,self.err)
+        self.report("06-art")
+        self.assertEqual(self.run_("complete","--step","06","--agent","Claude"),2)
+        self.assertIn("plan.json",self.err)
+        shutil.copy(ROOT/"codevideo/examples/plan.json",local.parent/"plan.json")
+        self.assertEqual(self.run_("complete","--step","06","--agent","Claude"),0,self.err)
         local.write_text("not an SVG")
         self.assertEqual(self.run_("artifact","verify","--id","t","--agent","Claude","--path",str(local)),2)
         self.assertIn("checksum mismatch",self.err)
@@ -384,6 +427,7 @@ class ModernWorkflowTests(unittest.TestCase):
             self.assertEqual(self.run_("artifact","verify","--agent",agent,"--id",kind,"--path",str(file)),expected,self.err)
         self.assertEqual(self.run_("claim","--agent","Claude","--step","06"),0)
         add("thumbnail",art,"runs/r1/art/t.svg","Claude");verify("thumbnail",art,"Claude")
+        shutil.copy(ROOT/"codevideo/examples/plan.json",art.parent/"plan.json")
         self.report("06-art");self.assertEqual(self.run_("complete","--agent","Claude","--step","06"),0,self.err)
         self.assertEqual(self.run_("claim","--agent","Gemini","--step","07"),0)
         add("narration",wav,"https://drive.google.com/example-test-audio","Gemini");verify("narration",wav,"Gemini")

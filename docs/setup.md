@@ -13,4 +13,4 @@ Binaries (audio, video) stay out of Git (`.gitignore`). Keep them in `runs/<run>
 Optional: render on Google Colab, see [colab.md](colab.md).
 
 ## Original animation
-For art, motion and render use the [codevideo setup](../codevideo/README.md#setup). Its Node modules resolve the existing short skill dependencies. All four agents can read the style without installing anything. [Rea Video](../references/rea-video.md) remains separate and optional. A skipped reference needs no tool installation.
+For art, motion and render use the [codevideo setup](../codevideo/README.md#setup). Its Node modules resolve the existing short skill dependencies. All four agents can read the style without installing anything. Every agent performing video analysis needs a separate [Rea Video](../references/rea-video.md) installation, the Codevideo setup and GitHub write access. A skipped reference needs no tool installation.

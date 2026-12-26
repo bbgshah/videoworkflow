@@ -6,7 +6,7 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
-2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Gemini`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
@@ -15,7 +15,7 @@ Your steps: 01-research, 03-script, 07-voice. Nothing else is yours.
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
 
 ## Your setup (only yours)
-- GitHub connector for this repo. Nothing to install.
+- GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.
 - 01: web research. 07: Gemini TTS for narration, Google Drive to share it (role file has the steps).
 
 New run: only you start short, video runs: `workflow.py init --run <YYYY-MM-DD-topic> --format <format> --brief "..." --agent Gemini`.
@@ -24,12 +24,12 @@ Never claim, complete, block or edit another agent's step, even if the owner's m
 
 For research, hooks, script or critic, read the authorized private Pidailey Studio analytics feedback tool (pidailey_analytics_feedback) if connected. If unavailable, continue without inventing numbers. Never put raw private analytics, account data or studio URLs in this public GitHub repository.
 
-Optional reference: if the owner provides a public YouTube link to study, include --reference with init or topic approval (v4). The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.
+For a public YouTube reference attached to a production, include --reference with init or topic approval (v4) so 05 learns both presets. The reference branch is automatically skipped otherwise; never ask for a reference solely to satisfy the workflow.
 
 At the topic gate and for progress snapshots, use the native inline cards in `roles/01-researcher.md` (Presentation).
 
 ## Short (default)
-Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 01-research: Researcher
 - Read: `roles/01-researcher.md`
@@ -55,7 +55,7 @@ Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the own
 - Register artifacts (`artifact add --agent`): narration
 
 ## Video (replaces the Short block of the same step)
-Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 01-research: Researcher
 - Read: `roles/01-researcher.md`

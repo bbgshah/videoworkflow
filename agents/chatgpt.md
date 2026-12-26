@@ -6,7 +6,7 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
-2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent ChatGPT`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
@@ -15,7 +15,7 @@ Your steps: 02-hooks, 04-critic, 10-package. Nothing else is yours.
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
 
 ## Your setup (only yours)
-- GitHub connector for this repo. Nothing to install.
+- GitHub connector for this repo. Standalone video analysis also requires the Codevideo setup.
 
 Never start a run. If asked, reply `Please report to "Gemini" for that.` (clip runs: Muse) and stop.
 For v4 runs record every owner approval against the reviewed state revision with --expect-revision; if it changed, review the fresh state before recording anything. A stale approval is not valid. Use workflow.py inspect for recovery review; do not reset or release another step without explicit owner authorization.
@@ -41,7 +41,7 @@ Exception for 12-upload when assigned to you (including run-specific cover): a p
 Use roles/12-upload.md and the live context packet. Read the final video and packaging evidence, verify the intended YouTube channel, show the summary and options, and wait for the owner's explicit final approval and post confirmation. Use a connected YouTube upload tool only if available; otherwise block and give the Drive link. No other steps are reassigned by this section.
 
 ## Short (default)
-Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 02-hooks: Hook Writer
 - Read: `roles/02-hook.md`
@@ -67,7 +67,7 @@ Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the own
 - Needs owner approval first: Owner approves the final script
 
 ## Video (replaces the Short block of the same step)
-Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Video: landscape 16:9, 1920x1080, never vertical; overrides Shorts/vertical wording in skills and role files. Length: owner target if set, else research suggests minutes that fit the topic; never over 20. No padding. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 02-hooks: Hook Writer
 - Read: `roles/02-hook.md`

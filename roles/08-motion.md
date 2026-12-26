@@ -10,4 +10,4 @@ Rules: AGENTS.md. Inputs, skills and dependencies: workflow.json (`workflow.py c
 
 For v4, retain the storyboard and original asset requirements from 06-art. A completed optional visual research brief informs style, not literal reproduction; if skipped, use the original storyboard and script. At 08 check the timeline and source. At 09, after backend selection, status card and claim, render and inspect a representative preview before the full job. Preserve the original approval revision and artifact checks.
 
-When the approved plan selects [presets](../codevideo/presets/README.md#reuse), pass its shot through the shared camera helper. Match the measured narration. Treat the inferred curve as a starting point and check the contact frames.
+Match both [preset IDs](../codevideo/presets/README.md#reuse) in the plan to the packet. Use the shared scene loader and camera helper for every tracked layer. Time contacts to the narration and check the inferred easing against the actual action.

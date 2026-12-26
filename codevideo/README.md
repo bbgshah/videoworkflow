@@ -2,11 +2,11 @@
 
 Use this kit for new original Shorts and Videos in the shared cartoon style. Carry forward the ink, face proportions, acting and camera language. Invent the cast, world, props, sound design and sequence for the current idea. A silent greenhouse and a diver finding a luminous shell are **practice scenes**. Neither belongs in a new run.
 
-Start with the live packet, your card and [agent policy](../AGENTS.md). Read your row below and the files it needs. The owner’s explicit style choice and already approved art take precedence. Clips keep their separate workflow. This kit neither mutates state nor authorizes work, renders or publication.
+Start with the live packet, your card and [agent policy](../AGENTS.md). Read your row below and the files it needs. Preserve already approved legacy art. Clips keep their separate workflow. This kit leaves run state and production approvals to the controller.
 
 ## Save or reuse a reference
 
-On an explicit learning request use the [ingestion procedure](presets/README.md). Any agent can handle a standalone study. In a production run, the assigned 05 agent handles the reference. The [catalog](presets/index.json) lists the available IDs. Selection is per plan. Raw Rea analyses remain local.
+Every video study follows [one procedure](presets/README.md) through verified storage. Any agent may handle a standalone study. The assigned 05 agent handles production references. The [catalog](presets/index.json) supplies the benchmark pair when a run has no reference. All new Shorts and Videos carry both controls.
 
 ## Handoffs
 
@@ -27,7 +27,7 @@ Keep one stable ID per beat, e.g. `rupture`. Preserve it through review, art, al
 | 11 quality | Muse | Use 08’s sync table plus 09 and 10. Watch with sound, inspect contacts and seams, record timestamped defects. Apply the existing block or verdict procedure. |
 | 12 upload | Claude | Use the approved artifact and packaging only. Follow [the uploader procedure](../roles/12-upload.md) including the owner's final authorization. |
 
-The branch number 05 does not sequence it after 04. When no link was supplied, respect the controller’s skip and use the shared style directly. Do not ask for a reference to unlock this kit.
+The branch number 05 does not sequence it after 04. When no link was supplied, respect the controller’s skip and use the shared pair in the task packet. Do not ask for a reference to unlock this kit.
 
 ## Setup
 
@@ -50,22 +50,13 @@ node codevideo/examples/proof.mjs /tmp/ink-proof
 
 ## Visual research
 
-The optional branch uses the [separate Rea Video installation](../references/rea-video.md). Use a permitted local file from the owner-supplied source. No server, key or paid VLM is required. The installed tool can fetch its own model files. Keep working media and raw outputs outside Git.
+Use the [Rea Video installation](../references/rea-video.md) through [Codevideo learning](presets/README.md). The command disables VLM, transcription, stem separation, OCR, packaging, moments and survey. It returns a numerical summary and preset IDs. Keep the working media and raw outputs outside Git. Inspect the shortest and longest candidates, the opening, important reveals and the ending against the actual recording. Review lettering, audio and synchronization manually. Record unchecked items. The [reference notes](analysis/README.md) show why cut counts and inferred media labels need review.
 
-```sh
-# Run once in fresh scratch space. Add --cli /absolute/path/to/rea-video if needed.
-python3 codevideo/analysis/rea.py "$LOCAL_VIDEO" --analyze "$SCRATCH/analysis"
-# Or summarize an existing local analysis without running Rea again.
-python3 codevideo/analysis/rea.py "$SCRATCH/analysis/breakdown.json"
-```
-
-On an explicit save request, pass the matching breakdown to [preset learning](presets/README.md) before temporary inputs are removed. The first command disables VLM, transcription, stem separation, OCR, packaging, moments and survey. The adapter reads `rea_video.breakdown.v1` and emits a numerical summary. Inspect the shortest and longest candidates, the opening, important reveals and the ending against the actual recording. Review lettering, audio and synchronization manually. Record unchecked items. The [reference notes](analysis/README.md) show why cut counts and inferred media labels need review.
-
-In the existing 05 report separate **observed at time**, **confidence or gap**, **adaptation for this topic**, and **original layers needed**. Use descriptions, never borrowed imagery, script, distinctive sound or characters. Follow the existing failure and waiver path if the source is unavailable. Remove temporary reference media per the reference policy.
+Put the [verified receipt](presets/README.md#production-handoff) under `## Handoff`. In the existing 05 report separate **observed at time**, **confidence or gap**, **adaptation for this topic**, and **original layers needed**. Use descriptions, never borrowed imagery, script, distinctive sound or characters. Follow the existing failure and waiver path if the source is unavailable. Remove temporary reference media per the reference policy.
 
 ## Building a new episode
 
-**06** starts from the structure of [plan.json](examples/plan.json). Create fresh SVGs in `runs/<run>/art/`. Asset paths are relative to that folder. Use only trusted, self-contained art. Give each layer a normalized pivot, with [0,0] top left and [0.5,1] bottom center. Planes are far, subject, prop, near and fx. List all required layers per beat. Add the composition, action and reaction. Keep filenames simple. Export the thumbnail separately under existing rules. [Worlds](examples/worlds.mjs) shows how to draw new layers with [SVG helpers](assets/layers.mjs).
+**06** starts from the structure of [plan.json](examples/plan.json). Use the pair from the packet in `presets` even when 05 is skipped. Create fresh SVGs in `runs/<run>/art/`. Asset paths are relative to that folder. Use only trusted, self-contained art. Give each layer a normalized pivot, with [0,0] top left and [0.5,1] bottom center. Planes are far, subject, prop, near and fx. List all required layers per beat. Add the composition, action and reaction. Keep filenames simple. Export the thumbnail separately under existing rules. [Worlds](examples/worlds.mjs) shows how to draw new layers with [SVG helpers](assets/layers.mjs).
 
 **08** builds a local [alignment](examples/alignment.json) from actual timestamps. Times are seconds. `lead` is the recording offset in the film, applied once. `duration` includes any gentle ending. Supply first and action words exactly. For repeats set a zero-based `occurrence` in the full take. For each caption phrase use one beat. Multiple beats may share a shot and continuous animation. The first picture begins at zero, the first caption at speech onset.
 

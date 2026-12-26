@@ -1,40 +1,50 @@
 # Learning from a video
 
-**Trigger** — The owner asks to analyze an authorized video **and save, learn or store** its motion, style or both for future projects. Any agent may do this standalone library task. It does not start a production run. For a reference tied to a live run, only the assigned 05 agent handles that branch. Read the live packet and preserve its gates. Analysis alone, a new topic or an installed CLI does not authorize a public commit.
+“Analyze this video” starts the entire process. Every reference study goes through Rea Video, extraction, test renders, duplicate checks and verified storage in [the shared catalog](index.json) on GitHub. The owner does not need to say “save”. Installation alone starts nothing.
 
 ## Agent procedure
 
-1. Use a current checkout of `bbgshah/videoworkflow` on `main`. With Composio, fetch the [required files](../../docs/mcp.md) at a single revision, including the [index](index.json) and its records. Record that revision. Use only lawfully accessible local footage. If only a URL is supplied, first obtain the video where permitted. Never bypass restrictions. If unavailable, report the gap. Do not reconstruct missing motion from thumbnails.
-2. Use a separate private workspace for each job. Keep all input media, full reports, OCR, model files and recordings outside the repository. Follow the existing temporary file cleanup policy. Never publish links, names, frame crops, words, private metadata or executable code from a reference.
-3. Choose `--kind motion`, `--kind style` or `--kind both` from the request. Use the command below. The agent performs the commit and verification in the same task. Report the IDs, commit link or verified existing revision and any detection gaps. Do not call a local write or a prepared bundle a GitHub save.
-4. For a run, record chosen IDs and the original art implications in the 05 handoff. In 06 check the supplied style against the approved design. Preserve any previous approvals. In 08 time actions to the real words. Selecting a preset for one project never changes the default for others.
+1. Any of the four agents handles a standalone study without starting a production run. If this is a production reference, the assigned 05 agent works after topic approval alongside script development. Preserve the existing run gates.
+2. Use an up-to-date `bbgshah/videoworkflow` checkout from main and an authorized local video. Obtain supplied links only where permitted. If access fails, report the blocker. Never reconstruct motion from thumbnails. Keep footage, audio, raw reports, OCR, names and source metadata in private scratch outside the checkout. Clean up temporary files under the reference policy.
+3. Run the command below. It tests motion and style together by default. A narrower standalone request can use `--kind motion` or `--kind style` through the same process. Production 05 always requires both. Review the real frames and summarize limitations using the [visual research guide](../README.md#visual-research).
+4. Return the IDs and verified GitHub revision. If a tool, render, catalog or publication check fails, report exactly what is missing. Do not label a pending bundle or unverified write as saved. In production follow the existing blocker or owner waiver procedure.
 
 ## One command after setup
 
-Use the Python environment that contains [Rea Video](../../references/rea-video.md), NumPy and OpenCV. Use the [shared Node and font setup](../README.md#setup) once per machine. Run from the repo root. A separate executable can be passed with `--cli`.
+Use the Python environment containing [Rea Video](../../references/rea-video.md), NumPy and OpenCV. Complete [Node, font and FFmpeg setup](../README.md#setup) on the same machine.
 
 ```sh
-python -m codevideo.learn "$LOCAL_VIDEO" --kind both --publish
+python -m codevideo.learn "$LOCAL_VIDEO"
 ```
 
-This runs the local Rea CLI in scratch, extracts controls, renders original tests and publishes via authenticated Git. It needs a configured Git identity and push access for the repository. It clones the current remote branch in a temporary directory, stages only the new presets and index, makes one non-forced push and verifies the resulting commit is on main. A concurrent advance triggers one refresh and recomputation. Refresh the working copy before using the new IDs. Do not paste credentials into commands or reports.
+With authenticated Git and a configured identity, this command publishes directly to main. It runs Rea in private scratch, checks both original scenes and uses a clean temporary checkout. Only anonymous controls and index changes are staged. A single non-forced push is followed by remote verification. On a concurrent change it refreshes once. Identical controls with no new evidence reuse the current revision. Refresh your local catalog and records from GitHub before continuing. Do not include credentials in commands or reports.
 
-When an existing analysis is available, add `--report "$SCRATCH/analysis/breakdown.json"`. The adapter checks Rea's SHA-256 of up to the first 64 MiB against the supplied video. Use the original file throughout the study. The script can read an existing report without a second Rea run. With no output flag it only installs locally. `--dry-run` tests without writing.
+To reuse a matching Rea breakdown add `--report "$SCRATCH/analysis/breakdown.json"`. The adapter checks Rea's SHA-256 of up to the first 64 MiB of the video. The new command returns a numerical summary alongside the IDs.
 
 ## GitHub through Composio
 
-For an agent with connector access instead of authenticated Git, substitute a bundle for the direct push.
+For agents that write via the connector, the same command prepares the publication in private scratch. Fetch the [required files](../../docs/mcp.md) at a single current main revision and record that SHA.
 
 ```sh
-python -m codevideo.learn "$LOCAL_VIDEO" --kind motion --bundle "$SCRATCH/patch.json"
+python -m codevideo.learn "$LOCAL_VIDEO" --bundle "$SCRATCH/patch.json"
 ```
 
-The agent must finish the following steps through the GitHub connector. Use the freshly generated bundle only. Read `main` again and compare its commit with the base used for the checkout. Compare the SHA-256 of the current index bytes to `indexBefore`. If stale, refresh the checkout and rerun with a new bundle path. Avoid repeating analysis by supplying the matching report.
+The agent must finish publication and verification in the same task. The result remains pending until then. Confirm that main still matches the fetched revision and the current index bytes match `indexBefore` by SHA-256. If stale, refresh and regenerate with a fresh bundle path.
 
-- With empty `files`, verify the IDs and records on main. No commit is needed.
-- Accept only `codevideo/presets/index.json` and new `codevideo/{styles,motion}/learned/<id>.json` records. Confirm existing IDs are preserved. Never push the bundle itself.
-- Use the GitHub Git data API to create a tree with the current base tree and the exact UTF-8 strings in `files`. Create one commit with that parent and advance `refs/heads/main` without force. On conflict, re-read and regenerate against fresh data. On unclear write status inspect the remote first.
-- Verify the index and each ID on the remote. If access or verification fails, state the specific blocker. Do not edit run state as a substitute.
+- For empty `files`, check the requested records against main. Reuse the existing revision without a commit.
+- Otherwise allow only `codevideo/presets/index.json` and new `codevideo/{styles,motion}/learned/<id>.json` entries. Preserve existing IDs and the default pair. Never upload the bundle.
+- Create a Git tree from the current main tree and the exact UTF-8 strings in `files`, create a commit with that parent and update `refs/heads/main` without force. On conflict refresh and regenerate. Inspect the remote before retrying uncertain writes.
+- Re-fetch the index and records from main, verify paths and content hashes against `presets` and refresh the local checkout. Report the verified revision. Do not edit run state to stand in for a failed save.
+
+## Production handoff
+
+Under the final `## Handoff` section of the 05 report include the exact `handoff` line from the successful command. Connector agents use this same format after reading the verified files on main. Substitute the full 40-character commit SHA and both complete IDs.
+
+```text
+- Codevideo <commit> <motion-id> <style-id>
+```
+
+The publishing agent verifies the remote. The offline controller checks receipt format, the fetched catalog and the record hashes. It rejects incomplete handoffs. Document observed principles, uncertainties and original assets separately. No supplied reference or an owner waiver skips analysis and uses the existing default pair.
 
 ## What is learned
 
@@ -49,7 +59,7 @@ Each ID identifies the exact normalized JSON controls. Identical controls reuse 
 
 ## Reuse
 
-For an explicitly selected look, add this optional field to the existing `art/plan.json`. Use either ID alone or combine them. These two records come from the owner's original motion benchmark. No story is embedded.
+Step 06 pins both IDs from the live task packet in `art/plan.json`. Steps 08 and 09 require the same IDs and format. With a reference, use the verified pair for that run. Otherwise use the catalog defaults below. These derive from the owner’s original motion study. New additions never overwrite the defaults or change another project’s style.
 
 ```json
 {
@@ -60,4 +70,4 @@ For an explicitly selected look, add this optional field to the existing `art/pl
 }
 ```
 
-Keep the plan's base `style` set to `pidailey-ink-v1`. The [checker](../check.mjs) verifies the IDs and file hashes. [scene](../motion/scene.mjs) applies the selected controls. Use `camera(shot, ...)` for each tracked layer. A custom painter can access `shot.presets.style?.palette` and `shot.presets.motion?.curve`. Omit `presets` for the original appearance. Reuse the timing of an effect only when it fits the new action.
+Keep the plan's base `style` set to `pidailey-ink-v1`. The [checker](../check.mjs) verifies the IDs and file hashes. [scene](../motion/scene.mjs) applies the selected controls. Use `camera(shot, ...)` for each tracked layer. A custom painter can access `shot.presets.style?.palette` and `shot.presets.motion?.curve`. The loader fills missing controls from the defaults for standalone use. Production plans must name both IDs. Reuse the timing of an effect only when it fits the new action.

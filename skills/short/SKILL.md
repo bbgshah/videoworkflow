@@ -5,11 +5,11 @@ description: "Pidailey Ink original animation, optional B2 watercolor, natural n
 
 # Original animation
 
-## Select the style from the task packet
+## Use both presets from the task packet
 
 For new original Shorts and Videos start with [codevideo](../../codevideo/README.md) in the workflow checkout. Use its Pidailey Ink visual rules, timing helpers, letterforms and role handoffs. Keep the voice, word alignment, single-line captions, logo, export, approval and QA requirements below. The format note controls aspect ratio. The art, captions, shot transitions, asset references and stickman-specific measurements in the B2 recipe below apply only to B2. Do not load B2 plates or blend its styling into Ink.
 
-If the owner selected B2 or the existing storyboard requires it, follow its original recipe below. An optional external reference guides high-level choices within the selected style. It never grants copying rights.
+For new work, use both Codevideo presets from the task packet. Every reference study follows [the shared learning procedure](../../codevideo/presets/README.md). Keep the B2 recipe solely for previously approved legacy storyboards. Never copy third-party reference material.
 
 ## Role scope (in this repo)
 

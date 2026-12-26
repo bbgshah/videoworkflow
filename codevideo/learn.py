@@ -1,4 +1,4 @@
-"""Store reusable controls from an authorized study. Never write a production run."""
+"""Analyze an authorized video and publish tested controls to bbgshah/videoworkflow main."""
 
 import argparse
 import hashlib
@@ -11,7 +11,7 @@ import tempfile
 from pathlib import Path
 
 from codevideo.analysis.extract import extract
-from codevideo.analysis.rea import analyze
+from codevideo.analysis.rea import analyze, summarize
 
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "codevideo/presets/index.json"
@@ -135,10 +135,14 @@ def publish(tmp, recipes, samples):
             raise
         git(target, "fetch", "--quiet", "origin", "main")
         git(target, "merge-base", "--is-ancestor", commit, "FETCH_HEAD")
+        # An intervening commit could have removed or changed a record.
+        git(target, "checkout", "--quiet", "--detach", "FETCH_HEAD")
+        if prepare(target, recipes, samples) != (ids, {}):
+            raise ValueError("Catalog changed after push. Verify main before retrying.")
         return ids, list(updates), commit
 
 
-def main():
+def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("video", type=Path)
     cli.add_argument(
@@ -154,22 +158,22 @@ def main():
     mode.add_argument(
         "--publish",
         action="store_true",
-        help="Commit only new controls to bbgshah/videoworkflow main",
+        help=argparse.SUPPRESS,  # Backward-compatible spelling of the default.
     )
     mode.add_argument(
-        "--bundle", type=Path, help="Write a fresh connector patch outside the repo"
+        "--bundle",
+        type=Path,
+        help="Stage the same publication for a GitHub connector (pending until verified)",
     )
-    mode.add_argument("--dry-run", action="store_true")
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
     video = args.video.resolve(strict=True)
     if not video.is_file():
         cli.error("Expected a local video file")
     with tempfile.TemporaryDirectory() as work:
         tmp = Path(work).resolve()
         report = args.report or analyze(video, tmp / "rea", args.cli)
-        recipes, count = extract(
-            video, json.loads(report.read_text(encoding="utf8")), args.kind
-        )
+        breakdown = json.loads(report.read_text(encoding="utf8"))
+        recipes, count = extract(video, breakdown, args.kind)
         # The renderer consumes only controls. Never pass source bytes, labels or text.
         subprocess.run(
             ["node", str(ROOT / "codevideo/presets/verify.mjs")],
@@ -177,39 +181,33 @@ def main():
             text=True,
             check=True,
         )
-        if args.publish:
+        if args.bundle:
+            if args.bundle.resolve().is_relative_to(ROOT):
+                cli.error("Choose a private bundle location outside this checkout")
+            before = hashlib.sha256((ROOT / INDEX).read_bytes()).hexdigest()
+            ids, updates = prepare(ROOT, recipes, count)
+            with args.bundle.open("x", encoding="utf8") as f:
+                f.write(
+                    encoded({"indexBefore": before, "files": updates, "presets": ids})
+                )
+            status, files, revision = (
+                "pending connector verification",
+                list(updates),
+                None,
+            )
+        else:
             ids, files, revision = publish(tmp, recipes, count)
             status = "published" if files else "already indexed"
-        else:
-            ids, updates = prepare(ROOT, recipes, count)
-            files = list(updates)
-            revision = None
-            if args.bundle:
-                if args.bundle.resolve().is_relative_to(ROOT):
-                    cli.error("Choose a private bundle location outside this checkout")
-                with args.bundle.open("x", encoding="utf8") as f:
-                    f.write(
-                        encoded(
-                            {
-                                "indexBefore": hashlib.sha256(
-                                    (ROOT / INDEX).read_bytes()
-                                ).hexdigest(),
-                                "files": updates,
-                            }
-                        )
-                    )
-                status = "connector patch"
-            elif args.dry_run:
-                status = "dry run"
-            else:
-                install(ROOT, updates)
-                status = "local only"
-        print(
-            encoded(
-                {"status": status, "presets": ids, "changes": files, "commit": revision}
-            ),
-            end="",
-        )
+        result = {
+            "status": status,
+            "presets": ids,
+            "changes": files,
+            "commit": revision,
+            "summary": summarize(breakdown),
+        }
+        if revision and args.kind == "both":
+            result["handoff"] = f"- Codevideo {revision} {ids['motion']} {ids['style']}"
+        print(encoded(result), end="")
 
 
 if __name__ == "__main__":

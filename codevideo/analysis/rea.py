@@ -1,11 +1,8 @@
 """Local bridge from Rea Video v1 breakdowns to planning data. No run writes."""
 
-import argparse
-import json
 import math
 import subprocess
 import sys
-from pathlib import Path
 from statistics import median
 
 SIGNALS = (
@@ -104,27 +101,8 @@ def analyze(source, output, cli="rea-video"):
     return output / "breakdown.json"
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "source",
-        type=Path,
-        help="breakdown.json, or an authorized local video with --analyze",
-    )
-    parser.add_argument(
-        "--analyze", type=Path, help="Fresh private scratch output for Rea Video"
-    )
-    parser.add_argument(
-        "--cli", default="rea-video", help="Path to the installed Rea Video executable"
-    )
-    args = parser.parse_args()
-    source = args.source.resolve(strict=True)
-    if args.analyze:
-        source = analyze(source, args.analyze, args.cli)
-    print(
-        json.dumps(summarize(json.loads(source.read_text(encoding="utf-8"))), indent=2)
-    )
-
-
 if __name__ == "__main__":
-    main()
+    sys.exit(
+        "Use python -m codevideo.learn VIDEO from the repository root. "
+        "To reuse a breakdown, supply VIDEO --report BREAKDOWN.json."
+    )

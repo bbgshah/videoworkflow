@@ -47,7 +47,9 @@ export function validate(recipes) {
 export function resolvePresets(ids = {}) {
   const recipes = {}
   if (!ids || Array.isArray(ids) || typeof ids !== 'object') throw Error('Expected preset IDs')
-  for (const [kind, id] of Object.entries(ids)) {
+  if (catalog.schema !== 'pidailey.catalog.v1' || !catalog.defaults?.motion || !catalog.defaults?.style)
+    throw Error('Missing default preset pair')
+  for (const [kind, id] of Object.entries({ ...catalog.defaults, ...ids })) {
     if (
       !['style', 'motion'].includes(kind) ||
       typeof id !== 'string' ||

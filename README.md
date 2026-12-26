@@ -1,7 +1,7 @@
 # Pidailey Workflow
 
 ## Agents: start here
-Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. For a standalone request to analyze and save a reference, any agent follows [preset learning](codevideo/presets/README.md). Otherwise, if no run or step was given, reply after setup only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. If one was given, do that step. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
+Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read other files unless your card or task packet lists them. For every standalone video reference analysis, any agent follows [preset learning](codevideo/presets/README.md). Otherwise, if no run or step was given, reply after setup only "Installation complete. Pidailey Workflow, created by Subhajit Maji." (on two lines) and stop. If one was given, do that step. Talk only when necessary ([How to talk](AGENTS.md#how-to-talk)).
 
 | You are | Your card |
 |---|---|
@@ -12,7 +12,7 @@ Open [AGENTS.md](AGENTS.md) and your own card, then follow them. Do not read oth
 
 Shorts, Clips and Videos produced by four agents with three owner approvals (topic, storyline, final) plus a mandatory render-backend choice for Shorts and Videos. Claude uploads by default; an owner-authorized per-run cover can assign upload to ChatGPT.
 
-v4 flow: research → [topic] → hook → script → critic → [storyline] → art → voice → motion → [choose Internal Hardware or Google Colab] → render/QA → packaging → quality check → [final] → upload. Optional Muse visual reference runs alongside script development after topic selection: supply a public YouTube reference for a visual brief and original asset requirements via Rea Video; no reference skips the branch. Art waits for the approved script/critic and completed or skipped reference. Legacy v2/v3 runs retain their graph.
+v4 flow: research → [topic] → hook → script → critic → [storyline] → art → voice → motion → [choose Internal Hardware or Google Colab] → render/QA → packaging → quality check → [final] → upload. When given a public YouTube reference, Muse runs Rea Video alongside script development after topic selection. Step 05 returns a verified preset pair, a visual brief and original asset requirements. Without a reference, the controller skips extraction and uses the catalog defaults. Art waits for the approved script/critic and completed or skipped reference. Legacy v2/v3 runs retain their graph.
 
 Before render/QA, Muse must obtain and verify your **Internal Hardware (Muse sandbox)** or **Google Colab** choice, then show that backend's card before claiming/rendering. Clips use internal rendering. Full requirements: [render role](roles/09-render-qa.md) and [agent policy](AGENTS.md).
 
@@ -34,7 +34,7 @@ Each agent reads only `AGENTS.md`, its card in `agents/`, its context packet (wh
 
 [Codevideo](codevideo/README.md) is the starting point for original Shorts and Videos. It provides a common character rig, camera and gesture controls, a Rea Video analysis adapter, a word-timed plan and two example worlds. The style stays recognizable across topics. Every new production gets its own script, setting, cast, props and motion. Start with your handoff row after opening the live packet. Step 05 remains optional.
 
-Browse [learned motion and style presets](codevideo/presets/index.json). Agents can [add tested presets](codevideo/presets/README.md) on an explicit save request. Selecting one for a project keeps the shared default intact.
+**“Analyze this video” is enough.** All four agents use [one learning procedure](codevideo/presets/README.md). They extract motion and style, test both, index new controls on main and verify the result. The [catalog](codevideo/presets/index.json) supplies the default pair when a new Short or Video has no reference. New studies stay available without replacing the shared defaults. Source footage and full reports stay private.
 
 Format notes for Muse live in [Short](templates/short/README.md), [Video](templates/video/README.md) and [Clip](templates/clip/README.md).
 

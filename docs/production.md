@@ -6,7 +6,7 @@
 - Clip (any topic): `--format clip`, skill `clip`; original commentary as text over rights-cleared clips, 15–50 s, no voiceover. Never bypass sign-in, paywalls or DRM.
 
 ## Pipeline
-Shorts follow the `short` skill: Node canvas animation · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). New original animations use [Pidailey Ink](../codevideo/README.md) for drawing, movement and caption styling. The existing single-line caption, logo, audio, role and QA rules remain in force. Preserve explicit alternatives such as B2, including their own art and lettering requirements. Keep one style throughout.
+Shorts follow the `short` skill: Node canvas animation · Whisper (word timestamps) · FFmpeg (mux, captions, audio) · ffprobe (verify). New original animations use [Pidailey Ink](../codevideo/README.md) for drawing, movement and caption styling. The existing single-line caption, logo, audio, role and QA rules remain in force. Preserve already approved legacy art. Use the verified Codevideo pair on every new production. Keep one style throughout.
 
 ## Export
 1080×1920, 30 fps (24 only if the reference demands), duration = narration + gentle end, ≈ −14 LUFS, music ducked, end fade.
@@ -14,8 +14,8 @@ Shorts follow the `short` skill: Node canvas animation · Whisper (word timestam
 ## Voice
 Gemini TTS **Charon**. Direction format, quota, checks and trim: `roles/07-voice.md`. No heavy denoise; clean sentence ends. Gemini does not mux or burn captions.
 
-## Optional visual reference
-For v4 Short/Video, Muse may use an owner-supplied public YouTube link with Rea Video after topic approval in parallel with script development. The output is a visual brief and original asset requirements; no reference means skipped. No copyright or reuse right is implied. Art waits for approved script and completed/skipped optional reference.
+## Reference learning
+For every v4 Short or Video with an owner-supplied public YouTube reference, Muse completes [reference learning](../codevideo/presets/README.md) after topic approval alongside script development. Art waits for the approved storyline and completed or skipped reference step. Without a reference use the shared preset pair. Only original assets belong in the new work.
 
 ## Motion and art
 Purposeful animation; no still pose held over narration; no morph/region-move passed off as character animation; no code shapes over painted plates.

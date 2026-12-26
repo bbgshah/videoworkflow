@@ -6,7 +6,7 @@ Your steps: 06-art, 12-upload. Nothing else is yours.
 
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
-2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Claude`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
@@ -27,13 +27,13 @@ Never claim, complete, block or edit another agent's step, even if the owner's m
 Exception for 12-upload when assigned to you (including run-specific cover): a pending final approval is not a stop. First follow the role file (summary, options, confirmation, record approval), then claim.
 
 ## Short (default)
-Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
 ### 06-art: Art Director
 - Read: `roles/06-art.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 04-critic, 05-reference
-- Do and deliver: Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it. For pidailey-ink-v1 include art/plan.json with beat IDs, layer paths, pivots and reactions. Check with node codevideo/check.mjs.
+- Do and deliver: Storyboard and code-drawn original art as SVG committed under runs/<run>/art/, including thumbnail base, informed by optional visual research if completed. Register the SVG as artifact thumbnail with its repo path as --location. Muse renders it. Include art/plan.json with pidailey-ink-v1, the required pair of Codevideo IDs from the packet, beat IDs, layer paths, pivots and reactions. Check with node codevideo/check.mjs.
 - Save as: `runs/<run>/06-art.md`, ending with `## Handoff`
 - Needs owner approval first: Owner approves the final script
 - Register artifacts (`artifact add --agent`): thumbnail

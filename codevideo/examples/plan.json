@@ -1,5 +1,6 @@
 {
   "style":"pidailey-ink-v1", "format":"short", "topic":"A seed sprouts in time lapse",
+  "presets":{"motion": "motion-0708975ed38fb9b0", "style": "style-8eac53b09642abad"},
   "assets":{
     "house":{"file":"background.svg","plane":"far","pivot":[0,0]},
     "gardener":{"file":"head.svg","plane":"subject","pivot":[0.5,1]},

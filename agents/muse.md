@@ -6,7 +6,7 @@ Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-qu
 
 ## Every time
 1. Read only `AGENTS.md`, this file and what your step lists.
-2. Standalone owner request to analyze and store motion or style: follow `codevideo/presets/README.md` and verify the catalog on main. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
+2. For every standalone video reference analysis follow `codevideo/presets/README.md` through publication and verification on main. Save both controls by default, report the IDs and commit, then stop. No separate save request or run is needed. Otherwise, no run or step given: reply with the installation message (`AGENTS.md`, How to talk) and stop.
 3. Check `runs/<run>/state.json` and its owner-authorized agent_overrides. A run-specific cover takes precedence over default roles below; otherwise a step not listed here belongs to another agent.
 4. Packet: `python3 scripts/workflow.py context --run <run> --step <step>` (no code execution: `docs/mcp.md`).
 5. Claim only after applicable gates are satisfied (for render, obtain the explicit backend choice first; do not claim skipped references): `workflow.py claim --run <run> --step <step> --agent Muse`. Never write state without its current SHA; verify the claim (`docs/mcp.md`).
@@ -15,10 +15,10 @@ Your steps: 01-research, 03-script, 05-reference, 08-motion, 09-render-qa, 11-qu
 **"Check", start, go or continue means finish your ready step now,** not report status. None ready: say who is next.
 
 ## Your setup (only yours)
-- Share every output file through Google Drive: upload with the Composio Drive connector and share as "Anyone with the link: Viewer".
+- Share production output files through Google Drive: upload with the Composio Drive connector and share as "Anyone with the link: Viewer".
 - Git 2.30+, Python 3.10+, Node 22.19+, npm 10+, FFmpeg and ffprobe 6.1+.
 - `bash scripts/fetch-assets.sh`, then `python3 scripts/setup.py --profile production --install` (npm packages, faster-whisper; use `.venv/bin/python`).
-- 05 is optional visual research: run Rea Video (`references/rea-video.md`) only when an owner-supplied reference was selected. If unavailable, report the blocker or request waiver; skip entirely without a link.
+- 05 runs `python -m codevideo.learn` for every selected reference. Follow `codevideo/presets/README.md` through verification. Block on failure or request waiver. Without a link use the default pair in 06.
 - Then copy `skills/short` (with `assets/`), `skills/clip` and `skills/ffmpeg_skill` into your skill directory.
 - Clip runs: Python 3.12, FFmpeg with libass and libx264, then `bash skills/clip/scripts/run.sh setup`.
 
@@ -29,16 +29,16 @@ Never claim, complete, block or edit another agent's step, even if the owner's m
 In 09-render-qa for Shorts/Videos, FIRST ask the owner to choose **Internal Hardware (Muse sandbox)** or **Google Colab**, wait, then record the exact choice via `workflow.py approve --gate render --backend internal|colab --owner-authorized --quote "<owner words>"` and verify the state write. For v4 include --expect-revision with the exact owner-reviewed revision. ONLY AFTER that, present the cosmetic status card `references/render-status-card.html` as a widget (present_now), configured with the recorded backend, before claiming or rendering. A pending render gate means ask for the choice, not show the card or choose for the owner. Clips render internally without this gate; present the internal card before claiming/rendering. Showing the card before the choice or only in the final message is a failure.
 
 ## Art cover and motion setup
-For 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.
+For 06-art only when covered, and for your default 08-motion, use the production dependencies, live context packet and roles/06-art.md or roles/08-motion.md plus skills/short/SKILL.md. Check the art plan and motion timing here. Test-render production scenes only in 09 after backend choice, card and claim. Mark unviewed frames NOT CHECKED. Use Claude's existing setup script if needed; never claim an unassigned step.
 
 ## Short (default)
-Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the owner chose another style. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
+Short: vertical 9:16. New original animations use pidailey-ink-v1 with the verified reference presets or the shared pair when 05 is skipped. Follow your step in codevideo/README.md. Keep the visual language and create fresh art, actions and timing for the topic.
 
-### 05-reference: Optional Visual Research
+### 05-reference: Reference learning
 - Read: `roles/05-reference.md`
 - Skills: none
 - Inputs: 01-research
-- Do and deliver: Optional Muse Rea Video visual research after topic approval, alongside hook/script development. Only when a public reference video link was supplied; otherwise skip. Analyze lawful visual references (style, pacing, composition, palette, captions), describe original asset requirements and practical match/gap. Deliver a visual style brief, scene references and original asset requirements; no copying footage, distinctive music, artwork or wording. If the tool/reference is unavailable, report the real blocker or ask the owner to waive this branch. See references/rea-video.md. Use codevideo/analysis/rea.py to summarize timing when compatible. Verify against actual frames and distinguish estimates from observations.
+- Do and deliver: Given a supplied public reference, run Rea Video through python -m codevideo.learn on an authorized local video after topic approval alongside script development. Follow codevideo/presets/README.md. Test, publish and verify both presets on main. Include the Codevideo receipt under ## Handoff, plus a visual brief, observed limits and original asset requirements. Review real frames. Never copy footage, artwork, music or wording. Block on failure or use the owner waiver. Without a reference the controller skips extraction.
 - Save as: `runs/<run>/05-reference.md`, ending with `## Handoff`
 - Optional branch: when a public reference is supplied; skipped state is authoritative and must not be claimed.
 - Needs owner approval first: Owner picks the topic
@@ -47,7 +47,7 @@ Short: vertical 9:16. New original animations use pidailey-ink-v1 unless the own
 - Read: `roles/08-motion.md`
 - Skills: `skills/short/SKILL.md`
 - Inputs: 06-art, 07-voice
-- Do and deliver: Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork. For pidailey-ink-v1 bind art/plan.json to word times using codevideo/motion/timeline.mjs. Hand off the sync table, contacts and any gaps.
+- Do and deliver: Animation code committed under runs/<run>/motion/, timed to the narration duration in artifacts.json and its transcript. Muse runs and renders it; say what you could not preview. Use the original visual style brief if provided, never recreate protected footage, music or artwork. Use both verified Codevideo controls through the shared camera and stage. For pidailey-ink-v1 bind art/plan.json to word times using codevideo/motion/timeline.mjs. Hand off the sync table, contacts and any gaps.
 - Save as: `runs/<run>/08-motion.md`, ending with `## Handoff`
 - Needs verified artifacts: narration
 
