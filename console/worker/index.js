@@ -22,6 +22,23 @@ const json=(data,status=200,additional={})=>new Response(JSON.stringify(data),{s
 const denied=(status=401)=>json({error:'Studio is locked'},status);
 const rosterUnavailable=()=>json({error:'Drive connection status is temporarily unverified. Access resumes after a successful sync.',code:'drive_roster_stale'},503);
 function sameOrigin(req){return req.headers.get('origin')===new URL(req.url).origin}
+const CONSOLE_BROWSER_ORIGIN='https://pidailey.pages.dev';
+const DIRECT_BROWSER_ROUTES=new Set(['/','/index.html','/unlock','/stats']);
+function directBrowserRedirect(req,env,url){
+ // The deployment host is private config, not a trust grant for other hosts.
+ // Unset disables this optional browser redirect for recovery or rollback.
+ const host=env.DIRECT_CONSOLE_BROWSER_HOST;
+ if(typeof host!=='string'||!/^([a-z0-9-]+[.]){2}workers[.]dev$/.test(host)||url.origin!=='https://'+host||!['GET','HEAD'].includes(req.method)||!DIRECT_BROWSER_ROUTES.has(url.pathname))return null;
+ const location=new URL('/',CONSOLE_BROWSER_ORIGIN);
+ const app=url.searchParams.getAll('app'),view=url.searchParams.getAll('view');
+ if(app.length===1&&app[0]==='pidailey')location.searchParams.set('app','pidailey');
+ if(url.pathname==='/stats'||(view.length===1&&view[0]==='cloudflare'))location.searchParams.set('view','cloudflare');
+ // A Location without a fragment may inherit the old URI fragment. Set
+ // an explicitly empty fragment; never forward a setup invite or other data.
+ location.hash='';
+ return new Response(null,{status:302,headers:{...headers,location:location.href+'#','x-robots-tag':'noindex, nofollow'}});
+}
+
 const keyPage='<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#000000"><title>Subhajit’s Console</title><link rel="manifest" href="/manifest.webmanifest"><link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><style>html{color-scheme:dark;background:#000;color:#f5f5f7;font:16px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}body{margin:0;min-height:100dvh;box-sizing:border-box;display:grid;place-items:center;padding:28px max(24px,env(safe-area-inset-right)) 28px max(24px,env(safe-area-inset-left));background:#000}main{width:min(100%,340px);text-align:center}.lock-brand{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 35px}.lock-brand img{width:45px;height:45px;border-radius:10px;object-fit:contain}.lock-brand span{font-size:clamp(19px,5vw,23px);font-weight:650;letter-spacing:-.035em;white-space:normal}h1{font-weight:500;font-size:20px;line-height:1.35;letter-spacing:-.025em;margin:0 0 25px;color:#e9e9ed}form{display:grid;gap:12px}label{position:absolute;clip:rect(0,0,0,0);width:1px;height:1px;overflow:hidden;white-space:nowrap}input,button{min-width:0;box-sizing:border-box;font:inherit;width:100%;min-height:52px;border-radius:13px;padding:14px 17px}input{background:#171719;color:#f5f5f7;border:1px solid #333336;outline:none;appearance:none;-webkit-appearance:none}.key-picker{position:relative;min-height:52px;display:flex;align-items:stretch;background:#171719;border:1px solid #333336;border-radius:13px;box-sizing:border-box;overflow:hidden}.key-picker:focus-within{border-color:#d1d1d6;box-shadow:0 0 0 2px #fafafa22}.key-picker:has(input[aria-invalid="true"]){border-color:#f19e9e}.key-picker .key-pick-label{position:relative;clip:auto;width:100%;height:auto;overflow:hidden;white-space:normal;display:flex;align-items:center;gap:12px;box-sizing:border-box;text-align:left;padding:14px 17px;cursor:pointer;color:#f5f5f7;font-size:15px;line-height:1.4}.key-pick-icon{width:24px;height:24px;flex:0 0 24px;color:#fff}.key-pick-name{min-width:0;overflow-wrap:anywhere;word-break:break-word}.key-picker input[type=file]{position:absolute;inset:0;z-index:1;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;border:0}.key-picker:has(input:disabled){opacity:.65}input::placeholder{color:#909096}input:focus{border-color:#d1d1d6;box-shadow:0 0 0 2px #fafafa22}button{border:0;background:#f5f5f7;color:#111113;font-weight:650;cursor:pointer;appearance:none;-webkit-appearance:none}button:hover{background:#dedee3}button:active{transform:scale(.985)}button:disabled{opacity:.48;cursor:not-allowed}button[aria-busy="true"]{cursor:wait}button.secondary{margin-top:12px;background:#171719;color:#e9e9ed;border:1px solid #333336}button.secondary:hover{background:#242426}[hidden]{display:none!important}p{margin:15px 0 0;color:#a1a1a6;font-size:14px;line-height:1.5}p[data-auth-error="true"]{color:#f19e9e}input[aria-invalid="true"]{border-color:#f19e9e}p:empty{display:none}@media(max-width:350px){.lock-brand span{font-size:21px}.lock-brand img{width:40px;height:45px}h1{font-size:18px}}</style></head><body><main><div class="lock-brand"><img src="/icon.png" alt=""><span>Subhajit’s Console</span></div><h1>Ask Subhajit for an Encryption Key.</h1><form id="gate"><label for="email">Drive account email</label><input id="email" type="email" autocomplete="email" placeholder="Drive account email" maxlength="254" aria-describedby="message" hidden><label for="key">Encryption key</label><input id="key" type="password" required autocomplete="current-password" placeholder="Encryption key" maxlength="512"><div class="key-picker" id="drive-picker" hidden><label class="key-pick-label" for="drive-file"><svg class="key-pick-icon" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="8" cy="8" r="4.9"/><path d="M11.5 11.5 21 21m-3.5-3.5 3-3m-6 0 3-3"/></svg><span class="key-pick-name" id="drive-file-name">Choose private key file</span></label><input id="drive-file" type="file" accept=".subhajitkey" aria-label="Private Drive key file" aria-describedby="drive-file-name message" hidden></div><button id="go" type="submit" aria-describedby="message">Enter</button></form><button type="button" class="secondary" id="drive-mode">Authenticate with Drive</button><p id="message" role="status"></p></main><script src="/key.js"></script></body></html>';
 const driveUi=`
 const emailInput=document.getElementById('email'),driveButton=document.getElementById('drive-mode'),fileInput=document.getElementById('drive-file'),filePicker=document.getElementById('drive-picker'),fileName=document.getElementById('drive-file-name');
@@ -586,7 +603,7 @@ async function nativeApi(req,env,ctx){
 export default {
  async fetch(req,env,ctx){
   try{
-   const path=new URL(req.url).pathname;
+   const url=new URL(req.url),path=url.pathname;
    if(path==='/hooks/github')return await receiveGithub(req,env,ctx);
    const origin=req.headers.get('origin'),pages=origin===PAGE_ORIGIN;
    if(pages){
@@ -613,7 +630,8 @@ export default {
     h.set('oai-authenticated-user-id','cloudflare-owner');
     return cors(await activeDashboard(req,await studio.fetch(new Request(req,{headers:h}),env)));
    }
-   if(origin&&origin!==new URL(req.url).origin)return denied(req.method==='GET'?401:403);
+   if(origin&&origin!==url.origin)return denied(req.method==='GET'?401:403);
+   const browserRedirect=directBrowserRedirect(req,env,url);if(browserRedirect)return browserRedirect;
    if(path.startsWith('/auth/'))return await auth(req,env,path);
    if(path==='/key.js'&&req.method==='GET')return new Response(keyJs,{headers:{...headers,'content-type':'application/javascript;charset=utf-8'}});
    if(path.startsWith('/api/service/')||['/api/sync','/api/roster'].includes(path))return denied(403);

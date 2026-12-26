@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
 import worker,{processInbox} from '../worker/index.js';
+import pagesAlias from '../pages-alias/_worker.js';
 const raw=new DatabaseSync(':memory:');for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql','0010_project_mail.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 let readBarrier=null,failMailInsert=false;
 function pauseAfter(match){
@@ -26,6 +27,43 @@ assert.equal((await call('/auth/unlock','POST',{proof:invite})).status,401);
 assert.equal((await call('/auth/unlock','POST',{proof})).status,200);
 assert.equal((await call('/','GET',undefined,{cookie})).status,200);
 const js=await(await call('/key.js')).text();new Function(js);
+// Redirect only the configured direct browser entry. The existing API, old
+// cookie and both service-binding frontend hostnames remain independent.
+const directHost='studio.synthetic.workers.dev',directBase='https://'+directHost,primary='https://pidailey.pages.dev',oldAlias='https://console.subhajits.pages.dev';
+const redirectEnv={...env,DIRECT_CONSOLE_BROWSER_HOST:directHost};
+const direct=(path,method='GET',body,head={})=>worker.fetch(new Request(directBase+path,{method,headers:{...(method==='POST'?{origin:directBase,'content-type':'application/json'}:{}),...head},body:body===undefined?undefined:JSON.stringify(body)}),redirectEnv);
+for(const [url,dest] of [
+ ['/','/#'], ['/index.html','/#'], ['/unlock?key=fixture-secret#invite-secret','/#'],
+ ['/stats?private=fixture-secret','/?view=cloudflare#'],
+ ['/?app=pidailey&view=cloudflare&token=fixture-secret#invite-secret','/?app=pidailey&view=cloudflare#'],
+ ['/?app=malicious&view=https://evil.test&return=//evil.test&module=gng-house','/#'],
+ ['/?app=pidailey&app=pidailey&view=cloudflare&view=other','/#']
+]){
+ for(const method of ['GET','HEAD']){
+  const response=await worker.fetch(new Request(directBase+url,{method,headers:{cookie,authorization:'Bearer '+proof,referer:'https://evil.test/'}}),{DIRECT_CONSOLE_BROWSER_HOST:directHost,DB:{prepare(){throw Error('Redirect must not read the database')}}});
+  assert.equal(response.status,302);assert.equal(response.headers.get('location'),primary+dest);assert.match(response.headers.get('cache-control'),/no-store/);assert.equal(response.headers.get('referrer-policy'),'no-referrer');assert.equal(response.headers.get('set-cookie'),null);assert.equal(response.headers.get('access-control-allow-origin'),null);assert.equal(await response.text(),'');
+ }
+}
+assert.equal((await worker.fetch(new Request(directBase+'/unlock'),env)).status,200,'Unset toggle preserves recovery lock entry');
+for(const invalid of ['https://'+directHost,'*.workers.dev','pidailey.pages.dev',directHost+'/'])assert.equal((await worker.fetch(new Request(directBase+'/'),{...env,DIRECT_CONSOLE_BROWSER_HOST:invalid})).status,200);
+assert.equal((await worker.fetch(new Request(oldAlias+'/'),redirectEnv)).status,200);
+assert.equal((await worker.fetch(new Request(oldAlias+'/',{headers:{cookie}}),redirectEnv)).status,200);
+const aliasEnv={CONSOLE:{fetch:req=>worker.fetch(req,redirectEnv)}};
+assert.equal((await pagesAlias.fetch(new Request(primary+'/'),aliasEnv)).status,200);
+assert.equal((await pagesAlias.fetch(new Request(primary+'/?app=pidailey',{headers:{cookie}}),aliasEnv)).status,200);
+assert.equal((await pagesAlias.fetch(new Request(primary+'/api/dashboard',{headers:{cookie}}),aliasEnv)).status,200);
+assert.equal((await direct('/auth/challenge')).status,200);
+assert.equal((await direct('/key.js')).status,200);
+assert.equal((await direct('/manifest.webmanifest')).status,200);
+assert.equal((await direct('/sw.js')).status,200);
+assert.equal((await direct('/api/dashboard')).status,401);
+assert.equal((await direct('/api/dashboard','GET',undefined,{cookie})).status,200);
+assert.equal((await direct('/auth/unlock','POST',{proof:invite})).status,401);
+assert.equal((await direct('/api/sync','POST',{})).status,403);
+assert.equal((await direct('/hooks/github','POST',{})).status,403);
+assert.equal((await direct('/','POST',{})).status,401);
+console.log('PASS: exact direct browser redirect only; query/fragment privacy, no-store, safe fallback, primary/old alias, recovery toggle and API/assets unaffected.');
+
 const run={run:'example',topic:'test',format:'short',revision:1,steps:{'08-motion':{state:'done'},'09-render-qa':{state:'pending'}},approvals:{render:'pending'}}, roster=[{id:'googledrive_a',email:'example@example.test',label:'Example'}], data={runs:[run],roster,drives:[{...roster[0],files:[{name:'private report'}]}]};
 const t=new Date().toISOString();raw.prepare("INSERT INTO sync_inbox(id,payload,created,updated) VALUES(?,?,?,?)").run('job',JSON.stringify(data),t,t);
 await processInbox(env);assert.equal(raw.prepare("SELECT status FROM sync_inbox WHERE id='job'").get().status,'done');assert.equal(raw.prepare("SELECT payload FROM sync_inbox WHERE id='job'").get().payload,'{}');
@@ -101,6 +139,9 @@ const hkey=await crypto.subtle.importKey('raw',new TextEncoder().encode(hookEnv.
 const sig='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',hkey,new TextEncoder().encode(rawHook))).toString('hex');
 const hook=(signature=sig)=>worker.fetch(new Request(base+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':signature,'X-GitHub-Event':'push','X-GitHub-Delivery':'00000000-1234-5678-9999-000000000000'},body:rawHook}),hookEnv);
 assert.equal((await hook('sha256='+'0'.repeat(64))).status,403);
+const ping=await worker.fetch(new Request(directBase+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':sig,'X-GitHub-Event':'ping'},body:rawHook}),{...hookEnv,DIRECT_CONSOLE_BROWSER_HOST:directHost});
+assert.equal(ping.status,200);assert.deepEqual(await ping.json(),{ok:true});
+
 async function rejectedHook(repository){const body=JSON.stringify({...event,repository});const signature='sha256='+Buffer.from(await crypto.subtle.sign('HMAC',hkey,new TextEncoder().encode(body))).toString('hex');return worker.fetch(new Request(base+'/hooks/github',{method:'POST',headers:{'X-Hub-Signature-256':signature,'X-GitHub-Event':'push','X-GitHub-Delivery':'00000000-1234-5678-9999-000000000001'},body}),hookEnv)}
 for(const repo of [
  {...event.repository,full_name:'bbgshah/videoworkflow'},

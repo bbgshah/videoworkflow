@@ -20,11 +20,12 @@ Use Node 22+ and Python 3.12+:
 ```sh
 npm test
 python -m unittest discover -s scripts -p 'test_*.py'
-node scripts/build-pages.mjs
 ```
 The test suite uses synthetic SQLite and provider fixtures, not real accounts.
-The optional static build writes generated files to `pages/`. For a real build,
-set `PIDAILEY_BACKEND_ORIGIN` to the approved HTTPS backend origin privately.
+`npm test` already generates the static regression assets in `pages/`;
+run `node scripts/build-pages.mjs` separately only for a standalone build.
+For a real build, set `PIDAILEY_BACKEND_ORIGIN` to the approved HTTPS backend
+origin privately.
 The generated full static frontend is for legacy compatibility tests only.
 The primary public entry is https://pidailey.pages.dev/ via the existing Worker. Do not
 publish the generated static interface over the GitHub root redirect. Existing

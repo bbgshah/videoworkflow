@@ -2,6 +2,11 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const code=readFileSync(new URL('./key.js',import.meta.url),'utf8');
+const html=readFileSync(new URL('./index.html',import.meta.url),'utf8');
+const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];
+assert(csp);assert.equal(csp.match(/(?:^|;\s*)connect-src ([^;]+)/)?.[1],'https://pidailey-studio.pidailey.workers.dev');
+assert(!html.includes('subhajits.workers.dev'));assert(!code.includes('subhajits.workers.dev'));
+assert(html.includes('<script defer src="/key.js?v=console-moved-2"></script>'));
 const legacyKey='pidailey-pages-session-v1', sample='x'.repeat(43), other='y'.repeat(43);
 async function run(url, localValue, sessionValue, options={}){
   const calls=[],navigations=[],removed=[],timers=[];
@@ -12,7 +17,7 @@ async function run(url, localValue, sessionValue, options={}){
 }
 let r=await run('https://pidailey.github.io/?app=pidailey&view=cloudflare&token=SECRET#private',sample,sample);
 assert.deepEqual(r.navigations,['https://pidailey.pages.dev/?app=pidailey&view=cloudflare']);
-assert.equal(r.calls.length,1);assert.equal(r.calls[0][0],'https://pidailey-studio.subhajits.workers.dev/auth/lock');
+assert.equal(r.calls.length,1);assert.equal(r.calls[0][0],'https://pidailey-studio.pidailey.workers.dev/auth/lock');
 assert.equal(r.calls[0][1].headers.Authorization,'Bearer '+sample);assert.equal(r.calls[0][1].credentials,'omit');assert.equal(r.calls[0][1].method,'POST');
 assert.equal(r.removed.length,2);
 r=await run('https://pidailey.github.io/?module=gng-house&ref=SECRET',sample,other,{reject:true});

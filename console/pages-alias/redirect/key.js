@@ -22,7 +22,7 @@
  // new host cookie or all devices. A failed lock cannot prevent navigation.
  if(old.size){
    const requests=Array.from(old, token=>Promise.resolve().then(()=>fetch(
-     'https://pidailey-studio.subhajits.workers.dev/auth/lock',
+     'https://pidailey-studio.pidailey.workers.dev/auth/lock',
      {method:'POST',mode:'cors',credentials:'omit',cache:'no-store',
       redirect:'error',keepalive:true,headers:{Authorization:'Bearer '+token}}
    )));

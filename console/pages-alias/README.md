@@ -10,6 +10,26 @@ Run `node test.mjs` using Node 22+. The offline tests use a synthetic upstream, 
 
 Deployment: direct upload a harmless index plus the advanced-mode Worker to branch `main` and ensure Cloudflare reports the exact production hostname and successful deployment. The existing upstream Worker remains the only implementation to update for regular UI/backend changes. The Pages adapter only needs redeployment when its routing or security behavior changes. No paid plan or additional credential is required.
 
+## Single direct browser entry
+
+Set the optional Worker variable `DIRECT_CONSOLE_BROWSER_HOST` privately to the
+exact existing direct workers.dev hostname (hostname only, no scheme or path).
+On that host only, GET/HEAD of `/`, `/index.html`, `/unlock` and `/stats`
+redirect to the primary Pages Console. The fixed 302 is non-cacheable;
+only the recognized Pidailey workflow and metrics selectors survive. It
+forwards no other query, fragment or credential. The Pages service binding
+uses its original host URL and is unaffected, including the previous alias.
+No new credential, service, database or public API endpoint is created.
+
+The upstream Worker still serves authenticated API requests, signed webhook,
+scheduled reconciliation, and existing assets. Do not disable workers.dev
+or the service binding. Existing direct-host and Pages sessions remain
+independent. Direct-host browser sessions do not transfer to Pages.
+If emergency initial owner-key setup or an upstream UI rollback is needed,
+unset the optional variable to restore the existing direct lock entry (do not
+change the key/session database or generate a new owner key to do so).
+After recovery, re-enable the variable and verify the primary Pages entry.
+
 ## GitHub entry and ongoing releases
 
 Deploy only `redirect/index.html` and `redirect/key.js` to the root website when the redirect changes. The tiny fixed redirect preserves only the recognized Pidailey and metrics selectors; the legacy public module link opens the existing birthday path. It clears only the previous Console browser session slot and best-effort locks the exact old stored bearer sessions against the existing upstream endpoint with a 1.2-second deadline. It never transfers credentials, arbitrary query values, or fragments. The prior GitHub hostname is no longer trusted by the backend; old browser storage at that hostname cannot be remotely removed, and a previously copied bearer may remain valid until expiry or explicit revocation. Do not transfer or read old keys. No unrelated browser data is touched and the new host's cookie remains separate. The manual fallback link points at the new hostname. After the GitHub account rename, the old hostname is no longer controlled, so obsolete generated dashboard/PWA assets were removed from the new root. Only the redirect and favicon are served there; historical assets remain in Git history. Install or subscribe on the primary Console hostname for PWA features. Do not republish the generated old authenticated static frontend to the GitHub root.
