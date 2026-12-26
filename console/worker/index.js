@@ -7,6 +7,7 @@ import {recordSessionInfo,listSessionInfo,pruneSessionInfo} from './session-info
 import {MONITOR_MODES,monitorSession,monitorSnapshotRows,projectCloudflare,projectMonitorStatus,technicalGuard,technicalBindings,technicalAllowed,technicalLabel} from './monitor.js';
 import {plannerDraftApi} from './planner-drafts.js';
 import {projectRunCreative} from './creative-projection.js';
+import {projectProviderObservations,PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES} from './provider-observations.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown,readJson} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
@@ -555,12 +556,19 @@ function projectComposioIdentities(row,usage){
   return out.length?out:null;
  }catch{return null}
 }
-function infrastructureResponse(cf,cu,identity){const composioUsage=projectComposioUsage(cu),composioAccountIdentities=projectComposioIdentities(identity,composioUsage);return json({...projectCloudflare(cf),composioUsage,...(composioAccountIdentities?{composioAccountIdentities}:{})})}
-async function ownerInfrastructure(db){
+function infrastructureResponse(cf,cu,identity,providerObservations=null){const composioUsage=projectComposioUsage(cu),composioAccountIdentities=projectComposioIdentities(identity,composioUsage);return json({...projectCloudflare(cf),composioUsage,...(composioAccountIdentities?{composioAccountIdentities}:{}),...(providerObservations?{providerObservations}:{})})}
+async function ownerInfrastructure(db,canonicalOwnerId=null){
  const cf=await db.prepare("SELECT payload,updated FROM workspace WHERE id='cloudflare_stats'").first();
  let cu=null,identity=null;try{cu=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_usage' AND length(payload)<=16384").first()}catch{}
  try{identity=await db.prepare("SELECT payload,updated FROM workspace WHERE id='composio_account_identities' AND length(payload)<=8192").first()}catch{}
- return infrastructureResponse(cf,cu,identity)
+ // Additional provider-account observations are actual-owner, canonical-cookie
+ // only; do not read them in legacy bearer or any shared Drive monitor path.
+ let providerObservations=null;
+ if(canonicalOwnerId){
+  try{const row=await db.prepare("SELECT payload,updated FROM workspace WHERE id=? AND length(payload)<=? AND EXISTS(SELECT 1 FROM owner_sessions WHERE id=? AND expires>?)").bind(PROVIDER_OBSERVATIONS_ROW,PROVIDER_OBSERVATIONS_MAX_BYTES,canonicalOwnerId,now()).first();providerObservations=projectProviderObservations(row)}catch{}
+  if(providerObservations&&!await db.prepare("SELECT id FROM owner_sessions WHERE id=? AND expires>?").bind(canonicalOwnerId,now()).first())return denied();
+ }
+ return infrastructureResponse(cf,cu,identity,providerObservations)
 }
 async function driveMonitorDenied(db){return await driveRosterFresh(db)?denied():rosterUnavailable()}
 async function driveMonitorRead(db,id){
@@ -879,7 +887,7 @@ export default {
    const ownerActor={scope:'owner',id};
    if(path==='/api/discord/verify')return discordIdentityApi(req,env,id);
    if(url.origin===CONSOLE_BROWSER_ORIGIN&&path==='/api/monitor-permissions')return monitorPermissionsApi(req,env.DB,ownerActor);
-   if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB);
+   if(path==='/api/cloudflare-stats'&&req.method==='GET')return ownerInfrastructure(env.DB,url.origin===CONSOLE_BROWSER_ORIGIN?id:null);
    if(path==='/api/native-sync'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return nativeApi(req,env,ctx)}
    if(path==='/api/planner-drafts'){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return plannerDraftApi(req,env,path)}
    if(path==='/api/drive-key/lifecycle'||driveKeyRoute(path)){if(req.method==='POST'&&!sameOrigin(req))return denied(403);return technicalKeyRoute(req,env,path,ownerActor,url.origin===CONSOLE_BROWSER_ORIGIN)}

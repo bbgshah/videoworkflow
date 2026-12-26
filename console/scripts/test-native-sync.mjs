@@ -5,6 +5,7 @@ import worker,{processInbox,githubSnapshot} from '../worker/index.js';
 import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus} from '../worker/native-sync.js';
 import {ingest} from '../worker/studio.js';
 import {projectRunCreative} from '../worker/creative-projection.js';
+import {projectCloudflare} from '../worker/monitor.js';
 const raw=new DatabaseSync(':memory:');
 for(const f of ['0000_studio.sql','0001_dynamic_drive_users.sql','0002_web_push.sql','0003_key_gate.sql','0004_sync_lock.sql','0005_drive_access.sql','0006_drive_onboarding.sql','0007_reliability.sql','0008_drive_key_rotation.sql'])raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
 const DB={prepare(sql){const p=raw.prepare(sql);const bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>({meta:p.run(...a)})});return{bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{for(const i of items)await i.run();raw.exec('COMMIT')}catch(e){raw.exec('ROLLBACK');throw e}}};
@@ -211,7 +212,7 @@ const composio=async(url,opts)=>{
  const rest=result=>ok({success:true,result});
  if(tool==='CLOUDFLARE_QUERY_GRAPHQL_ANALYTICS'){if(args.query.includes('scriptName:'))assert(args.query.includes('scriptName:"console"'));
   if(args.query.includes('d1Analytics'))return ok({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
-  return ok({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:[{sum:{requests:10,errors:0,subrequests:1},quantiles:{cpuTimeP50:1000,cpuTimeP99:2000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
+  return ok({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:workerGroups??[{sum:{requests:10,errors:0,subrequests:1},quantiles:{cpuTimeP50:1000,cpuTimeP99:2000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
  if(tool==='CLOUDFLARE_LIST_WORKERS')return rest([{name:'console',subdomain:{}}]);
  if(tool==='CLOUDFLARE_LIST_D1_DATABASES')return rest([{uuid:'db'}]);
@@ -221,6 +222,7 @@ const composio=async(url,opts)=>{
  if(tool==='CLOUDFLARE_GET_ACCOUNT_BUILD_LIMITS')return rest({has_reached_build_minutes_limit:false});
  throw Error('Unexpected tool '+tool);
 };
+let workerGroups;
 const d=await driveReconcile(privateEnv,[data],composio);assert.equal(d.roster.length,1);assert.equal(d.drives[0].files.length,2);
 sharedRoot=true;const shared=await driveReconcile(privateEnv,[data],composio);assert.equal(shared.failed,1);assert.equal(shared.drives.length,0);sharedRoot=false;
 driveFailed=true;const partial=await driveReconcile(privateEnv,[data],composio);assert.equal(partial.roster.length,1);assert.equal(partial.drives.length,0);assert.equal(partial.failed,1);
@@ -237,7 +239,7 @@ const direct=async(url,opts)=>{
  if(u.pathname==='/client/v4/graphql'){
   assert.equal(opts.method,'POST');const {query,variables}=JSON.parse(opts.body);assert.equal(variables.a,accountId);assert(query.startsWith('query '));if(query.includes('scriptName:'))assert(query.includes('scriptName:"console"'));
   if(query.includes('d1Analytics'))return fake({errors:null,data:{viewer:{accounts:[{d1AnalyticsAdaptiveGroups:[]}]}}});
-  return fake({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:[{sum:{requests:25,errors:1,subrequests:2},quantiles:{cpuTimeP50:3000,cpuTimeP99:5000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
+  return fake({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:workerGroups??[{sum:{requests:25,errors:1,subrequests:2},quantiles:{cpuTimeP50:3000,cpuTimeP99:5000},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}]}]}}});
  }
  assert.equal(opts.method,'GET');assert(!opts.body);assert(u.pathname.startsWith(root+'/'));
  if(u.pathname===root+'/workers/workers')return rest([{name:'console',subdomain:{}}]);
@@ -254,6 +256,34 @@ const directStats=await cloudflareReconcile(directEnv,direct);
 assert.equal(directStats.workers.last24h.requests,25);assert.equal(directStats.d1.items[0].tables,null);assert.equal(directStats.sources.provider,'Direct scoped metadata API');
 assert(!JSON.stringify(directStats).includes(directEnv.CLOUDFLARE_READ_TOKEN));
 assert(paths.every(x=>!x.endsWith('/query')&&!x.includes('/secrets')));
+const missing={requests:null,errors:null,subrequests:null,cpuP50Ms:null,cpuP99Ms:null};
+const knownZero={requests:0,errors:0,subrequests:0,cpuP50Ms:0,cpuP99Ms:0};
+const mixed={requests:0,errors:null,subrequests:null,cpuP50Ms:0,cpuP99Ms:null};
+for(const [groups,expected] of [
+ [[],missing],
+ [[{sum:{requests:0,errors:0,subrequests:0},quantiles:{cpuTimeP50:0,cpuTimeP99:0},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}],knownZero],
+ [[{sum:{requests:0,errors:'0',subrequests:-1},quantiles:{cpuTimeP50:0,cpuTimeP99:'12'},dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}],mixed],
+ [[{dimensions:{datetimeHour:'2026-12-25T00:00:00Z',status:'success'}}],missing],
+]){
+ workerGroups=groups;
+ for(const [sourceEnv,fetcher,provider] of [[directEnv,direct,'Direct scoped metadata API'],[privateEnv,composio,'Composio read-only tools']]){
+  const observation=await cloudflareReconcile(sourceEnv,fetcher);
+  assert.equal(observation.sources.provider,provider);
+  for(const scope of ['today','last24h','studio'])assert.deepEqual(observation.workers[scope],expected);
+  assert.equal(observation.workers.hourly.length,groups.length);
+  assert.equal(observation.workers.outcomes.length,groups.length);
+  if(groups.length){
+   const {time,...point}=observation.workers.hourly[0];assert.deepEqual(point,expected);
+   assert.deepEqual(observation.workers.outcomes[0],{status:'success',requests:expected.requests,errors:expected.errors})
+  }
+  const projected=projectCloudflare({payload:JSON.stringify(observation),updated:observation.checkedAt});
+  for(const scope of ['today','last24h','studio'])assert.deepEqual(projected.workers[scope],expected);
+  assert.equal(projected.sources.provider,provider);
+ }
+}
+workerGroups=undefined;
+console.log('PASS: Cloudflare direct and Composio fallback missing/invalid groups stay unknown, measured zero preserved in shared projection; no invented traffic.');
+
 await assert.rejects(cloudflareReconcile(directEnv,async()=>fake({error:'denied'},403)),/Provider returned HTTP 403/);
 
 console.log('PASS: native GitHub exact commit, independent queue, owner-only routes, source-specific setup gating, owner-scoped Drive reconciliation, partial retention, provider metrics normalization and secret isolation.');

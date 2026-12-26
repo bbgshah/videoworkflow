@@ -5,8 +5,8 @@ import worker from '../worker/index.js';
 import {applyRoster} from '../worker/studio.js';
 const raw=new DatabaseSync(':memory:');
 for(const f of readdirSync(new URL('../migrations/',import.meta.url)).filter(x=>x.endsWith('.sql')).sort())raw.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));
-let beforeRun;
-const DB={prepare(sql){const p=raw.prepare(sql),bind=(...a)=>({first:async()=>p.get(...a),all:async()=>({results:p.all(...a)}),run:async()=>{if(beforeRun)await beforeRun(sql);return {meta:p.run(...a)}}});return {bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{const out=[];for(const i of items)out.push(await i.run());raw.exec('COMMIT');return out}catch(e){raw.exec('ROLLBACK');throw e}}};
+let beforeRun,beforeProviderRead,providerReads=0;
+const DB={prepare(sql){const p=raw.prepare(sql),bind=(...a)=>({first:async()=>{const result=p.get(...a);if(a.includes('provider_observations')){providerReads++;if(beforeProviderRead)await beforeProviderRead()}return result},all:async()=>({results:p.all(...a)}),run:async()=>{if(beforeRun)await beforeRun(sql);return {meta:p.run(...a)}}});return {bind,...bind()}},batch:async items=>{raw.exec('BEGIN');try{const out=[];for(const i of items)out.push(await i.run());raw.exec('COMMIT');return out}catch(e){raw.exec('ROLLBACK');throw e}}};
 const base='https://console.pidailey.workers.dev',env={DB};
 const hash=async x=>Buffer.from(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(x))).toString('hex');
 const epoch=()=>Math.floor(Date.now()/1000);
@@ -23,6 +23,33 @@ const login=async p=>{const r=await call('/auth/drive-unlock','POST',{email:p.em
 const a=await login(A), b=await login(B), c=await login(C);
 const now=()=>new Date().toISOString(),setRole=(p,mode)=>raw.prepare("INSERT INTO monitor_permissions(profile,email,mode,updated) VALUES(?,?,?,?) ON CONFLICT(profile) DO UPDATE SET mode=excluded.mode,updated=excluded.updated").run(p.id,p.email,mode,now());
 setRole(A,'full');setRole(B,'read_only');
+// Optional provider observations are actual-owner canonical-cookie data.
+{
+ const route='/api/cloudflare-stats',at=new Date().toISOString(),reset=new Date(Date.now()+600000).toISOString();
+ const snapshot={schema:1,observedAt:at,github:{source:'github_oauth_rate_limit',period:'current_rate_limit_window',observedAt:at,buckets:{core:{limit:100,used:3,remaining:97,resetAt:reset},graphql:null,search:null,code_search:null}},drive:null,vidiq:null};
+ const get=who=>call(route,'GET',undefined,who);
+ const store=value=>raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('provider_observations',?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload,updated=excluded.updated").run(JSON.stringify(value),at);
+ assert.equal((await(await get(ownerCookie)).json()).providerObservations,undefined);
+ store(snapshot);let n=providerReads;
+ for(const [who,code] of [[a,200],[b,200],[c,403],[null,401]]){
+  const r=await get(who);assert.equal(r.status,code);assert.equal((await r.json()).providerObservations,undefined)
+ }
+ assert.equal(providerReads,n); // no row access by any Drive role or anonymous
+ let r=await call(route,'GET',undefined,ownerCookie,{origin:'https://pidailey.github.io'});assert.equal(r.status,403);assert.equal(providerReads,n);
+ r=await call(route,'GET',undefined,ownerCookie,{origin:'https://else.test'});assert.equal(r.status,401);assert.equal(providerReads,n);
+ r=await get(ownerCookie);assert.equal(r.status,200);assert.match(r.headers.get('cache-control'),/no-store/);
+ const view=await r.json();assert.equal(view.providerObservations.github.buckets.core.remaining,97);assert.equal(view.providerObservations.github.buckets.core.status,'observed');assert.equal(view.providerObservations.drive,null);assert.equal(providerReads,n+1);
+ const saved=raw.prepare("SELECT payload,updated FROM workspace WHERE id='provider_observations'").get();
+ assert.notEqual((await call(route,'POST',snapshot,ownerCookie)).status,200);
+ assert.deepEqual(raw.prepare("SELECT payload,updated FROM workspace WHERE id='provider_observations'").get(),saved);
+ store({...snapshot,token:'fixture-private'});r=await get(ownerCookie);assert.equal(r.status,200);assert.equal((await r.json()).providerObservations,undefined);
+ // Check actual owner still holds a live session after the optional read.
+ store(snapshot);beforeProviderRead=async()=>{beforeProviderRead=null;raw.prepare('DELETE FROM owner_sessions WHERE id=?').run(ownerId)};
+ r=await get(ownerCookie);assert.equal(r.status,401);assert.equal((await r.json()).providerObservations,undefined);
+ raw.prepare('INSERT INTO owner_sessions(id,expires) VALUES(?,?)').run(ownerId,epoch()+86400);
+ raw.prepare("DELETE FROM workspace WHERE id='provider_observations'").run();
+ console.log('PASS: provider observation GET canonical owner only, no delegated read, strict projection, no mutation and session revocation race');
+}
 // Discord identity is separate from delegated technical/monitor access.
 {
  const route='/api/discord/verify',request={confirmed:true},bot={ok:true,health:'verified',id:'123456789012345678',username:'synthetic_bot',bot:true};
