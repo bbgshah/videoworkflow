@@ -20,6 +20,8 @@ jobs:
         with: {node-version: "22"}
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
+      - run: python console/scripts/exact_snapshot.py --repo . --commit "$GITHUB_SHA"
+      - run: python console/scripts/test_exact_snapshot.py
       - run: npm test
         working-directory: console
       - run: python scripts/test_drive_onboarding.py
