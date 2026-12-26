@@ -24,6 +24,9 @@ const gh=async url=>{
 };
 const snap=await githubReconcile(DB,githubSnapshot,gh);assert.equal(snap.runs[0].revision,2);
 await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>fake({error:'unauthorized'},403)));
+const reset=Math.ceil(Date.now()/1000)+3600;
+await assert.rejects(githubReconcile(DB,githubSnapshot,async()=>new Response('{}',{status:429,headers:{'x-ratelimit-reset':String(reset)}})),e=>e.retryAfterMs>3590000);
+
 const before=await nativeStatus(env);assert.equal(before.sources[1].status,'needs_setup');
 const jobs=await queueNative(env,['github','drive','cloudflare'],123);
 assert.deepEqual(jobs.map(x=>x.status),['queued','needs_setup','needs_setup']);assert.equal((await queueNative(env,['github'],123))[0].status,'pending');
@@ -44,6 +47,12 @@ assert.equal((await req('/api/native-sync','POST',{source:'all'},headers)).statu
 const saved=globalThis.fetch;globalThis.fetch=gh;
 try{await processInbox(env)}finally{globalThis.fetch=saved}
 assert.equal(raw.prepare("SELECT status FROM sync_inbox WHERE id='native:github:123'").get().status,'done');
+const legacyAt=new Date().toISOString();
+raw.prepare("INSERT INTO sync_inbox(id,payload,status,created,updated,attempts,failure_kind) VALUES('native:github:legacy-terminal','{}','failed',?,?,3,'transient')").run(legacyAt,legacyAt);
+let legacyCooldown=(await queueNative(env,['github'],124))[0];
+assert.equal(legacyCooldown.status,'deferred_backoff');assert.equal(Date.parse(legacyCooldown.nextAttempt),Date.parse(legacyAt)+30*60000);
+raw.prepare("DELETE FROM sync_inbox WHERE id='native:github:legacy-terminal'").run();
+
 assert.equal(JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload).runs[0].revision,2);
 // Owner-scoped credentials are needed, no secret can be set through the UI.
 const privateEnv={DB,COMPOSIO_API_KEY:'test-credential-not-a-real-secret',COMPOSIO_USER_ID:'verified-owner',CLOUDFLARE_ACCOUNT_ID:'1'.repeat(32),CLOUDFLARE_CONNECTION_ID:'cloudflare_test'};

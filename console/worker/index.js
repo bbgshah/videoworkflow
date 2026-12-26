@@ -3,7 +3,7 @@
 import studio,{ingest,deliverPush,applyRoster,driveDashboard,validateSnapshot} from './studio.js';
 import {driveKeyApi} from './drive-key.js';
 import {plannerDraftApi} from './planner-drafts.js';
-import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured} from './native-sync.js';
+import {githubReconcile,driveReconcile,cloudflareReconcile,queueNative,nativeStatus,configured,providerCooldown} from './native-sync.js';
 const encoder=new TextEncoder();
 const now=()=>Math.floor(Date.now()/1000);
 const iso=()=>new Date().toISOString();
@@ -139,7 +139,7 @@ async function receiveGithub(req,env,ctx){
  const delivery=req.headers.get('X-GitHub-Delivery')||'';
  if(req.headers.get('X-GitHub-Event')!=='push'||event.ref!=='refs/heads/main'||!/^([a-f0-9]{40})$/.test(event.after)||!(/^[a-f0-9-]{36}$/i.test(delivery)))return json({ok:true,ignored:true});
  const runs=githubRuns(event);if(!runs.length&&!event.forced&&!(Number.isInteger(event.size)&&event.size>event.commits?.length))return json({ok:true,ignored:true});
- const t=iso();await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated) VALUES(?,?,'pending',?,?)").bind('github:'+delivery,JSON.stringify({github:{sha:event.after,runs}}),t,t).run();
+ const t=iso(),until=await providerCooldown(env.DB,'github');await env.DB.prepare("INSERT OR IGNORE INTO sync_inbox(id,payload,status,created,updated,next_attempt) VALUES(?,?,'pending',?,?,?)").bind('github:'+delivery,JSON.stringify({github:{sha:event.after,runs}}),t,t,until).run();
  if(ctx?.waitUntil)ctx.waitUntil(processInbox(env));
  return json({ok:true,queued:true},202);
 }
@@ -273,6 +273,7 @@ async function mergeCoordinator(env,queued,job,fetcher){
  // state, but a run-set change requires a fresh verified GitHub observation.
  if(!sameIDs(old.runs||[],queued.runs)||queued.runs.some(s=>(old.runs||[]).find(r=>r.run===s.run)?.revision!==s.revision)){
   try{
+   if(await providerCooldown(db,'github'))throw Error('Provider retry deferred');
    const current=await githubReconcile(db,githubSnapshot,fetcher);
    const merged={...queued,...current,qa:{...current.qa,...qaFor(queued,current.runs)}};
    return merged;
@@ -297,7 +298,18 @@ async function processInbox(env){
 }
 async function processOne(env){
  const db=env.DB,t=iso(),stale=new Date(Date.now()-10*60000).toISOString();
- const job=await db.prepare("SELECT id,payload,created,attempts FROM sync_inbox WHERE (status='pending' AND (next_attempt IS NULL OR next_attempt<=?)) OR (status='processing' AND updated<?) ORDER BY created,id LIMIT 1").bind(t,stale).first();
+ let job;
+ // A queued source may predate a failure on another job. Move all of its
+ // eligible jobs behind the same horizon without consuming attempts or
+ // blocking an unrelated source or an authoritative coordinator snapshot.
+ for(let i=0;i<4;i++){
+  job=await db.prepare("SELECT id,payload,created,attempts FROM sync_inbox WHERE (status='pending' AND (next_attempt IS NULL OR next_attempt<=?)) OR (status='processing' AND updated<?) ORDER BY created,id LIMIT 1").bind(t,stale).first();
+  if(!job)break;
+  const source=cleanSource(job.id),until=PROVIDER_SOURCES.includes(source)?await providerCooldown(db,source):null;
+  if(!until)break;
+  await db.prepare("UPDATE sync_inbox SET status='pending',next_attempt=? WHERE (id LIKE ? OR id LIKE ?) AND ((status='pending' AND (next_attempt IS NULL OR next_attempt<?)) OR (status='processing' AND updated<?))").bind(until,'native:'+source+':%',source==='github'?'github:%':'',until,stale).run();
+  job=null;
+ }
  if(!job){await deliverPush(db,env);return}
  const locked=await db.prepare("UPDATE sync_inbox SET status='processing',updated=?,attempts=attempts+1 WHERE id=? AND ((status='pending' AND (next_attempt IS NULL OR next_attempt<=?)) OR (status='processing' AND updated<?))").bind(t,job.id,t,stale).run();
  if(!locked.meta?.changes)return;
@@ -343,8 +355,12 @@ async function processOne(env){
  }catch(error){
   const fail=failure(error),attempts=(job.attempts||0)+1;
   const retry=retryable&&fail.kind==='transient'&&attempts<3;
-  const delay=Math.max(Math.min(20,2**attempts)*60000,Math.min(24*3600000,Number(error?.retryAfterMs)||0));
-  const next=retry?new Date(Date.now()+delay).toISOString():null;
+  const providerDelay=Number(error?.retryAfterMs)||0,nowAt=Date.now();
+  const requested=providerDelay>0&&Number.isFinite(providerDelay)&&Number.isFinite(new Date(nowAt+providerDelay).getTime())?providerDelay:0;
+  const delay=Math.max((retry?Math.min(20,2**attempts):30)*60000,requested);
+  // A terminal transient job is dead-lettered but retains the provider's
+  // retry horizon. A fresh scheduled/manual/webhook job cannot evade it.
+  const next=retryable&&fail.kind==='transient'?new Date(nowAt+delay).toISOString():null;
   // Only a validated native or signed webhook retry retains its small reference
   // payload. Terminal failures and coordinator jobs never retain private snapshots.
   await db.prepare("UPDATE sync_inbox SET status=?,payload=?,result=?,updated=?,next_attempt=?,failure_kind=? WHERE id=? AND status='processing'").bind(retry?'pending':'failed',retry?job.payload:'{}',JSON.stringify({ok:false,source,error:fail.error,retry}),iso(),next,fail.kind,job.id).run();
@@ -435,6 +451,7 @@ async function reliabilityApi(req,env,path,ctx){
   if(last?.status!=='failed')return json({error:'Only a failed native source is eligible for retry'},409);
   if(['near_limit','exhausted'].includes((await quotaStatus(db)).status))return json({error:'Quota guard deferred optional retry; review current free-tier usage'},429);
   const jobs=await queueNative(env,[d.source],'retry-'+(await hash(last.id)).slice(0,16));
+  if(jobs.some(x=>x.status==='deferred_backoff'))return json({error:'Provider cooldown is active; last verified data retained',nextAttempt:jobs[0].nextAttempt},429);
   if(jobs.some(x=>x.status==='queued')&&ctx?.waitUntil)ctx.waitUntil(processInbox(env));
   return json({ok:true,jobs},202);
  }

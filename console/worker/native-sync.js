@@ -20,7 +20,7 @@ async function readJson(url,options={},fetcher=fetch){
   const limited=r.status===403&&r.headers.get('x-ratelimit-remaining')==='0',err=Error('Provider returned HTTP '+(limited?429:r.status));
   const retry=r.headers.get('retry-after'),reset=Number(r.headers.get('x-ratelimit-reset'));
   if(retry){const ms=/^\d+$/.test(retry)?Number(retry)*1000:Date.parse(retry)-Date.now();if(Number.isFinite(ms)&&ms>0)err.retryAfterMs=ms}
-  if(limited&&Number.isFinite(reset)&&reset*1000>Date.now())err.retryAfterMs=Math.max(err.retryAfterMs||0,reset*1000-Date.now());
+  if((limited||r.status===429)&&Number.isFinite(reset)&&reset*1000>Date.now())err.retryAfterMs=Math.max(err.retryAfterMs||0,reset*1000-Date.now());
   throw err;
  }
  const body=await r.text();if(body.length>1500000)throw Error('Provider response exceeds safety limit');
@@ -178,8 +178,24 @@ export async function cloudflareReconcile(env,fetcher=fetch){
  const details=await Promise.all(dbs.map(d=>read('GET_D1_DATABASE',{account_id:a,database_id:d.uuid}).then(unwrap)));
  return {status:'ok',checkedAt:end,window:{start,end,todayUTC:today.slice(0,10)},workers:{count:workers.length,today:agg(daily[0]),last24h:agg(rolling[0]),hourly:hourly.map(x=>({time:x.dimensions.datetimeHour,...agg(x)})).sort((x,y)=>x.time.localeCompare(y.time)),outcomes:outcomes.map(x=>({status:x.dimensions.status,requests:x.sum.requests,errors:x.sum.errors})),studio:agg(studio[0]),items:workers.map(x=>({name:x.name,createdAt:x.created_on,deployedAt:x.deployed_on,url:x.subdomain?.url,publicEndpoint:x.subdomain?.enabled,previewsEnabled:x.subdomain?.previews_enabled,observability:x.observability?.enabled}))},d1:{count:details.length,items:details.map(x=>({name:x.name,createdAt:x.created_at,storageBytes:x.file_size,region:x.running_in_region,tables:Number.isInteger(x.num_tables)?x.num_tables:null})),days:days.map(x=>({date:x.dimensions.date,database:details.find(d=>d.uuid===x.dimensions.databaseId)?.name||'Unknown database',...x.sum,p90Ms:x.quantiles?.queryBatchTimeMsP90??null})),storageBytes:details.reduce((s,x)=>s+x.file_size,0)},deployments:deployment.deployments.map(x=>({at:x.created_on,source:x.source,message:x.annotations?.['workers/message']||'Deployment',versions:x.versions.map(v=>({id:v.version_id.slice(0,8),percent:v.percentage}))})),cron:cron.schedules.map(x=>({schedule:x.cron,createdAt:x.created_on})),build:{has_reached_build_minutes_limit:build.has_reached_build_minutes_limit,build_minutes_refresh_on:build.build_minutes_refresh_on},limits:{basis:'Published Workers Free tier reference; billing plan not independently verified.',requestsDaily:100000,workers:100,d1ReadsDaily:5000000,d1WritesDaily:100000,d1StorageBytes:5000000000,d1Databases:10,d1SingleBytes:500000000,cronTriggers:5,cpuMs:10},sources:{provider:hasScopedCloudflareToken(env)?'Direct scoped metadata API':'Composio read-only tools',workers:'Cloudflare GraphQL Analytics API (adaptive sampling; rolling 24h and UTC day)',d1:'Cloudflare GraphQL D1 analytics and REST inventory',deployments:'Cloudflare Workers deployments and Cron REST APIs'}};
 }
+// All jobs for one source share the provider's retry horizon, including
+// terminal rate-limit failures and signed GitHub webhook reads. Old v4
+// terminal transient records lacked a horizon; give those a conservative
+// half-hour cooldown, without pretending to know the provider's reset time.
+export async function providerCooldown(db,source){
+ if(!sources.includes(source))return null;
+ const rows=(await db.prepare("SELECT status,updated,next_attempt FROM sync_inbox WHERE (id LIKE ? OR id LIKE ?) AND failure_kind='transient' AND status IN ('pending','failed') ORDER BY updated DESC LIMIT 40").bind('native:'+source+':%',source==='github'?'github:%':'').all()).results;
+ const now=Date.now(),end=Math.max(now,...rows.map(r=>{
+  const next=Date.parse(r.next_attempt||'');
+  if(Number.isFinite(next))return next;
+  const changed=Date.parse(r.updated||'');
+  return r.status==='failed'&&Number.isFinite(changed)?changed+30*60000:now;
+ }));
+ return end>now?new Date(end).toISOString():null;
+}
 export async function queueNative(env,requested=sources,slot=Math.floor(Date.now()/120000)){
  const out=[];for(const source of requested){if(!sources.includes(source))throw Error('Invalid sync source');if(!configured(env,source)){out.push({source,status:'needs_setup'});continue}
+  const until=await providerCooldown(env.DB,source);if(until){out.push({source,status:'deferred_backoff',nextAttempt:until});continue}
   const existing=await env.DB.prepare("SELECT id,status FROM sync_inbox WHERE id LIKE ? AND status IN ('pending','processing') ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();
   if(existing){out.push({source,status:existing.status});continue}
   const t=date(),id='native:'+source+':'+slot;
@@ -189,9 +205,9 @@ export async function queueNative(env,requested=sources,slot=Math.floor(Date.now
 }
 export async function nativeStatus(env){
  const status=[];
- for(const source of sources){const j=await env.DB.prepare("SELECT status,updated,result,next_attempt,attempts FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();let r={};try{r=JSON.parse(j?.result||'{}')}catch{}
+ for(const source of sources){const j=await env.DB.prepare("SELECT status,updated,result,next_attempt,attempts,failure_kind FROM sync_inbox WHERE id LIKE ? ORDER BY created DESC LIMIT 1").bind('native:'+source+':%').first();let r={};try{r=JSON.parse(j?.result||'{}')}catch{}
   const last=await env.DB.prepare("SELECT updated FROM sync_inbox WHERE id LIKE ? AND status='done' AND (CASE WHEN json_valid(result) THEN COALESCE(json_extract(result,'$.partial'),0) ELSE 0 END)=0 ORDER BY updated DESC LIMIT 1").bind('native:'+source+':%').first();
   const lastSuccessAt=last?.updated||null;
-  status.push({source,configured:configured(env,source),status:!configured(env,source)?'needs_setup':j?.status||'not_yet_synced',updated:j?.updated||null,message:STR(r.message||r.error,220),lastSuccessAt,stale:!lastSuccessAt||Date.now()-Date.parse(lastSuccessAt)>70*60000,nextAttempt:j?.next_attempt||null,attempts:j?.attempts||0,partial:!!r.partial});
+  status.push({source,configured:configured(env,source),status:!configured(env,source)?'needs_setup':j?.status||'not_yet_synced',updated:j?.updated||null,message:STR(r.message||r.error,220),lastSuccessAt,stale:!lastSuccessAt||Date.now()-Date.parse(lastSuccessAt)>70*60000,nextAttempt:j?.next_attempt||null,cooldownUntil:await providerCooldown(env.DB,source),failureKind:j?.failure_kind||null,attempts:j?.attempts||0,partial:!!r.partial});
  }return {sources:status,intervalMinutes:30};
 }

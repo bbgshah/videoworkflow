@@ -19,10 +19,10 @@ const queue=(id,payload,at=new Date().toISOString())=>raw.prepare("INSERT INTO s
 const status=id=>raw.prepare('SELECT status,attempts,next_attempt,payload,failure_kind,result FROM sync_inbox WHERE id=?').get(id);
 const workflow=()=>JSON.parse(raw.prepare("SELECT payload FROM workspace WHERE id='workflow'").get().payload);
 const actualFetch=globalThis.fetch;
-let branch=shaA,listing=['example'],readCount=0,httpError=0,immutableState={...run};
+let branch=shaA,listing=['example'],readCount=0,providerCalls=0,httpError=0,retryHeader='300',immutableState={...run};
 const githubFetch=async url=>{
- const u=new URL(url);
- if(httpError)return Response.json({error:'unavailable'},{status:httpError,headers:httpError===429?{'Retry-After':'300'}:{}});
+ const u=new URL(url);providerCalls++;
+ if(httpError)return Response.json({error:'unavailable'},{status:httpError,headers:httpError===429?{'Retry-After':retryHeader}:{}});
  if(u.hostname==='api.github.com'){
   if(u.pathname.endsWith('/git/ref/heads/main'))return Response.json({object:{sha:branch}});
   assert.equal(u.searchParams.get('ref'),branch);return Response.json(listing.map(name=>({name,type:'dir'})));
@@ -70,8 +70,34 @@ try{
  httpError=429;const flaky='native:github:rate-limited';queue(flaky,{native:'github'});await processInbox(env);
  assert.equal(status(flaky).status,'pending');assert(Date.parse(status(flaky).next_attempt)-Date.now()>295000);
  await processInbox(env);assert.equal(status(flaky).attempts,1);
- for(let i=0;i<2;i++){raw.prepare('UPDATE sync_inbox SET next_attempt=? WHERE id=?').run('2020-01-01T00:00:00Z',flaky);await processInbox(env)}
+ for(let i=0;i<2;i++){if(i===1)retryHeader='90000';raw.prepare('UPDATE sync_inbox SET next_attempt=? WHERE id=?').run('2020-01-01T00:00:00Z',flaky);await processInbox(env)}
  assert.equal(status(flaky).status,'failed');assert.equal(status(flaky).attempts,3);assert.equal(status(flaky).payload,'{}');
+ const terminalUntil=status(flaky).next_attempt;
+ assert(Date.parse(terminalUntil)-Date.now()>89990000);
+ let callsBefore=providerCalls;
+ const deferred=await(await req('/api/native-sync','POST',{source:'github'},ownerHeaders())).json();
+ assert.equal(deferred.jobs[0].status,'deferred_backoff');assert.equal(deferred.jobs[0].nextAttempt,terminalUntil);
+ assert.equal((await req('/api/reliability/retry','POST',{source:'github',confirmed:true},ownerHeaders())).status,429);
+ const duringID='12345678-0000-0000-0000-000000000003';
+ assert.equal((await signedHook(hookEvent,duringID)).status,202);
+ assert.equal(status('github:'+duringID).next_attempt,terminalUntil);
+ // A pre-existing queued native job gets moved to the cooldown without
+ // taking an attempt; verified connector snapshot proceeds normally.
+ queue('native:github:already-waiting',{native:'github'},new Date(Date.now()-10).toISOString());
+ let seenAt=new Date().toISOString();
+ queue('coord-during-backoff',{runs:[],qa:{},githubHead:shaB,observedAt:seenAt},seenAt);
+ await processInbox(env);
+ assert.equal(status('native:github:already-waiting').attempts,0);
+ assert.equal(status('native:github:already-waiting').next_attempt,terminalUntil);
+ assert.equal(status('coord-during-backoff').status,'done');assert.equal(providerCalls,callsBefore);
+ const cooldownView=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
+ assert.equal(cooldownView.sources.find(s=>s.source==='github').cooldownUntil,terminalUntil);
+ // Fixture: advance only the synthetic provider's horizon before retrying.
+ raw.prepare("UPDATE sync_inbox SET next_attempt=? WHERE id IN (?, ?, ?)").run('2020-01-01T00:00:00Z',flaky,'github:'+duringID,'native:github:already-waiting');
+ httpError=0;retryHeader='300';await processInbox(env);await processInbox(env);
+ assert.equal(status('github:'+duringID).status,'done');
+ assert.equal(status('native:github:already-waiting').status,'done');
+
  // Owner-only status/backup and free-tier guards use measured current usage.
  let reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();
  assert(reliability.providerRegistry.stale);assert(reliability.providerRegistry.items.every(i=>i.status==='unknown'));
@@ -107,6 +133,9 @@ try{
  assert.equal(checkpoint.snapshot.schema,1);assert(!('analytics' in checkpoint.snapshot));assert(!('roster' in checkpoint.snapshot));
  assert.equal((await req('/api/reliability')).status,401);
  assert.equal((await req('/api/reliability','GET',null,{...ownerHeaders(),origin:'https://other.test'})).status,401);
+
+ queue('native:github:retry-fixture',{native:'github'});
+ httpError=403;await processInbox(env);assert.equal(status('native:github:retry-fixture').status,'failed');
  const date=new Date().toISOString(),today=date.slice(0,10);
  raw.prepare("INSERT INTO workspace(id,payload,updated) VALUES('cloudflare_stats',?,?)").run(JSON.stringify({checkedAt:date,window:{todayUTC:today},workers:{today:{requests:85000}},limits:{requestsDaily:100000}}),date);
  reliability=await(await req('/api/reliability','GET',null,ownerHeaders())).json();assert.equal(reliability.quota.status,'near_limit');

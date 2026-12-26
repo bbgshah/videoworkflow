@@ -132,6 +132,10 @@ vm.runInContext('relay={mailDelivery:{available:true,since:"2026-12-01",totals:{
 const emailView=vm.runInContext('reliability()',dctx);
 assert(emailView.includes('Project email delivery'));assert(emailView.includes('Acceptance is not a delivery/read receipt'));
 assert(emailView.includes('never automatically resent'));
+vm.runInContext('relay={sources:[{source:"github",status:"failed",stale:true,cooldownUntil:"2099-01-01T00:00:00.000Z"}],githubObservation:{source:"coordinator",observedAt:"2026-12-26T03:33:00Z",head:"abcd1234"},queue:{deadLetter:[{source:"github",status:"failed",nextAttempt:"2099-01-01T00:00:00Z"}]}}',dctx);
+const cooldownUI=vm.runInContext('reliability()',dctx);
+assert(cooldownUI.includes('Cooling down'));assert(cooldownUI.includes('Verified connector fallback'));assert(cooldownUI.includes('abcd1234'));assert(!cooldownUI.includes('data-relay-retry="github"'));
+
 dctx.accessMode='drive';assert(!vm.runInContext('reliability()',dctx).includes('Project email delivery'));dctx.accessMode='owner';
 
 for(const id of ['agents','planner','review','reliability'])assert(html.includes('data-tab="'+id+'" hidden'));
