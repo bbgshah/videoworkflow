@@ -30,7 +30,7 @@ const fixture={status:'ok',checkedAt:new Date().toISOString(),window:{todayUTC:'
 statsContext.fixture=fixture;vm.runInContext('infra=fixture',statsContext);
 const statsHtml=vm.runInContext('cloudflare()',statsContext);
 for(const part of ['Resource Monitor','Workers · last 24 hours','42 Requests','12 Studio requests','Request activity','Free-tier quota reference','D1 query activity','0.04%','Cloudflare dashboard','2.4 ms Account CPU p50','6.8 ms Studio CPU p99','CPU time by observed hour','Memory / RAM','GPU / VRAM','Not reported by current source','UTC observation window: 2026-12-25T06:00:00Z','5 Read queries today','128.0 KiB Inventory storage','0.5 ms','Billing plan and quota limits are not independently verified.'])assert(statsHtml.includes(part),part);
-assert(html.includes('data-tab="cloudflare"><b>☁</b> Resource Monitor'));assert(html.includes('data-tab="api" hidden><b>≋</b> API Monitor'));assert(app.includes("location.pathname==='/stats'"));
+assert(html.includes('data-tab="cloudflare" hidden><b>☁</b> Resource Monitor'));assert(html.includes('data-tab="api" hidden><b>≋</b> API Monitor'));assert(app.includes("location.pathname==='/stats'"));
 assert(statsHtml.includes('CPU budget used (%)'));assert(statsHtml.includes('Active per-request CPU limit not verified'));assert(statsHtml.includes('CPU time ÷ verified per-request CPU limit × 100'));assert(!statsHtml.includes('89%'));assert(statsHtml.includes('performance-layout'));assert(statsHtml.includes('Latest reported resource values'));assert(statsHtml.includes('plot-grid'));assert(statsHtml.includes('class="plot-trace"'));assert(statsHtml.includes('D1 row activity · observed UTC days'));assert(statsHtml.includes('2026-12-25T00:00:00.000Z'));assert(statsHtml.includes('Exact observations'));assert(css.includes('@media(max-width:760px){.performance-layout{grid-template-columns:1fr}'));
 const gaps=[{time:'2026-12-25T21:00:00Z',cpuP50Ms:2,cpuP99Ms:5},{time:'2026-12-25T22:00:00Z',cpuP50Ms:null,cpuP99Ms:0},{time:'2026-12-26T00:00:00Z',cpuP50Ms:3,cpuP99Ms:7}];
 statsContext.gaps=gaps;const gapPlot=vm.runInContext('cpuHourlyChart(gaps)',statsContext);
@@ -456,6 +456,45 @@ routeContext.location.search='?view=cloudflare';assert(vm.runInContext('consoleW
 routeContext.location.search='?app=pidailey&view=api';assert(vm.runInContext('consoleWantsApp()',routeContext));vm.runInContext('showConsoleRoute(consoleWantsApp())',routeContext);assert.equal(routeContext.tab,'api');assert.equal(resumes,3);routeContext.location.search='?view=api';assert(vm.runInContext('consoleWantsApp()',routeContext));
 routeContext.studioLocked=true;vm.runInContext('showConsoleRoute(false,true)',routeContext);assert.equal(routeContext.appOpen,true);
 console.log('PASS: hosted and generated Modules launcher, private native button and public direct link with exact bowtie, responsive/keyboard styling and focus, legacy metrics deep link, private view clearing and preserved local drafts.');
+// The actual hosted/generated shell has the same role-gated grouped navigation
+// and nonmodal mobile disclosure, not horizontally hidden tab buttons.
+for(const markup of [staticModuleTemplate,hostedModules]){
+ const shell=markup.slice(markup.indexOf('id="workflow-shell"'));
+ assert(shell.includes('id="section-menu"'));assert(shell.includes('aria-expanded="false"'));assert(shell.includes('aria-controls="section-nav"'));assert(shell.includes('id="section-sidebar" data-menu-open="false"'));
+ assert(shell.includes('<p class="nav-label">Workflow</p>'));assert(shell.includes('<p class="nav-label">Monitoring</p>'));assert(shell.includes('<p class="nav-label">Settings</p>'));assert.equal((shell.match(/id="refresh" title=/g)||[]).length,1);
+ assert(!shell.includes('title="Queue a source sync">Sync</button>'));assert(shell.includes('id="lock-studio"'));assert(shell.includes('id="lock-mobile"'));
+ const markupTabs=[...shell.matchAll(/<button data-tab="([^"]+)"([^>]*)>/g)];assert.equal(markupTabs.length,14);assert.equal(new Set(markupTabs.map(x=>x[1])).size,14);
+ for(const row of markupTabs)if(!['dashboard','live','qa','users'].includes(row[1]))assert(row[2].includes('hidden'),row[1]+' visible before validated session');
+}
+for(const detail of ['#workflow-shell{--bg:#111820','grid-template-columns:216px minmax(0,1fr)','#workflow-shell .nav-group','#workflow-shell .sidebar[data-menu-open="true"] .nav{display:flex}','@media(max-width:860px)','@media(max-width:360px)','#workflow-shell .account select{flex:1 1 130px','min-height:44px','#workflow-shell .infra-table{max-width:100%','overflow-x:auto','font-variant-numeric:tabular-nums','#workflow-shell .primary','#workflow-shell :is(button,a,select,input,textarea,summary):focus-visible'])assert(css.includes(detail),detail);
+const navRoleCode=app.slice(app.indexOf('function mobileSections(){'),app.indexOf("document.addEventListener('click',e=>{let b"));
+const menuListenerCode=app.slice(app.indexOf("$('#section-menu')?.addEventListener"),app.indexOf("window.addEventListener('popstate'"));
+const roleIds=['dashboard','live','handoffs','assignments','recovery','qa','agents','planner','review','analytics','cloudflare','api','reliability','users'];
+const menuHarness=(width)=>{
+ let focused=null;const listeners={},actions={},els={},buttons=roleIds.map(id=>({dataset:{tab:id},hidden:true,attrs:{},classList:{toggle(){}},closest:()=>({}),setAttribute(k,v){this.attrs[k]=v},removeAttribute(k){delete this.attrs[k]},focus(){focused=id}}));
+ const groups=[buttons.slice(0,9),buttons.slice(9,13),buttons.slice(13)].map(arr=>({hidden:false,querySelectorAll:()=>arr}));
+ const element=k=>els[k]??=({dataset:{menuOpen:'false'},attrs:{},hidden:false,textContent:'',innerHTML:'',classList:{toggle(){}},setAttribute(name,val){this.attrs[name]=val},focus(){focused=k},addEventListener(n,fn){actions[k+':'+n]=fn},insertAdjacentHTML(){},contains(x){return buttons.includes(x)||x===els['#section-menu']},querySelector(sel){return sel.includes('aria-current')?buttons.find(x=>x.attrs['aria-current']==='page'&&!x.hidden):buttons.find(x=>!x.hidden)}});
+ const doc={activeElement:null,querySelectorAll(sel){if(sel==='.nav-group')return groups;if(sel==='[data-tab]')return buttons;return []},addEventListener(n,fn){listeners[n]=fn}};
+ const stub=()=>'',ctx=vm.createContext({window:{matchMedia:q=>({matches:width<=860}),innerWidth:width},document:doc,$:element,appOpen:true,studioLocked:false,tab:'api',accessMode:'owner',data:{workspace:{runs:[]},profiles:[],access:'owner'},profile:'fixture',STUDIO_NAMES:{agents:'Agent control center',planner:'Planning desk',review:'Video review',reliability:'Reliability & providers'},esc:String,fmt:String,monitorAccess(){return ctx.accessMode==='owner'||['full','read_only'].includes(ctx.data?.monitorAccess)},monitorNativeAccess(){return ctx.accessMode==='owner'||ctx.data?.monitorAccess==='full'},current:stub,live:stub,handoffs:stub,assignments:stub,recovery:stub,qa:stub,analytics:stub,cloudflare:stub,apiMonitor:stub,users:stub,agents:stub,planner:stub,review:stub,reliability:stub,nativeStatusCard:stub,refreshInfra(){},refreshMonitorPermissions(){},relevantReliability(){},requestAnimationFrame(){},drawGraph(){}});
+ // No review video exists in this fixture.
+ ctx.$=k=>k==='#reviewPlayer'?null:element(k);vm.runInContext(navRoleCode,ctx);vm.runInContext(menuListenerCode,ctx);
+ return {ctx,buttons,groups,els,element,actions,listeners,focus:()=>focused}
+};
+for(const width of [320,375,390,1440]){
+ const h=menuHarness(width),by=id=>h.buttons.find(x=>x.dataset.tab===id);
+ for(const mode of ['owner','full','read_only','none']){
+  h.ctx.accessMode=mode==='owner'?'owner':'drive';h.ctx.data={workspace:{runs:[]},profiles:[],access:h.ctx.accessMode,monitorAccess:mode};h.ctx.tab='api';
+  vm.runInContext('render()',h.ctx);assert.equal(by('api').hidden,mode==='none');assert.equal(by('cloudflare').hidden,mode==='none');assert.equal(by('agents').hidden,mode!=='owner');assert.equal(by('users').hidden,false);assert.equal(h.groups[1].hidden,mode==='none');
+  assert.equal(h.element('#refresh').hidden,true);assert.equal(h.element('#heading').textContent,'API Monitor');
+ }
+ h.ctx.accessMode='owner';h.ctx.data={workspace:{runs:[]},profiles:[],access:'owner'};h.ctx.tab='api';vm.runInContext('render()',h.ctx);
+ h.actions['#section-menu:click']();assert.equal(h.element('#section-menu').attrs['aria-expanded'],width<=860?'true':'false');
+ if(width<=860){assert.equal(h.focus(),'api');assert.equal(h.element('#section-sidebar').dataset.menuOpen,'true');let prevented=false;h.listeners.keydown({key:'Escape',preventDefault(){prevented=true}});assert(prevented);assert.equal(h.element('#section-menu').attrs['aria-expanded'],'false');assert.equal(h.focus(),'#section-menu');h.actions['#section-menu:click']();h.listeners.click({target:{}});assert.equal(h.element('#section-menu').attrs['aria-expanded'],'false');h.actions['#section-menu:click']();vm.runInContext("setSectionMenu(false,'heading')",h.ctx);assert.equal(h.focus(),'#heading')}
+ else assert.equal(h.element('#section-sidebar').dataset.menuOpen,'false');
+ h.ctx.tab='dashboard';vm.runInContext('render()',h.ctx);assert.equal(h.element('#refresh').hidden,false);assert.equal(h.element('#refresh').textContent,'Sync now');
+}
+console.log('PASS: grouped role-filtered control-panel navigation; 320/375/390 disclosure and focus, Escape/outside close and desktop state, single workflow refresh and monitor-specific controls.');
+
 // Closing the application must stop even an already-started dashboard response
 // from restoring private data or causing a second background fetch.
 let releaseAppDashboard;ac.studioLocked=false;ac.appOpen=true;ac.consoleRouteEpoch=7;ac.profile='profile-fixture';ac.loading=false;ac.data=null;ac.canPoll=()=>ac.appOpen;
